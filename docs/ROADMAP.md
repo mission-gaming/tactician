@@ -17,7 +17,7 @@ see [What is next](#what-is-next).
 | 0.2.2 | 2026-10-09 | The additions under [0.2.2](#022), and fixes to output that was broken |
 | 0.2.3 | 2026-10-13 | No additions: three fixes to repack output that was broken ([placement fixes](design/schedule-repack.md#placement-fixes-023)) |
 | 0.3.0 | 2026-11-03 | PHP 8.4; the additions under [0.3.0](#030), breaking changes with migration notes, and fixes to output that was broken |
-| 0.4.0 | 2026-11-29 | The additions under [0.4.0](#040), breaking changes with migration notes, and fixes to output that was broken |
+| 0.4.0 | 2026-11-30 | The additions under [0.4.0](#040), breaking changes with migration notes, and fixes to output that was broken |
 
 The work before 0.1.0 was planned in five phases. All five were complete in
 0.1.0, and the names are kept because the design notes refer to them.
