@@ -13,6 +13,15 @@ heading **Output change (fix)**.
 
 ## [Unreleased]
 
+### Changed
+
+- The roadmap's known limitations of the repack say where the remaining
+  work is planned now that 0.5.0, 0.6.0 and 1.1.0 sit between 0.4.0 and
+  1.0.0: the scattered-pins shortfall (#162) and the time of seasons with
+  their first rounds pinned (#242) in 0.5.0, the provably optimal repack
+  mode (#64) after 1.0.0. Documentation only; no output and no public
+  signature changes.
+
 ## [0.4.0] - 2026-11-30
 
 ### Output change (fix)
