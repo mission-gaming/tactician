@@ -60,24 +60,38 @@ final class ObjectivePolish
     /** @var list<RepackObjective> Every figure ranked, gap slots included, in their order */
     private readonly array $figures;
 
+    /** @var array<int, list<int>> Movable event index => its participant indexes */
+    private readonly array $participantsOf;
+
+    /** @var array<int, array<int, list<int>>> Session => participant => pinned slots */
+    private readonly array $pinSlots;
+
+    /** @var array<int, array<int, int>> Session => slot => pinned events there */
+    private readonly array $pinCounts;
+
+    /** @var array<int, int> Session => slot count */
+    private readonly array $slotCounts;
+
+    private readonly int $capacityPerSlot;
+
+    /** @var array<int, array{int, int}> Movable event index => its current [session, slot] */
+    private readonly array $current;
+
     /**
-     * @param array<int, list<int>> $participantsOf Movable event index => its participant indexes
-     * @param array<int, array<int, array<int>>> $pinSlots Session => participant => pinned slots
-     * @param array<int, array<int, int>> $pinCounts Session => slot => pinned events there
-     * @param array<int, int> $slotCounts Session => slot count
-     * @param array<int, array{int, int}> $current Movable event index => its current [session, slot]
+     * @param RepackProblem $problem The request, its events of any number of participants
      */
     public function __construct(
         private readonly Ranking $ranking,
-        private readonly array $participantsOf,
-        private readonly array $pinSlots,
-        private readonly array $pinCounts,
-        private readonly array $slotCounts,
-        private readonly int $capacityPerSlot,
-        private readonly array $current,
+        RepackProblem $problem,
         private readonly StepBudget $budget
     ) {
         $this->figures = $ranking->figures();
+        $this->participantsOf = $problem->events;
+        $this->pinSlots = $problem->pinSlots;
+        $this->pinCounts = $problem->pinCounts;
+        $this->slotCounts = $problem->slotCounts;
+        $this->capacityPerSlot = $problem->capacityPerSlot;
+        $this->current = $problem->current;
     }
 
     /**

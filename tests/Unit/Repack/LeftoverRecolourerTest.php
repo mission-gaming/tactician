@@ -5,6 +5,7 @@ declare(strict_types=1);
 use MissionGaming\Tactician\DTO\Participant;
 use MissionGaming\Tactician\Repack\Internal\LeftoverRecolourer;
 use MissionGaming\Tactician\Repack\Internal\LoadPlanner;
+use MissionGaming\Tactician\Repack\Internal\RepackProblem;
 use MissionGaming\Tactician\Repack\Internal\StepBudget;
 use MissionGaming\Tactician\Repack\RepackOptions;
 use MissionGaming\Tactician\Repack\UnplacedEvent;
@@ -40,7 +41,7 @@ describe('LeftoverRecolourer', function (): void {
         $budget = new StepBudget(0);
         $positions = [0 => [0, 0]];
 
-        $left = new LeftoverRecolourer($budget)->place([[0, 1], [2, 3]], $positions, [1], [], [], [0 => 2], 1);
+        $left = new LeftoverRecolourer($budget)->place(RepackProblem::of([[0, 1], [2, 3]], [], [0 => 2], 1), $positions, [1]);
 
         expect($left)->toBe([])
             ->and($positions)->toBe([0 => [0, 0], 1 => [0, 1]])
@@ -55,13 +56,9 @@ describe('LeftoverRecolourer', function (): void {
         $budget = new StepBudget(10);
 
         $left = new LeftoverRecolourer($budget)->place(
-            [[0, 2], [1, 3], [0, 1]],
+            RepackProblem::of([[0, 2], [1, 3], [0, 1]], [[[0, 9], 0, 2]], [0 => 3], 2),
             $positions,
-            [2],
-            [0 => [0 => [2], 9 => [2]]],
-            [0 => [2 => 1]],
-            [0 => 3],
-            2
+            [2]
         );
 
         expect($left)->toBe([])
@@ -76,13 +73,9 @@ describe('LeftoverRecolourer', function (): void {
         $budget = new StepBudget(1);
 
         $left = new LeftoverRecolourer($budget)->place(
-            [[0, 2], [1, 3], [0, 1]],
+            RepackProblem::of([[0, 2], [1, 3], [0, 1]], [[[0, 9], 0, 2]], [0 => 3], 2),
             $positions,
-            [2],
-            [0 => [0 => [2], 9 => [2]]],
-            [0 => [2 => 1]],
-            [0 => 3],
-            2
+            [2]
         );
 
         expect($left)->toBe([2])
@@ -97,13 +90,9 @@ describe('LeftoverRecolourer', function (): void {
         $positions = [0 => [0, 0], 1 => [0, 0]];
 
         $left = new LeftoverRecolourer(new StepBudget(10))->place(
-            [[0, 2], [1, 3], [0, 1]],
+            RepackProblem::of([[0, 2], [1, 3], [0, 1]], [[[0, 7], 0, 1], [[1, 8], 0, 2]], [0 => 3], 2),
             $positions,
-            [2],
-            [0 => [0 => [1], 7 => [1], 1 => [2], 8 => [2]]],
-            [0 => [1 => 1, 2 => 1]],
-            [0 => 3],
-            2
+            [2]
         );
 
         expect($left)->toBe([])
@@ -117,13 +106,9 @@ describe('LeftoverRecolourer', function (): void {
         $positions = [0 => [0, 0], 1 => [0, 0], 2 => [0, 1]];
 
         $left = new LeftoverRecolourer(new StepBudget(10))->place(
-            [[0, 1], [4, 5], [2, 6], [2, 3]],
+            RepackProblem::of([[0, 1], [4, 5], [2, 6], [2, 3]], [[[3, 9], 0, 2]], [0 => 3], 2),
             $positions,
-            [3],
-            [0 => [3 => [2], 9 => [2]]],
-            [0 => [2 => 1]],
-            [0 => 3],
-            2
+            [3]
         );
 
         expect($left)->toBe([])
@@ -138,13 +123,9 @@ describe('LeftoverRecolourer', function (): void {
         $positions = [0 => [0, 0], 1 => [1, 0]];
 
         $left = new LeftoverRecolourer(new StepBudget(100))->place(
-            [[3, 1], [2, 3], [3, 0], [2, 1]],
+            RepackProblem::of([[3, 1], [2, 3], [3, 0], [2, 1]], [], [0 => 1, 1 => 1], 9),
             $positions,
-            [2, 3],
-            [],
-            [],
-            [0 => 1, 1 => 1],
-            9
+            [2, 3]
         );
 
         expect($left)->toBe([0])
@@ -163,15 +144,12 @@ describe('LeftoverRecolourer', function (): void {
         $edges = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [1, 3]];
         $positions = [0 => [0, 1], 1 => [0, 2], 2 => [0, 0], 5 => [0, 2]];
         $pinSlots = [0 => [3 => [1], 4 => [1], 2 => [0], 5 => [0]], 1 => [2 => [0], 5 => [0], 1 => [0], 0 => [0]]];
+        $pins = [[[3, 4], 0, 1], [[2, 5], 0, 0], [[2, 5], 1, 0], [[1, 0], 1, 0]];
 
         $left = new LeftoverRecolourer(new StepBudget(1_000))->place(
-            $edges,
+            RepackProblem::of($edges, $pins, [0 => 3, 1 => 1], 4),
             $positions,
-            [3, 4],
-            $pinSlots,
-            [0 => [1 => 1, 0 => 1], 1 => [0 => 2]],
-            [0 => 3, 1 => 1],
-            4
+            [3, 4]
         );
 
         expect($left)->toHaveCount(1)
@@ -190,17 +168,13 @@ describe('LeftoverRecolourer', function (): void {
         // four events placed where there were three
         $edges = [[0, 1], [2, 3], [1, 3], [0, 3], [1, 2]];
         $positions = [0 => [0, 0], 1 => [0, 0], 2 => [1, 0]];
-        $pinSlots = [0 => [0 => [1], 1 => [1]], 1 => [0 => [0], 2 => [0]]];
+        $pins = [[[0, 1], 0, 1], [[0, 2], 1, 0]];
         $budget = new StepBudget(1_000);
 
         $left = new LeftoverRecolourer($budget)->place(
-            $edges,
+            RepackProblem::of($edges, $pins, [0 => 2, 1 => 1], 2),
             $positions,
-            [3, 4],
-            $pinSlots,
-            [0 => [1 => 1], 1 => [0 => 1]],
-            [0 => 2, 1 => 1],
-            2
+            [3, 4]
         );
 
         expect($left)->toBe([0])
@@ -218,7 +192,7 @@ describe('LeftoverRecolourer', function (): void {
         $positions = [0 => [0, 0], 1 => [0, 0], 2 => [0, 0]];
         $budget = new StepBudget(1_000);
 
-        $left = new LeftoverRecolourer($budget)->place($edges, $positions, [3, 4, 5, 6], [], [], [0 => 1], 4);
+        $left = new LeftoverRecolourer($budget)->place(RepackProblem::of($edges, [], [0 => 1], 4), $positions, [3, 4, 5, 6]);
 
         expect($left)->toBe([0, 1, 2])
             ->and($positions)->toBe([3 => [0, 0], 4 => [0, 0], 5 => [0, 0], 6 => [0, 0]])
@@ -231,13 +205,9 @@ describe('LeftoverRecolourer', function (): void {
         $positions = [0 => [0, 0], 1 => [0, 0], 2 => [0, 0]];
 
         $left = new LeftoverRecolourer(new StepBudget(1_000))->place(
-            [[2, 3], [4, 5], [6, 7], [0, 2], [3, 4], [5, 6], [7, 1]],
+            RepackProblem::of([[2, 3], [4, 5], [6, 7], [0, 2], [3, 4], [5, 6], [7, 1]], [], [0 => 1], 3),
             $positions,
-            [3, 4, 5, 6],
-            [],
-            [],
-            [0 => 1],
-            3
+            [3, 4, 5, 6]
         );
 
         expect($left)->toBe([3, 4, 5, 6])
@@ -251,13 +221,9 @@ describe('LeftoverRecolourer', function (): void {
         $budget = new StepBudget(0);
 
         $left = new LeftoverRecolourer($budget)->place(
-            [[2, 3], [4, 5], [6, 7], [0, 2], [3, 4], [5, 6], [7, 1]],
+            RepackProblem::of([[2, 3], [4, 5], [6, 7], [0, 2], [3, 4], [5, 6], [7, 1]], [], [0 => 1], 4),
             $positions,
-            [3, 4, 5, 6],
-            [],
-            [],
-            [0 => 1],
-            4
+            [3, 4, 5, 6]
         );
 
         expect($left)->toBe([3, 4, 5, 6])
@@ -271,13 +237,13 @@ describe('LeftoverRecolourer', function (): void {
         $positions = [0 => [0, 0], 1 => [0, 1]];
         $recolourer = new LeftoverRecolourer(new StepBudget(1_000));
 
-        $recolourer->place([[0, 1], [1, 2], [0, 2]], $positions, [2], [], [], [0 => 2], 9);
+        $recolourer->place(RepackProblem::of([[0, 1], [1, 2], [0, 2]], [], [0 => 2], 9), $positions, [2]);
 
         expect($recolourer->lastCeiling())->toBe(2);
 
         // Four events of one slot's worth of participants, three placed
         $positions = [0 => [0, 0], 1 => [0, 0], 2 => [0, 0]];
-        $recolourer->place([[2, 3], [4, 5], [6, 7], [0, 2], [3, 4], [5, 6], [7, 1]], $positions, [3, 4, 5, 6], [], [], [0 => 1], 4);
+        $recolourer->place(RepackProblem::of([[2, 3], [4, 5], [6, 7], [0, 2], [3, 4], [5, 6], [7, 1]], [], [0 => 1], 4), $positions, [3, 4, 5, 6]);
 
         expect($recolourer->lastCeiling())->toBe(4);
     });
@@ -287,7 +253,7 @@ describe('LeftoverRecolourer', function (): void {
         $positions = [0 => [0, 0], 1 => [0, 1]];
         $budget = new StepBudget(1_000);
 
-        $left = new LeftoverRecolourer($budget)->place([[0, 1], [1, 2], [0, 2]], $positions, [2], [], [], [0 => 2], 9);
+        $left = new LeftoverRecolourer($budget)->place(RepackProblem::of([[0, 1], [1, 2], [0, 2]], [], [0 => 2], 9), $positions, [2]);
 
         expect($left)->toBe([2])
             ->and($positions)->toBe([0 => [0, 0], 1 => [0, 1]])
@@ -299,7 +265,7 @@ describe('LeftoverRecolourer', function (): void {
         $positions = [0 => [0, 0]];
         $budget = new StepBudget(0);
 
-        $left = new LeftoverRecolourer($budget)->place([[0, 1], [0, 2]], $positions, [1], [], [], [0 => 1], 2);
+        $left = new LeftoverRecolourer($budget)->place(RepackProblem::of([[0, 1], [0, 2]], [], [0 => 1], 2), $positions, [1]);
 
         expect($left)->toBe([1])
             ->and($positions)->toBe([0 => [0, 0]])
@@ -315,13 +281,9 @@ describe('LeftoverRecolourer', function (): void {
         $budget = new StepBudget(0);
 
         $left = new LeftoverRecolourer($budget)->place(
-            [[0, 1], [0, 2], [0, 3], [0, 4]],
+            RepackProblem::of([[0, 1], [0, 2], [0, 3], [0, 4]], [], [0 => 2], 9),
             $positions,
             [2, 3],
-            [],
-            [],
-            [0 => 2],
-            9,
             2
         );
 
@@ -341,13 +303,9 @@ describe('LeftoverRecolourer', function (): void {
             $budget = new StepBudget(1_000);
 
             $left = new LeftoverRecolourer($budget, $limit)->place(
-                [[0, 2], [1, 3], [0, 1]],
+                RepackProblem::of([[0, 2], [1, 3], [0, 1]], [[[0, 9], 0, 2]], [0 => 3], 2),
                 $positions,
-                [2],
-                [0 => [0 => [2], 9 => [2]]],
-                [0 => [2 => 1]],
-                [0 => 3],
-                2
+                [2]
             );
 
             expect($left)->toBe([2])
@@ -371,13 +329,9 @@ describe('LeftoverRecolourer', function (): void {
             $positions = [0 => [0, 0], 1 => [0, 0]];
 
             $left = new LeftoverRecolourer(new StepBudget(1_000), $limit)->place(
-                [[0, 2], [1, 3], [0, 1]],
+                RepackProblem::of([[0, 2], [1, 3], [0, 1]], [[[0, 7], 0, 1], [[1, 8], 0, 2]], [0 => 3], 2),
                 $positions,
-                [2],
-                [0 => [0 => [1], 7 => [1], 1 => [2], 8 => [2]]],
-                [0 => [1 => 1, 2 => 1]],
-                [0 => 3],
-                2
+                [2]
             );
 
             expect($left)->toBe($expectedLeft, "limit {$limit}")
@@ -413,13 +367,9 @@ describe('LeftoverRecolourer', function (): void {
             $positions = [0 => [0, 1], 1 => [0, 1]];
 
             $left = new LeftoverRecolourer(new StepBudget(1_000), $limit)->place(
-                [[0, 2], [1, 3], [0, 1], [2, 5]],
+                RepackProblem::of([[0, 2], [1, 3], [0, 1], [2, 5]], [[[0, 3], 0, 0], [[5, 6], 0, 0], [[1, 5], 0, 2], [[0, 3], 0, 3], [[5, 9], 0, 3]], [0 => 4], 2),
                 $positions,
-                [2, 3],
-                [0 => [0 => [0, 3], 3 => [0, 3], 5 => [0, 2, 3], 6 => [0], 1 => [2], 9 => [3]]],
-                [0 => [0 => 2, 2 => 1, 3 => 2]],
-                [0 => 4],
-                2
+                [2, 3]
             );
 
             expect($left)->toBe($expectedLeft, "limit {$limit}")
@@ -441,13 +391,9 @@ describe('LeftoverRecolourer', function (): void {
         $place = static function (StepBudget $budget): array {
             $positions = [0 => [0, 0], 1 => [1, 0]];
             $left = new LeftoverRecolourer($budget)->place(
-                [[3, 1], [2, 3], [3, 0], [2, 1]],
+                RepackProblem::of([[3, 1], [2, 3], [3, 0], [2, 1]], [], [0 => 1, 1 => 1], 9),
                 $positions,
-                [2, 3],
-                [],
-                [],
-                [0 => 1, 1 => 1],
-                9
+                [2, 3]
             );
 
             return [$left, $positions];
@@ -477,13 +423,9 @@ describe('LeftoverRecolourer', function (): void {
         $budget = new StepBudget(PHP_INT_MAX, 1);
 
         $left = new LeftoverRecolourer($budget)->place(
-            [[0, 2], [1, 3], [0, 1]],
+            RepackProblem::of([[0, 2], [1, 3], [0, 1]], [[[0, 9], 0, 2]], [0 => 3], 2),
             $positions,
-            [2],
-            [0 => [0 => [2], 9 => [2]]],
-            [0 => [2 => 1]],
-            [0 => 3],
-            2
+            [2]
         );
 
         expect($left)->toBe([])
@@ -508,13 +450,9 @@ describe('LeftoverRecolourer', function (): void {
         $budget = new StepBudget(PHP_INT_MAX, 1);
 
         $left = new LeftoverRecolourer($budget, 2)->place(
-            [[0, 1], [0, 2], [0, 3], [0, 4]],
+            RepackProblem::of([[0, 1], [0, 2], [0, 3], [0, 4]], [], [0 => 2], 9),
             $positions,
             [2, 3],
-            [],
-            [],
-            [0 => 2],
-            9,
             2
         );
 
@@ -529,13 +467,9 @@ describe('LeftoverRecolourer', function (): void {
         $positions = [0 => [0, 0], 1 => [1, 0]];
 
         $left = new LeftoverRecolourer(new StepBudget(100), 10)->place(
-            [[3, 1], [2, 3], [3, 0], [2, 1]],
+            RepackProblem::of([[3, 1], [2, 3], [3, 0], [2, 1]], [], [0 => 1, 1 => 1], 9),
             $positions,
-            [2, 3],
-            [],
-            [],
-            [0 => 1, 1 => 1],
-            9
+            [2, 3]
         );
 
         expect($left)->toBe([2, 3])
@@ -564,13 +498,9 @@ describe('LeftoverRecolourer', function (): void {
         $positions = [0 => [0, 0]];
 
         $left = new LeftoverRecolourer(new StepBudget(100))->place(
-            [[0, 1], [1, 2]],
+            RepackProblem::of([[0, 1], [1, 2]], [[[1, 5], 0, 1]], [0 => 2], 2),
             $positions,
-            [1],
-            [0 => [1 => [1], 5 => [1]]],
-            [0 => [1 => 1]],
-            [0 => 2],
-            2
+            [1]
         );
 
         expect($left)->toBe([1])

@@ -66,18 +66,14 @@ namespace MissionGaming\Tactician\Repack\Internal;
  * asks for both (see ScheduleRepacker::solve()): the order comes from the
  * first, and the second is a schedule it may keep where it is better.
  * Where no position is full of pins the two are the same
- * (fillsAPosition()).
+ * (RepackProblem::fillsAPosition()).
  *
  * @internal
  */
 final class RoundColouring
 {
     /**
-     * @param array<int, array{int, int}> $edges Event index => participant index pair, the events
-     *                                           between the same two participants next to each other
-     * @param array<int, array<int, array<int>>> $pinSlots Session => participant => pinned slots
-     * @param array<int, array<int, int>> $pinCounts Session => slot => pinned event count
-     * @param array<int, int> $slotCounts Session => slot count
+     * @param RepackProblem $problem Its events between the same two participants next to each other
      * @param StepBudget $budget The steps of the search (the repacker gives it steps that do not run
      *                           out) and the share of its work limit; it records a search that a
      *                           smaller limit stopped
@@ -87,40 +83,24 @@ final class RoundColouring
      * @return array<int, array{int, int}> Event index => [session, slot] of its round's position, in
      *                                     ascending event index order; an event the rounds could not
      *                                     hold has no entry
+     *
+     * @throws \MissionGaming\Tactician\Exceptions\InvalidInputException When an event of the problem
+     *         has more than two participants
      */
     public static function of(
-        array $edges,
-        array $pinSlots,
-        array $pinCounts,
-        array $slotCounts,
-        int $capacityPerSlot,
+        RepackProblem $problem,
         StepBudget $budget,
         bool $onPositionsWithRoom = false
     ): array {
+        $edges = $problem->pairwise();
         if ($edges === []) {
             return [];
         }
 
-        /** @var list<array{int, int}> $positionList */
-        $positionList = [];
-        /** @var array<int, array<int, int>> $indexOf */
-        $indexOf = [];
-        $room = [];
-        $taken = [];
-        foreach ($slotCounts as $session => $slotCount) {
-            for ($slot = 0; $slot < $slotCount; ++$slot) {
-                $indexOf[$session][$slot] = count($positionList);
-                $room[] = $capacityPerSlot - ($pinCounts[$session][$slot] ?? 0);
-                $positionList[] = [$session, $slot];
-            }
-        }
-        foreach ($pinSlots as $session => $byParticipant) {
-            foreach ($byParticipant as $pid => $slots) {
-                foreach ($slots as $slot) {
-                    $taken[$indexOf[$session][$slot]][$pid] = true;
-                }
-            }
-        }
+        $capacityPerSlot = $problem->capacityPerSlot;
+        $positionList = $problem->positionList;
+        $room = $problem->room;
+        $taken = $problem->pinnedAt;
         $positionCount = count($positionList);
 
         $degree = [];
@@ -173,73 +153,18 @@ final class RoundColouring
         // reach as far as the last position they are laid on
         $through = $usable[$rounds - 1] + 1;
         if ($left !== [] && $through < $positionCount) {
-            $firstSlotCounts = [];
-            $firstPinSlots = [];
-            $firstPinCounts = [];
-            $before = 0;
-            foreach ($slotCounts as $session => $slotCount) {
-                if ($before >= $through) {
-                    break;
-                }
-                $kept = min($slotCount, $through - $before);
-                $firstSlotCounts[$session] = $kept;
-                foreach ($pinSlots[$session] ?? [] as $pid => $slots) {
-                    $slots = array_values(array_filter($slots, static fn(int $slot): bool => $slot < $kept));
-                    if ($slots !== []) {
-                        $firstPinSlots[$session][$pid] = $slots;
-                    }
-                }
-                foreach ($pinCounts[$session] ?? [] as $slot => $count) {
-                    if ($slot < $kept) {
-                        $firstPinCounts[$session][$slot] = $count;
-                    }
-                }
-                $before += $slotCount;
-            }
             $left = new LeftoverRecolourer($budget)->place(
-                $edges,
+                $problem->firstPositions($through),
                 $positions,
-                $left,
-                $firstPinSlots,
-                $firstPinCounts,
-                $firstSlotCounts,
-                $capacityPerSlot
+                $left
             );
         }
         if ($left !== []) {
-            new LeftoverRecolourer($budget)->place(
-                $edges,
-                $positions,
-                $left,
-                $pinSlots,
-                $pinCounts,
-                $slotCounts,
-                $capacityPerSlot
-            );
+            new LeftoverRecolourer($budget)->place($problem, $positions, $left);
         }
 
         ksort($positions);
 
         return $positions;
-    }
-
-    /**
-     * Whether a position of the grid is full of its pins: the one case in
-     * which the rounds laid on the positions with room differ from the
-     * rounds laid on every position.
-     *
-     * @param array<int, array<int, int>> $pinCounts Session => slot => pinned event count
-     */
-    public static function fillsAPosition(array $pinCounts, int $capacityPerSlot): bool
-    {
-        foreach ($pinCounts as $bySlot) {
-            foreach ($bySlot as $count) {
-                if ($count >= $capacityPerSlot) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 }

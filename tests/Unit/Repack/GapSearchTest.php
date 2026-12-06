@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use MissionGaming\Tactician\Repack\Internal\GapSearch;
+use MissionGaming\Tactician\Repack\Internal\RepackProblem;
 use MissionGaming\Tactician\Repack\Internal\StepBudget;
 
 /**
@@ -10,7 +11,7 @@ use MissionGaming\Tactician\Repack\Internal\StepBudget;
  * participant 3 plays 2, 1 and 0, and 2 plays 0. All four are in the
  * second session, where participant 2 plays the first slot and the third.
  *
- * @return array{0: array<int, array{int, int}>, 1: array<int, array{int, int}>}
+ * @return array{0: list<array{int, int}>, 1: array<int, array{int, int}>}
  */
 function gapInOneSession(): array
 {
@@ -47,7 +48,7 @@ describe('GapSearch', function (): void {
         expect(gapSlotsOf($edges, $positions))->toBe(1);
         $budget = new StepBudget(10_000);
 
-        $unplaced = new GapSearch($budget)->improve($edges, $positions, [], [], [], [2, 4], 1);
+        $unplaced = new GapSearch($budget)->improve(RepackProblem::of($edges, [], [2, 4], 1), $positions, []);
 
         expect($unplaced)->toBe([])
             ->and($positions)->toHaveCount(4)
@@ -64,7 +65,7 @@ describe('GapSearch', function (): void {
         $positions = [0 => [0, 1], 1 => [0, 2]];
         $budget = new StepBudget(0);
 
-        $unplaced = new GapSearch($budget)->improve($edges, $positions, [], [], [], [3], 1);
+        $unplaced = new GapSearch($budget)->improve(RepackProblem::of($edges, [], [3], 1), $positions, []);
 
         expect($unplaced)->toBe([])
             ->and($positions)->toBe([0 => [0, 1], 1 => [0, 2]])
@@ -77,7 +78,7 @@ describe('GapSearch', function (): void {
         $edges = [[0, 1]];
         $positions = [0 => [0, 2]];
 
-        new GapSearch(new StepBudget(100))->improve($edges, $positions, [], [0 => [0 => [0], 9 => [0]]], [0 => [0 => 1]], [3], 1);
+        new GapSearch(new StepBudget(100))->improve(RepackProblem::of($edges, [[[0, 9], 0, 0]], [3], 1), $positions, []);
 
         expect($positions)->toBe([0 => [0, 1]]);
     });
@@ -87,7 +88,7 @@ describe('GapSearch', function (): void {
         $before = $positions;
         $budget = new StepBudget(2);
 
-        $unplaced = new GapSearch($budget)->improve($edges, $positions, [], [], [], [2, 4], 1);
+        $unplaced = new GapSearch($budget)->improve(RepackProblem::of($edges, [], [2, 4], 1), $positions, []);
 
         expect($unplaced)->toBe([])
             ->and($positions)->toBe($before)
@@ -99,7 +100,7 @@ describe('GapSearch', function (): void {
         $before = $positions;
         $budget = new StepBudget(10_000);
 
-        $unplaced = new GapSearch($budget, 3)->improve($edges, $positions, [], [], [], [2, 4], 1);
+        $unplaced = new GapSearch($budget, 3)->improve(RepackProblem::of($edges, [], [2, 4], 1), $positions, []);
 
         expect($unplaced)->toBe([])
             ->and($positions)->toBe($before)
@@ -115,13 +116,13 @@ describe('GapSearch', function (): void {
         $before = $positions;
 
         $default = new StepBudget(PHP_INT_MAX, StepBudget::DEFAULT_STEPS);
-        new GapSearch($default)->improve($edges, $positions, [], [], [], [2, 4], 1);
+        new GapSearch($default)->improve(RepackProblem::of($edges, [], [2, 4], 1), $positions, []);
         expect(gapSlotsOf($edges, $positions))->toBe(0)
             ->and($default->stoppedASearch())->toBeFalse();
 
         $positions = $before;
         $oneStep = new StepBudget(PHP_INT_MAX, 1);
-        $unplaced = new GapSearch($oneStep)->improve($edges, $positions, [], [], [], [2, 4], 1);
+        $unplaced = new GapSearch($oneStep)->improve(RepackProblem::of($edges, [], [2, 4], 1), $positions, []);
         expect($unplaced)->toBe([])
             ->and($positions)->toBe($before)
             ->and($oneStep->stoppedASearch())->toBeTrue();
@@ -138,7 +139,7 @@ describe('GapSearch', function (): void {
         $positions = [0 => [0, 0], 1 => [0, 1], 2 => [0, 2]];
         $budget = new StepBudget(0);
 
-        $unplaced = new GapSearch($budget)->improve($edges, $positions, [], [], [], [100], 1);
+        $unplaced = new GapSearch($budget)->improve(RepackProblem::of($edges, [], [100], 1), $positions, []);
 
         expect($unplaced)->toBe([])
             ->and($positions)->toBe([0 => [0, 0], 1 => [0, 1], 2 => [0, 2]])
@@ -156,7 +157,7 @@ describe('GapSearch', function (): void {
         expect(gapSlotsOf($edges, $positions))->toBe(11);
         $budget = new StepBudget(PHP_INT_MAX);
 
-        new GapSearch($budget)->improve($edges, $positions, [], [], [], [12], 1);
+        new GapSearch($budget)->improve(RepackProblem::of($edges, [], [12], 1), $positions, []);
 
         expect(gapSlotsOf($edges, $positions))->toBe(3)
             ->and(PHP_INT_MAX - $budget->stepsLeft())->toBeLessThan(100)
@@ -171,9 +172,9 @@ describe('GapSearch', function (): void {
         // change slots. As many events are placed afterwards as before
         $edges = [[0, 1], [0, 2], [0, 3], [0, 4]];
         $positions = [0 => [0, 0], 1 => [0, 1], 2 => [0, 2]];
-        $pinSlots = [0 => [1 => [2], 5 => [2]]];
+        $problem = RepackProblem::of($edges, [[[1, 5], 0, 2]], [3], 2);
 
-        $unplaced = new GapSearch(new StepBudget(10_000))->improve($edges, $positions, [3], $pinSlots, [0 => [2 => 1]], [3], 2);
+        $unplaced = new GapSearch(new StepBudget(10_000))->improve($problem, $positions, [3]);
 
         expect($unplaced)->toHaveCount(1)
             ->and($positions)->toHaveCount(3)
@@ -190,7 +191,7 @@ describe('GapSearch', function (): void {
         $edges = [[0, 1], [0, 2], [3, 4]];
         $positions = [0 => [0, 0], 1 => [0, 2]];
 
-        $unplaced = new GapSearch(new StepBudget(10_000))->improve($edges, $positions, [2], [], [], [3], 2);
+        $unplaced = new GapSearch(new StepBudget(10_000))->improve(RepackProblem::of($edges, [], [3], 2), $positions, [2]);
 
         expect(gapSlotsOf($edges, $positions))->toBe(0)
             ->and($unplaced)->toBe([])

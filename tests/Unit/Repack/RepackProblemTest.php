@@ -3,7 +3,12 @@
 declare(strict_types=1);
 
 use MissionGaming\Tactician\Exceptions\InvalidInputException;
+use MissionGaming\Tactician\Repack\Internal\GapLowerBound;
+use MissionGaming\Tactician\Repack\Internal\GapSearch;
+use MissionGaming\Tactician\Repack\Internal\LeftoverRecolourer;
 use MissionGaming\Tactician\Repack\Internal\RepackProblem;
+use MissionGaming\Tactician\Repack\Internal\RoundColouring;
+use MissionGaming\Tactician\Repack\Internal\StepBudget;
 
 describe('RepackProblem', function (): void {
     it('computes the views of its pins and its empty board once, from the one list of pins', function (): void {
@@ -35,6 +40,25 @@ describe('RepackProblem', function (): void {
             ->and($problem->events)->toBe([[0, 1], [0, 1, 2]])
             ->and(static fn(): array => $problem->pairwise())->toThrow(InvalidInputException::class);
     });
+
+    it('is refused by every search that places events when it has an event of more than two participants', function (Closure $search): void {
+        $problem = RepackProblem::of([[0, 1], [0, 1, 2]], [], [3], 1);
+
+        expect(static fn(): mixed => $search($problem))->toThrow(InvalidInputException::class);
+    })->with([
+        'the round layout' => [static fn(RepackProblem $problem): array => RoundColouring::of($problem, new StepBudget(100))],
+        'the bound on gap slots' => [static fn(RepackProblem $problem): int => GapLowerBound::of($problem)],
+        'the search for fewer gap slots' => [static function (RepackProblem $problem): array {
+            $positions = [0 => [0, 0]];
+
+            return new GapSearch(new StepBudget(100))->improve($problem, $positions, [1]);
+        }],
+        'the last placement step' => [static function (RepackProblem $problem): array {
+            $positions = [0 => [0, 0]];
+
+            return new LeftoverRecolourer(new StepBudget(100))->place($problem, $positions, [1]);
+        }],
+    ]);
 
     it('refuses an event or a pin of fewer than two participants, and a pin off the grid', function (Closure $make): void {
         expect($make)->toThrow(InvalidInputException::class);

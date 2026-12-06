@@ -3,7 +3,11 @@
 declare(strict_types=1);
 
 use MissionGaming\Tactician\Repack\Internal\PlacementMetrics;
+use MissionGaming\Tactician\Repack\Internal\RepackProblem;
 use MissionGaming\Tactician\Repack\RepackObjective;
+
+/** A grid that holds every pin below: the figures read no grid */
+const METRICS_GRID = [4, 4, 4, 4, 4, 4];
 
 describe('PlacementMetrics', function (): void {
     it('counts the gap slots of a participant in a session, pins included, where it has a movable event there', function (): void {
@@ -11,9 +15,12 @@ describe('PlacementMetrics', function (): void {
         // session 0, so slots 1 and 2 are a gap. Participant 1 has the same
         // slots in session 1 with pins only, which is no gap of the repack's
         $metrics = new PlacementMetrics(
-            [0 => [0, 2]],
-            [[[0, 3], 0, 3], [[1, 4], 1, 0], [[1, 5], 1, 3]],
-            []
+            RepackProblem::of(
+                [0 => [0, 2]],
+                [[[0, 3], 0, 3], [[1, 4], 1, 0], [[1, 5], 1, 3]],
+                METRICS_GRID,
+                1
+            )
         );
 
         expect($metrics->gapSlots([0 => [0, 0]]))->toBe(2)
@@ -22,7 +29,7 @@ describe('PlacementMetrics', function (): void {
     });
 
     it('counts a gap once for each session it is in', function (): void {
-        $metrics = new PlacementMetrics([0 => [0, 1], 1 => [0, 2], 2 => [0, 1], 3 => [0, 2]], [], []);
+        $metrics = new PlacementMetrics(RepackProblem::of([0 => [0, 1], 1 => [0, 2], 2 => [0, 1], 3 => [0, 2]], [], METRICS_GRID, 1));
         $positions = [0 => [0, 0], 1 => [0, 2], 2 => [1, 0], 3 => [1, 3]];
 
         // Participant 0 waits one slot in session 0 and two in session 1
@@ -35,9 +42,12 @@ describe('PlacementMetrics', function (): void {
         // movable event and a pin. Session 3: two movable events. Session 4
         // is empty. Session 5: one movable event
         $metrics = new PlacementMetrics(
-            [0 => [0, 1], 1 => [2, 3], 2 => [4, 5], 3 => [6, 7], 4 => [0, 1]],
-            [[[8, 9], 0, 0], [[8, 9], 2, 1]],
-            []
+            RepackProblem::of(
+                [0 => [0, 1], 1 => [2, 3], 2 => [4, 5], 3 => [6, 7], 4 => [0, 1]],
+                [[[8, 9], 0, 0], [[8, 9], 2, 1]],
+                METRICS_GRID,
+                1
+            )
         );
 
         expect($metrics->loneEventSessions([0 => [1, 0], 1 => [2, 0], 2 => [3, 0], 3 => [3, 1], 4 => [5, 0]]))->toBe([1, 5]);
@@ -49,9 +59,12 @@ describe('PlacementMetrics', function (): void {
         // only. Participant 2: session 5 only. Participant 3 is pinned in
         // sessions 0 and 4 and has no movable event: not counted
         $metrics = new PlacementMetrics(
-            [0 => [0, 1], 1 => [0, 2]],
-            [[[0, 3], 0, 0], [[3, 4], 4, 0]],
-            []
+            RepackProblem::of(
+                [0 => [0, 1], 1 => [0, 2]],
+                [[[0, 3], 0, 0], [[3, 4], 4, 0]],
+                METRICS_GRID,
+                1
+            )
         );
         $positions = [0 => [2, 0], 1 => [5, 0]];
 
@@ -62,7 +75,7 @@ describe('PlacementMetrics', function (): void {
     });
 
     it('lists the lone-event sessions ascending, whatever order the events come in', function (): void {
-        $metrics = new PlacementMetrics([0 => [0, 1], 1 => [2, 3], 2 => [4, 5]], [], []);
+        $metrics = new PlacementMetrics(RepackProblem::of([0 => [0, 1], 1 => [2, 3], 2 => [4, 5]], [], METRICS_GRID, 1));
 
         expect($metrics->loneEventSessions([0 => [4, 0], 1 => [1, 0], 2 => [3, 0]]))->toBe([1, 3, 4]);
     });
@@ -70,7 +83,7 @@ describe('PlacementMetrics', function (): void {
     it('counts the idle sessions of every participant, after one that has none', function (): void {
         // Participant 0 plays in sessions 0 and 1, with no session between
         // them; participant 2, met after it, plays in sessions 0 and 3
-        $metrics = new PlacementMetrics([0 => [0, 1], 1 => [0, 3], 2 => [2, 4], 3 => [2, 5]], [], []);
+        $metrics = new PlacementMetrics(RepackProblem::of([0 => [0, 1], 1 => [0, 3], 2 => [2, 4], 3 => [2, 5]], [], METRICS_GRID, 1));
         $positions = [0 => [0, 0], 1 => [1, 0], 2 => [0, 1], 3 => [3, 0]];
 
         expect($metrics->idleSessionsByParticipant($positions))->toBe([2 => [1, 2]])
@@ -79,10 +92,14 @@ describe('PlacementMetrics', function (): void {
 
     it('counts a placed event as moved when it is not at its current position', function (): void {
         $metrics = new PlacementMetrics(
-            [0 => [0, 1], 1 => [2, 3], 2 => [4, 5], 3 => [6, 7], 4 => [8, 9]],
-            [],
-            // Event 3 states none; event 4's is not a position of any grid here
-            [0 => [0, 0], 1 => [0, 1], 2 => [1, 0], 4 => [9, 9]]
+            RepackProblem::of(
+                [0 => [0, 1], 1 => [2, 3], 2 => [4, 5], 3 => [6, 7], 4 => [8, 9]],
+                [],
+                METRICS_GRID,
+                1,
+                // Event 3 states none; event 4's is not a position of any grid here
+                [0 => [0, 0], 1 => [0, 1], 2 => [1, 0], 4 => [9, 9]]
+            )
         );
 
         // 0 stays; 1 changes slot; 2 is unplaced; 3 has no current position; 4 cannot be where it says
@@ -91,9 +108,13 @@ describe('PlacementMetrics', function (): void {
 
     it('scores a schedule by the objectives in their order', function (): void {
         $metrics = new PlacementMetrics(
-            [0 => [0, 1], 1 => [0, 2]],
-            [],
-            [0 => [0, 0], 1 => [0, 1]]
+            RepackProblem::of(
+                [0 => [0, 1], 1 => [0, 2]],
+                [],
+                METRICS_GRID,
+                1,
+                [0 => [0, 0], 1 => [0, 1]]
+            )
         );
         // Event 0 moved to session 2: one moved event, two lone-event
         // sessions, one idle session (participant 0 sits out session 1)
@@ -111,9 +132,12 @@ describe('PlacementMetrics', function (): void {
         // participants in session 2, and each of the three pinned in
         // session 0 with a fourth
         $metrics = new PlacementMetrics(
-            [0 => [0, 1, 2]],
-            [[[0, 3], 0, 0], [[1, 3], 0, 1], [[2, 3], 0, 2]],
-            []
+            RepackProblem::of(
+                [0 => [0, 1, 2]],
+                [[[0, 3], 0, 0], [[1, 3], 0, 1], [[2, 3], 0, 2]],
+                METRICS_GRID,
+                1
+            )
         );
 
         // Session 1 is idle for each of the three, and one event in a

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use MissionGaming\Tactician\Repack\Internal\RepackProblem;
 use MissionGaming\Tactician\Repack\Internal\RoundColouring;
 use MissionGaming\Tactician\Repack\Internal\StepBudget;
 use Random\Engine\Mt19937;
@@ -67,7 +68,7 @@ describe('RoundColouring', function (): void {
         $edges = roundRobinPairs($n);
         $slotCounts = array_fill(0, intdiv($n + 3, 4), 4);
 
-        $positions = RoundColouring::of($edges, [], [], $slotCounts, intdiv($n, 2), new StepBudget(PHP_INT_MAX));
+        $positions = RoundColouring::of(RepackProblem::of($edges, [], $slotCounts, intdiv($n, 2)), new StepBudget(PHP_INT_MAX));
 
         // n - 1 positions, the first in grid order, each with half the field
         expect($positions)->toHaveCount(count($edges))
@@ -81,7 +82,7 @@ describe('RoundColouring', function (): void {
     it('lays a round robin of two legs on twice as many rounds, each a whole round', function (int $n): void {
         $edges = roundRobinPairs($n, 2);
 
-        $positions = RoundColouring::of($edges, [], [], [2 * $n], intdiv($n, 2), new StepBudget(PHP_INT_MAX));
+        $positions = RoundColouring::of(RepackProblem::of($edges, [], [2 * $n], intdiv($n, 2)), new StepBudget(PHP_INT_MAX));
 
         expect(array_values(eventsPerPosition($positions)))->toBe(array_fill(0, 2 * ($n - 1), intdiv($n, 2)));
         assertRoundsAreProper($edges, $positions);
@@ -93,16 +94,18 @@ describe('RoundColouring', function (): void {
         // has no room at all, and three slots hold the six events
         $edges = roundRobinPairs(4);
 
-        $positions = RoundColouring::of($edges, [0 => [0 => [0], 1 => [0], 8 => [0], 9 => [0]]], [0 => [0 => 2]], [4], 2, new StepBudget(PHP_INT_MAX));
+        $positions = RoundColouring::of(RepackProblem::of($edges, [[[0, 8], 0, 0], [[1, 9], 0, 0]], [4], 2), new StepBudget(PHP_INT_MAX));
 
         expect(eventsPerPosition($positions))->toBe(['0:1' => 2, '0:2' => 2, '0:3' => 2]);
         assertRoundsAreProper($edges, $positions);
     });
 
     it('never puts an event where one of its participants is pinned', function (): void {
-        // 0 is pinned at the first two slots of three, with room left in
-        // both: its two events can only share the last slot with nobody
-        $positions = RoundColouring::of([[0, 1], [0, 2], [1, 2]], [0 => [0 => [0, 1]]], [0 => [0 => 1, 1 => 1]], [3], 3, new StepBudget(PHP_INT_MAX));
+        // 0 is pinned at the first two slots of three, against participants
+        // from outside, with room left in both: its two events can only
+        // share the last slot with nobody
+        $problem = RepackProblem::of([[0, 1], [0, 2], [1, 2]], [[[0, 3], 0, 0], [[0, 4], 0, 1]], [3], 3);
+        $positions = RoundColouring::of($problem, new StepBudget(PHP_INT_MAX));
 
         expect($positions[2][1])->toBeLessThan(2)
             ->and(array_filter($positions, static fn(array $position): bool => $position === [0, 2]))->toHaveCount(1)
@@ -111,7 +114,7 @@ describe('RoundColouring', function (): void {
 
     it('gives no position to an event the grid cannot hold', function (): void {
         // Three events between the same two participants, two slots
-        $positions = RoundColouring::of([[0, 1], [0, 1], [0, 1]], [], [], [2], 1, new StepBudget(PHP_INT_MAX));
+        $positions = RoundColouring::of(RepackProblem::of([[0, 1], [0, 1], [0, 1]], [], [2], 1), new StepBudget(PHP_INT_MAX));
 
         expect($positions)->toBe([0 => [0, 0], 1 => [0, 1]]);
     });
@@ -122,7 +125,7 @@ describe('RoundColouring', function (): void {
         // the first four positions
         $edges = roundRobinPairs(5);
 
-        $positions = RoundColouring::of($edges, [], [], [3, 3], 2, new StepBudget(PHP_INT_MAX));
+        $positions = RoundColouring::of(RepackProblem::of($edges, [], [3, 3], 2), new StepBudget(PHP_INT_MAX));
 
         expect($positions)->toHaveCount(10)
             ->and(array_keys(eventsPerPosition($positions)))->toBe(['0:0', '0:1', '0:2', '1:0', '1:1']);
@@ -137,7 +140,7 @@ describe('RoundColouring', function (): void {
         // them are free and are not used
         $edges = [[0, 2], [0, 4], [1, 2], [1, 3], [1, 4], [2, 4]];
 
-        $positions = RoundColouring::of($edges, [], [], [12], 4, new StepBudget(PHP_INT_MAX));
+        $positions = RoundColouring::of(RepackProblem::of($edges, [], [12], 4), new StepBudget(PHP_INT_MAX));
 
         expect($positions)->toHaveCount(6)
             ->and(array_keys(eventsPerPosition($positions)))->toBe(['0:0', '0:1', '0:2']);
@@ -156,13 +159,13 @@ describe('RoundColouring', function (): void {
         $edges = [[1, 4], [2, 3], [2, 5], [3, 5], [4, 5]];
 
         $default = new StepBudget(PHP_INT_MAX, StepBudget::DEFAULT_STEPS);
-        $positions = RoundColouring::of($edges, [], [], [3], 3, $default);
+        $positions = RoundColouring::of(RepackProblem::of($edges, [], [3], 3), $default);
         expect($positions)->toHaveCount(5)
             ->and($default->stoppedASearch())->toBeFalse();
         assertRoundsAreProper($edges, $positions);
 
         $oneStep = new StepBudget(PHP_INT_MAX, 1);
-        $positions = RoundColouring::of($edges, [], [], [3], 3, $oneStep);
+        $positions = RoundColouring::of(RepackProblem::of($edges, [], [3], 3), $oneStep);
         expect($positions)->toHaveCount(4)
             ->and($oneStep->stoppedASearch())->toBeTrue();
         assertRoundsAreProper($edges, $positions);
@@ -180,10 +183,10 @@ describe('RoundColouring', function (): void {
         $slotCounts = [$rng->getInt(1, 4), $rng->getInt(1, 4), $rng->getInt(1, 4)];
         $capacity = $rng->getInt(1, 4);
         $pinned = $rng->getInt(0, $count - 1);
-        $pinSlots = [1 => [$pinned => [0]]];
-        $pinCounts = [1 => [0 => 1]];
+        // Against a participant from outside, who has no movable event
+        $problem = RepackProblem::of($edges, [[[$pinned, $count], 1, 0]], $slotCounts, $capacity);
 
-        $positions = RoundColouring::of($edges, $pinSlots, $pinCounts, $slotCounts, $capacity, new StepBudget(PHP_INT_MAX));
+        $positions = RoundColouring::of($problem, new StepBudget(PHP_INT_MAX));
 
         assertRoundsAreProper($edges, $positions);
         foreach (eventsPerPosition($positions) as $position => $events) {
@@ -216,35 +219,32 @@ describe('RoundColouring', function (): void {
             [[0, 2], [1, 3], [4, 7], [5, 6]],
             [[0, 1], [2, 7], [3, 6], [4, 5]],
         ];
-        $pinSlots = [];
-        $pinCounts = [];
+        $pins = [];
         $edges = [];
         foreach ($rounds as $round => $pairs) {
             foreach ($pairs as $pair) {
                 if ($round < 2) {
-                    foreach ($pair as $pid) {
-                        $pinSlots[0][$pid][] = $round;
-                    }
-                    $pinCounts[0][$round] = ($pinCounts[0][$round] ?? 0) + 1;
+                    $pins[] = [$pair, 0, $round];
                 } else {
                     $edges[] = [min($pair), max($pair)];
                 }
             }
         }
         sort($edges);
+        $problem = RepackProblem::of($edges, $pins, [7], 4);
         $everyRound = ['0:2' => 4, '0:3' => 4, '0:4' => 4, '0:5' => 4, '0:6' => 4];
 
         $onRoom = new StepBudget(PHP_INT_MAX, 1);
-        $positions = RoundColouring::of($edges, $pinSlots, $pinCounts, [7], 4, $onRoom, true);
+        $positions = RoundColouring::of($problem, $onRoom, true);
         expect(eventsPerPosition($positions))->toBe($everyRound)
             ->and($onRoom->stoppedASearch())->toBeFalse();
         assertRoundsAreProper($edges, $positions);
 
         $everywhere = new StepBudget(PHP_INT_MAX, 1);
-        RoundColouring::of($edges, $pinSlots, $pinCounts, [7], 4, $everywhere);
+        RoundColouring::of($problem, $everywhere);
         expect($everywhere->stoppedASearch())->toBeTrue();
 
-        $positions = RoundColouring::of($edges, $pinSlots, $pinCounts, [7], 4, new StepBudget(PHP_INT_MAX));
+        $positions = RoundColouring::of($problem, new StepBudget(PHP_INT_MAX));
         expect(eventsPerPosition($positions))->toBe($everyRound);
     });
 
@@ -260,12 +260,12 @@ describe('RoundColouring', function (): void {
         $slotCounts = [$rng->getInt(1, 4), $rng->getInt(1, 4)];
         $capacity = $rng->getInt(2, 4);
         $pinned = $rng->getInt(0, $count - 1);
-        $pinSlots = [1 => [$pinned => [0]]];
-        $pinCounts = [1 => [0 => 1]];
+        // Against a participant from outside, who has no movable event
+        $problem = RepackProblem::of($edges, [[[$pinned, $count], 1, 0]], $slotCounts, $capacity);
 
-        expect(RoundColouring::fillsAPosition($pinCounts, $capacity))->toBeFalse()
-            ->and(RoundColouring::of($edges, $pinSlots, $pinCounts, $slotCounts, $capacity, new StepBudget(PHP_INT_MAX), true))
-            ->toBe(RoundColouring::of($edges, $pinSlots, $pinCounts, $slotCounts, $capacity, new StepBudget(PHP_INT_MAX)));
+        expect($problem->fillsAPosition())->toBeFalse()
+            ->and(RoundColouring::of($problem, new StepBudget(PHP_INT_MAX), true))
+            ->toBe(RoundColouring::of($problem, new StepBudget(PHP_INT_MAX)));
     })->with(range(1, 20));
 
     it('never lays a round on a position its pins fill', function (int $seed): void {
@@ -280,12 +280,11 @@ describe('RoundColouring', function (): void {
         $slotCounts = [$rng->getInt(2, 5), $rng->getInt(1, 4)];
         // The first slot of the first session is full of pins between two
         // participants from outside
-        $pinSlots = [0 => [20 => [0], 21 => [0]]];
-        $pinCounts = [0 => [0 => 1]];
+        $problem = RepackProblem::of($edges, [[[20, 21], 0, 0]], $slotCounts, 1);
 
-        $positions = RoundColouring::of($edges, $pinSlots, $pinCounts, $slotCounts, 1, new StepBudget(PHP_INT_MAX), true);
+        $positions = RoundColouring::of($problem, new StepBudget(PHP_INT_MAX), true);
 
-        expect(RoundColouring::fillsAPosition($pinCounts, 1))->toBeTrue()
+        expect($problem->fillsAPosition())->toBeTrue()
             ->and(array_keys(eventsPerPosition($positions)))->not->toContain('0:0')
             ->and(max([0, ...eventsPerPosition($positions)]))->toBeLessThanOrEqual(1);
         assertRoundsAreProper($edges, $positions);
@@ -302,11 +301,10 @@ describe('RoundColouring', function (): void {
         // taken by 0-1 and goes on to round 2, and 2-3 finds rounds 2 and 0
         // full and goes on to round 1. No search is needed
         $edges = roundRobinPairs(4);
-        $pinSlots = [0 => [20 => [1], 21 => [1], 22 => [1], 23 => [1]]];
-        $pinCounts = [0 => [1 => 2]];
+        $problem = RepackProblem::of($edges, [[[20, 21], 0, 1], [[22, 23], 0, 1]], [3, 3], 2);
         $onRoom = new StepBudget(PHP_INT_MAX);
 
-        $positions = RoundColouring::of($edges, $pinSlots, $pinCounts, [3, 3], 2, $onRoom, true);
+        $positions = RoundColouring::of($problem, $onRoom, true);
 
         expect($positions)->toBe([[0, 2], [1, 0], [0, 0], [0, 0], [1, 0], [0, 2]])
             ->and($onRoom->stoppedASearch())->toBeFalse();
@@ -314,12 +312,12 @@ describe('RoundColouring', function (): void {
     });
 
     it('has no place for an event where pins fill every position', function (): void {
-        $positions = RoundColouring::of([[0, 1], [2, 3]], [0 => [4 => [0, 1], 5 => [0, 1]]], [0 => [0 => 1, 1 => 1]], [2], 1, new StepBudget(PHP_INT_MAX), true);
+        $positions = RoundColouring::of(RepackProblem::of([[0, 1], [2, 3]], [[[4, 5], 0, 0], [[4, 5], 0, 1]], [2], 1), new StepBudget(PHP_INT_MAX), true);
 
         expect($positions)->toBe([]);
     });
 
     it('has nothing to lay out for no events', function (): void {
-        expect(RoundColouring::of([], [], [], [3], 2, new StepBudget(PHP_INT_MAX)))->toBe([]);
+        expect(RoundColouring::of(RepackProblem::of([], [], [3], 2), new StepBudget(PHP_INT_MAX)))->toBe([]);
     });
 });

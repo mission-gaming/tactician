@@ -261,59 +261,38 @@ final class LeftoverRecolourer
     }
 
     /**
-     * @param array<int, array{int, int}> $edges Event index => participant index pair
      * @param array<int, array{int, int}> $positions Placed event index => [session, slot]; updated in place
      * @param array<int> $leftovers Event indexes with no position
-     * @param array<int, array<int, array<int>>> $pinSlots Session => participant => pinned slots
-     * @param array<int, array<int, int>> $pinCounts Session => slot => pinned event count
-     * @param array<int, int> $slotCounts Session => slot count
      * @param int $leftOutAtLeast How many of the events no placement can hold, at
      *                            least (LoadPlan::$leftOutAtLeast; see ceiling())
      *
      * @return list<int> The events that are still unplaced, ascending
+     *
+     * @throws \MissionGaming\Tactician\Exceptions\InvalidInputException When an event of the problem
+     *         has more than two participants
      */
     public function place(
-        array $edges,
+        RepackProblem $problem,
         array &$positions,
         array $leftovers,
-        array $pinSlots,
-        array $pinCounts,
-        array $slotCounts,
-        int $capacityPerSlot,
         int $leftOutAtLeast = 0
     ): array {
+        $edges = $problem->pairwise();
         $this->edges = $edges;
-        $this->positionList = [];
-        $this->positionsOfSession = [];
-        $this->room = [];
+        $this->positionList = $problem->positionList;
+        $this->positionsOfSession = $problem->positionsOfSession;
+        $this->room = $problem->room;
         $this->occupant = [];
-        $this->pinned = [];
+        $this->pinned = $problem->pinnedAt;
         $this->positionOf = [];
         $this->work = 0;
-        $positionCount = (int) array_sum($slotCounts);
+        $positionCount = count($this->positionList);
         $whole = self::workLimitFor(count($edges), $positionCount);
         $this->limit = $this->workLimit
             ?? max($this->budget->workLimit($whole), self::workLimitAtLeast(count($edges), $positionCount));
         $this->limitIsShortened = $this->limit < $whole;
 
-        /** @var array<int, array<int, int>> $indexOf */
-        $indexOf = [];
-        foreach ($slotCounts as $session => $slotCount) {
-            for ($slot = 0; $slot < $slotCount; ++$slot) {
-                $index = count($this->positionList);
-                $indexOf[$session][$slot] = $index;
-                $this->positionList[] = [$session, $slot];
-                $this->positionsOfSession[$session][] = $index;
-                $this->room[$index] = $capacityPerSlot - ($pinCounts[$session][$slot] ?? 0);
-            }
-        }
-        foreach ($pinSlots as $session => $byParticipant) {
-            foreach ($byParticipant as $pid => $slots) {
-                foreach ($slots as $slot) {
-                    $this->pinned[$indexOf[$session][$slot]][$pid] = true;
-                }
-            }
-        }
+        $indexOf = $problem->indexOf;
         $this->unpinned = [];
         $this->load = [];
         foreach ($edges as [$a, $b]) {
