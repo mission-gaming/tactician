@@ -2382,7 +2382,8 @@ and the golden fixtures are untouched.
     methods would put a call there, which costs more than the array read
     it replaces, and a board shared between searches would let one leave
     its changes in another. So each search copies the arrays it changes
-    into its own fields when it starts. PHP copies an array only when it
+    into its own fields when it starts (`RoundColouring`, which is static,
+    into its own variables). PHP copies an array only when it
     is first written, so a search that changes nothing pays nothing. Its
     loops then read and write its own copy exactly as before.
 82. **Smaller problems are made by the problem, indexed as before.** Four
