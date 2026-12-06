@@ -135,7 +135,9 @@ final readonly class RepackProblem
     /**
      * The problem of some of the events, in the order given: event i of
      * it is event $chosen[i] of this one, with its current position. The
-     * pins and the grid are this problem's.
+     * pins and the grid are this problem's. Its pairwise view is that of
+     * the events chosen: it has one when each of them has two
+     * participants, whatever the events left out have.
      *
      * @param list<int> $chosen Event indexes of this problem, each once
      *
@@ -155,7 +157,7 @@ final readonly class RepackProblem
         return [
             new self(
                 $events,
-                $this->pairs === null ? null : self::pairsOf($events),
+                self::pairsOf($events),
                 $this->pins,
                 $this->slotCounts,
                 $this->capacityPerSlot,

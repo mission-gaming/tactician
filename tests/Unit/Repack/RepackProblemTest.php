@@ -85,6 +85,20 @@ describe('RepackProblem', function (): void {
             ->and($some->pinnedAt)->toBe($problem->pinnedAt);
     });
 
+    it('gives some of its events the pairwise view those events have, not the one of the events left out', function (): void {
+        $problem = RepackProblem::of([[0, 1], [0, 1, 2], [2, 3]], [], [3], 1);
+
+        [$pairwise] = $problem->withEvents([2, 0]);
+        [$one] = $pairwise->withEvents([0]);
+        [$withTheLarger] = $problem->withEvents([1, 2]);
+
+        expect($problem->pairs)->toBeNull()
+            ->and($pairwise->pairs)->toBe([[2, 3], [0, 1]])
+            ->and($pairwise->pairwise())->toBe([[2, 3], [0, 1]])
+            ->and($one->pairs)->toBe([[2, 3]])
+            ->and($withTheLarger->pairs)->toBeNull();
+    });
+
     it('holds events where they are as pins after its own, as a request with those pins would', function (): void {
         $problem = RepackProblem::of([[0, 1], [1, 2], [0, 2]], [[[0, 3], 0, 1]], [3], 2, [1 => [0, 0]]);
 
