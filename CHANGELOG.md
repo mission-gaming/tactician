@@ -21,6 +21,16 @@ heading **Output change (fix)**.
   their first rounds pinned (#242) in 0.5.0, the provably optimal repack
   mode (#64) after 1.0.0. Documentation only; no output and no public
   signature changes.
+- The repacker holds the problem it works on in one internal type (#262).
+  `Repack\Internal\RepackProblem` holds the events, pins, grid, capacity
+  and current positions in dense indexes, and computes every view of the
+  pins and the empty board once. `Repack\Internal\IndexedRequest` turns a
+  request into such a problem and keeps the ids for the way back. The
+  internal steps take the problem in place of the loose arrays they were
+  passed by position. The design note on schedule repacking
+  (decisions 78 to 82) says why the board is plain arrays and not an
+  object. Internal restructuring only. No output and no public signature
+  changes.
 
 ## [0.4.0] - 2026-11-30
 
