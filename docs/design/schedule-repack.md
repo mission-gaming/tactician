@@ -1960,7 +1960,8 @@ with scattered pins were brought closer to the events 0.2.3 placed
     the rounds on that many of the positions with room, and searches
     what is left over first on the grid up to the last of them; where no
     position is full the two layouts are the same
-    (`RoundColouring::fillsAPosition()`). `solve()` makes the second
+    (`RoundColouring::fillsAPosition()`, `RepackProblem::fillsAPosition()`
+    since #262). `solve()` makes the second
     layout after the third schedule, only where the schedule it has
     leaves an event unplaced or a gap and a position is full of pins,
     on the layout's own work limit; it runs the search for fewer gap
@@ -2326,6 +2327,85 @@ with scattered pins were brought closer to the events 0.2.3 placed
     Keeping the two schedules only where they place more events under
     every list: nothing worse, but the seasons at 2,000 steps kept 898
     gap slots where decision 74 had brought them to 618.
+
+## The indexed problem (0.5.0)
+
+Decisions made when the problem the repack works on was given a type
+(#262). A change of structure only: no outcome, figure or flag changed,
+and the golden fixtures are untouched.
+
+78. **The problem has a type, and it knows no ids.**
+    `Internal\RepackProblem` holds who meets whom, what is pinned where,
+    the slot counts, the capacity of a position and the current positions,
+    all in dense integer indexes. Until then `repack()` built these as
+    loose arrays and passed them by position to every step: up to 19
+    parameters on a private method, and the pins in four shapes built in
+    four places. No search reads an id, and the type now says so.
+    `Internal\IndexedRequest` is made from a `RepackRequest` and holds the
+    problem, the event ids, the participants and the pinned events, which
+    are what takes an answer back to the caller's terms. The normalisation
+    that `repack()` did inline (decisions 15 and 39) moved into it
+    unchanged, with one exception, in decision 82. The unit tests make a
+    problem with the same named constructor from plain integers
+    (`RepackProblem::of()`), so there is no second way to build one that
+    could drift from the first. That constructor refuses what no request
+    can give: an event or a pin of fewer than two participants, and a pin
+    that is not at a position of the grid.
+79. **Movable events are lists of participants, with a pairwise view.**
+    The pins were already lists of participants, and the figures
+    (`PlacementMetrics`, `ObjectivePolish`) are counted over lists, with a
+    test of an event of three. The problem holds the movable events as
+    lists too, and computes a pairwise view (`list<array{int, int}>`)
+    that is null when an event has more than two participants. The
+    searches that place events (`RoundColouring`, `GapSearch`,
+    `GapLowerBound`, `LeftoverRecolourer`) are pairwise by nature: they
+    read the view through `pairwise()`, which refuses such a problem with
+    an `InvalidInputException` (ADR 0003). A repack never makes one,
+    because a `MovableEvent` takes two participants. Holding only pairs
+    was the alternative. It would have kept the figures pairwise by type,
+    and the test of an event of three could not have been made through
+    the named constructor.
+80. **The pins are one list, and every view of them is computed once.**
+    The problem computes everything the steps read from its list of pins
+    when it is made, as plain arrays: each participant's pinned slots in a
+    session (sorted), the pins at a position, each participant's pinned
+    slots by session for the figures, and the empty board. The board is
+    the positions in grid order, the index of each position, the room
+    each has after its pins, each session's positions, and who is pinned
+    at each position. `GapSearch`, `RoundColouring` and
+    `LeftoverRecolourer` built near-identical boards on every call and
+    now take this one. `LoadPlanner`, `SessionPacker`,
+    `IntervalPlacement` and `ContiguityTargets` were left as they are,
+    and are given the problem's arrays.
+81. **The board is not an object.** The searches change the room and who
+    is where on every node, in their innermost loops. A board with
+    methods would put a call there, which costs more than the array read
+    it replaces, and a board shared between searches would let one leave
+    its changes in another. So each search copies the arrays it changes
+    into its own fields when it starts (`RoundColouring`, which is static,
+    into its own variables). PHP copies an array only when it
+    is first written, so a search that changes nothing pays nothing. Its
+    loops then read and write its own copy exactly as before.
+82. **Smaller problems are made by the problem, indexed as before.** Four
+    methods make a problem from another. `withEvents()` takes some of the
+    events in an order: the subset a schedule is made of, the events in
+    the order of the rounds, and the orders of the third and fifth
+    schedules. `holding()` holds the events that stay where they are as
+    pins, after the request's own. `withSlotCounts()` gives the reshaped
+    grids, and `firstPositions()` cuts the grid to the positions the
+    rounds reach. Each indexes the events exactly as the code it replaces
+    did, because every tie-break of a search is an index tie-break and
+    another indexing could change an outcome. The exception is the order
+    of the pins. They were listed in id order, and are now listed by
+    position and then by participants, each pin's participants ascending.
+    Every step reads the pins only through lookups and sets, so this
+    order reaches no outcome. 2,000 generated requests, under five
+    budgets and six lists of objectives, gave the same outcome, fingerprint
+    and budget flag with the copy of the source before this change. In
+    this order two requests that differ only in their ids are made into
+    the same problem wherever the ids decide nothing (decision 39), and a
+    test of `IndexedRequest` checks that directly. Before, it could be
+    tested only through a whole repack.
 
 ## Testing
 

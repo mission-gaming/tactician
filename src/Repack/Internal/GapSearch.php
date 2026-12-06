@@ -140,29 +140,25 @@ final class GapSearch
     }
 
     /**
-     * @param array<int, array{int, int}> $edges Event index => participant index pair
      * @param array<int, array{int, int}> $positions Placed event index => [session, slot]; replaced when
      *                                               a placement with fewer gap slots is found
      * @param list<int> $unplaced Event indexes with no position
-     * @param array<int, array<int, array<int>>> $pinSlots Session => participant => pinned slots
-     * @param array<int, array<int, int>> $pinCounts Session => slot => pinned event count
-     * @param array<int, int> $slotCounts Session => slot count
      *
      * @return list<int> The events with no position afterwards, ascending
+     *
+     * @throws \MissionGaming\Tactician\Exceptions\InvalidInputException When an event of the problem
+     *         has more than two participants
      */
     public function improve(
-        array $edges,
+        RepackProblem $problem,
         array &$positions,
-        array $unplaced,
-        array $pinSlots,
-        array $pinCounts,
-        array $slotCounts,
-        int $capacityPerSlot
+        array $unplaced
     ): array {
+        $edges = $problem->pairwise();
         $this->edges = $edges;
-        $this->positionList = [];
-        $this->room = [];
-        $this->busy = [];
+        $this->positionList = $problem->positionList;
+        $this->room = $problem->room;
+        $this->busy = $problem->pinnedAt;
         $this->held = [];
         $this->movable = [];
         $this->cellGaps = [];
@@ -176,20 +172,10 @@ final class GapSearch
         $this->work = 0;
         $this->stopped = false;
 
-        /** @var array<int, array<int, int>> $indexOf */
-        $indexOf = [];
-        foreach ($slotCounts as $session => $slotCount) {
-            for ($slot = 0; $slot < $slotCount; ++$slot) {
-                $index = count($this->positionList);
-                $indexOf[$session][$slot] = $index;
-                $this->positionList[] = [$session, $slot];
-                $this->room[$index] = $capacityPerSlot - ($pinCounts[$session][$slot] ?? 0);
-            }
-        }
-        foreach ($pinSlots as $session => $byParticipant) {
+        $indexOf = $problem->indexOf;
+        foreach ($problem->pinSlots as $session => $byParticipant) {
             foreach ($byParticipant as $pid => $slots) {
                 foreach ($slots as $slot) {
-                    $this->busy[$indexOf[$session][$slot]][$pid] = true;
                     $this->held[$pid][$session][$slot] = true;
                 }
             }
@@ -217,7 +203,7 @@ final class GapSearch
         // a schedule that has no more is the best there is, and nothing is
         // searched for
         if ($unplaced === []) {
-            $this->lowerBound = GapLowerBound::of($edges, $pinSlots, $pinCounts, $slotCounts, $capacityPerSlot);
+            $this->lowerBound = GapLowerBound::of($problem);
             if ($this->bestGaps <= $this->lowerBound) {
                 return [];
             }

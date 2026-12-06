@@ -104,24 +104,22 @@ final class GapLowerBound
     private function __construct(private readonly int $limit) {}
 
     /**
-     * @param array<int, array{int, int}> $edges Event index => participant index pair, in the
-     *                                           repacker's order
-     * @param array<int, array<int, array<int>>> $pinSlots Session => participant => pinned slots
-     * @param array<int, array<int, int>> $pinCounts Session => slot => pinned event count
-     * @param array<int, int> $slotCounts Session => slot count
+     * @param RepackProblem $problem Its events in the repacker's order
      * @param int|null $workLimit Slot checks the exact searches may make; WORK_LIMIT when null (the
      *                            unit tests pass a small one to see a search stop at it)
      *
      * @return int Gap slots that every placement of all the events has, counted as the audit counts them
+     *
+     * @throws \MissionGaming\Tactician\Exceptions\InvalidInputException When an event of the problem
+     *         has more than two participants
      */
-    public static function of(
-        array $edges,
-        array $pinSlots,
-        array $pinCounts,
-        array $slotCounts,
-        int $capacityPerSlot,
-        ?int $workLimit = null
-    ): int {
+    public static function of(RepackProblem $problem, ?int $workLimit = null): int
+    {
+        $edges = $problem->pairwise();
+        $pinSlots = $problem->pinSlots;
+        $pinCounts = $problem->pinCounts;
+        $slotCounts = $problem->slotCounts;
+        $capacityPerSlot = $problem->capacityPerSlot;
         /** @var array<int, array<int, array<int, true>>> $pinnedAt Session => slot => participants */
         $pinnedAt = [];
         /** @var array<int, array<int, true>> $open Session => participants that have a pin there, or

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use MissionGaming\Tactician\Repack\Internal\ObjectivePolish;
 use MissionGaming\Tactician\Repack\Internal\PlacementMetrics;
 use MissionGaming\Tactician\Repack\Internal\Ranking;
+use MissionGaming\Tactician\Repack\Internal\RepackProblem;
 use MissionGaming\Tactician\Repack\Internal\StepBudget;
 use MissionGaming\Tactician\Repack\RepackObjective;
 
@@ -13,7 +14,7 @@ use MissionGaming\Tactician\Repack\RepackObjective;
  * [participants, session, slot], and the slot count of every session.
  *
  * @param list<RepackObjective> $objectives
- * @param array<int, list<int>> $participantsOf
+ * @param list<list<int>> $participantsOf
  * @param list<array{list<int>, int, int}> $pins
  * @param array<int, int> $slotCounts
  * @param array<int, array{int, int}> $current
@@ -27,25 +28,9 @@ function objectivePolish(
     array $current,
     StepBudget $budget
 ): ObjectivePolish {
-    $pinSlots = [];
-    $pinCounts = [];
-    foreach ($pins as [$participants, $session, $slot]) {
-        $pinCounts[$session][$slot] = ($pinCounts[$session][$slot] ?? 0) + 1;
-        foreach ($participants as $pid) {
-            $pinSlots[$session][$pid][] = $slot;
-        }
-    }
+    $problem = RepackProblem::of($participantsOf, $pins, $slotCounts, $capacity, $current);
 
-    return new ObjectivePolish(
-        new Ranking(new PlacementMetrics($participantsOf, $pins, $current), $objectives),
-        $participantsOf,
-        $pinSlots,
-        $pinCounts,
-        $slotCounts,
-        $capacity,
-        $current,
-        $budget
-    );
+    return new ObjectivePolish(new Ranking(new PlacementMetrics($problem), $objectives), $problem, $budget);
 }
 
 describe('ObjectivePolish', function (): void {
@@ -84,7 +69,7 @@ describe('ObjectivePolish', function (): void {
         ];
 
         foreach ($cases as $name => [$pins, $others, $capacity]) {
-            $participantsOf = [0 => [0, 1]] + $others;
+            $participantsOf = array_values([0 => [0, 1]] + $others);
             $positions = [0 => [0, 1]];
             foreach (array_keys($others) as $eventIndex) {
                 $positions[$eventIndex] = [0, 0];
@@ -190,7 +175,7 @@ describe('ObjectivePolish', function (): void {
         // Participant 0 fills both slots of session 0 and has a third event
         // alone in session 1, which therefore cannot go to session 0. One
         // of the three events of session 0 can join it
-        $metrics = new PlacementMetrics([0 => [0, 1], 1 => [0, 2], 2 => [0, 3], 3 => [4, 5]], [], []);
+        $metrics = new PlacementMetrics(RepackProblem::of([[0, 1], [0, 2], [0, 3], [4, 5]], [], [0 => 2, 1 => 2], 2));
         $polish = objectivePolish(
             [RepackObjective::FewestLoneEventSessions],
             [0 => [0, 1], 1 => [0, 2], 2 => [0, 3], 3 => [4, 5]],

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use MissionGaming\Tactician\DTO\Participant;
 use MissionGaming\Tactician\Repack\Internal\GapLowerBound;
+use MissionGaming\Tactician\Repack\Internal\RepackProblem;
 use MissionGaming\Tactician\Repack\MovableEvent;
 use MissionGaming\Tactician\Repack\PinnedEvent;
 use MissionGaming\Tactician\Repack\SessionGrid;
@@ -25,8 +26,8 @@ describe('GapLowerBound', function (): void {
         // Each has two events, and their slots would have to be next to
         // each other for all three: no three numbers are each one apart
         foreach ([3, 6, 100] as $slots) {
-            expect(GapLowerBound::of(TRIANGLE, [], [], [$slots], 1))->toBe(1)
-                ->and(GapLowerBound::of(TRIANGLE, [], [], [$slots], 3))->toBe(1);
+            expect(GapLowerBound::of(RepackProblem::of(TRIANGLE, [], [$slots], 1)))->toBe(1)
+                ->and(GapLowerBound::of(RepackProblem::of(TRIANGLE, [], [$slots], 3)))->toBe(1);
         }
     });
 
@@ -35,61 +36,59 @@ describe('GapLowerBound', function (): void {
         // participant whose two events are not next to each other waits
         // for the other three. With two events to a slot it needs one.
         // Four who all meet, one event to a slot, need five
-        expect(GapLowerBound::of(FIVE_RING, [], [], [10], 1))->toBe(3)
-            ->and(GapLowerBound::of(FIVE_RING, [], [], [10], 2))->toBe(1)
-            ->and(GapLowerBound::of(FOUR_ALL, [], [], [6], 1))->toBe(5);
+        expect(GapLowerBound::of(RepackProblem::of(FIVE_RING, [], [10], 1)))->toBe(3)
+            ->and(GapLowerBound::of(RepackProblem::of(FIVE_RING, [], [10], 2)))->toBe(1)
+            ->and(GapLowerBound::of(RepackProblem::of(FOUR_ALL, [], [6], 1)))->toBe(5);
     });
 
     it('gives the bounds that need no search when the exact one stops at its limit', function (): void {
         // Parity gives the ring of five one gap slot; one event to a slot
         // gives the four who all meet 6 - 4 + 1 = 3. Neither group is
         // searched with a limit of one slot check
-        expect(GapLowerBound::of(FIVE_RING, [], [], [10], 1, 1))->toBe(1)
-            ->and(GapLowerBound::of(FOUR_ALL, [], [], [6], 1, 1))->toBe(3)
-            ->and(GapLowerBound::of(FOUR_ALL, [], [], [6], 2, 1))->toBe(0);
+        expect(GapLowerBound::of(RepackProblem::of(FIVE_RING, [], [10], 1), 1))->toBe(1)
+            ->and(GapLowerBound::of(RepackProblem::of(FOUR_ALL, [], [6], 1), 1))->toBe(3)
+            ->and(GapLowerBound::of(RepackProblem::of(FOUR_ALL, [], [6], 2), 1))->toBe(0);
     });
 
     it('counts two events between the same two participants as able to follow each other', function (): void {
         // 0 meets 1 twice and 1 meets 2: in that order, one to a slot, 0
         // plays two slots in a row and 1 three, so nobody waits
-        expect(GapLowerBound::of([[0, 1], [0, 1], [1, 2]], [], [], [3], 1))->toBe(0);
+        expect(GapLowerBound::of(RepackProblem::of([[0, 1], [0, 1], [1, 2]], [], [3], 1)))->toBe(0);
     });
 
     it('says nothing of events that may be played in another session', function (): void {
         // With a second session the triangle can be split, and none of
         // its participants needs to wait
-        expect(GapLowerBound::of(TRIANGLE, [], [], [3, 3], 1))->toBe(0);
+        expect(GapLowerBound::of(RepackProblem::of(TRIANGLE, [], [3, 3], 1)))->toBe(0);
     });
 
     it('counts an event as able to go to a session only where a slot has room for it', function (): void {
         // The second session has one slot, which a pin of two others
         // fills: the triangle has the first session alone
-        $pinSlots = [1 => [3 => [0], 4 => [0]]];
-        $pinCounts = [1 => [0 => 1]];
+        $pins = [[[3, 4], 1, 0]];
 
-        expect(GapLowerBound::of(TRIANGLE, $pinSlots, $pinCounts, [3, 1], 1))->toBe(1);
+        expect(GapLowerBound::of(RepackProblem::of(TRIANGLE, $pins, [3, 1], 1)))->toBe(1);
     });
 
     it('says nothing of a group whose participants have something else in the session', function (): void {
         // A pin of participant 0 in the session, or an event of 2 that can
         // be played in either session, is something the group's parity
         // does not account for
-        expect(GapLowerBound::of(TRIANGLE, [0 => [0 => [5], 9 => [5]]], [0 => [5 => 1]], [6], 1))->toBe(0);
+        expect(GapLowerBound::of(RepackProblem::of(TRIANGLE, [[[0, 9], 0, 5]], [6], 1)))->toBe(0);
 
         // 0 and 1 are pinned in the one slot of session 1, so the three
         // events of the triangle have session 0 alone; an event of 2 and 3
         // can go to either, and with it the triangle says nothing
-        $pinSlots = [1 => [0 => [0], 1 => [0]]];
-        $pinCounts = [1 => [0 => 1]];
-        expect(GapLowerBound::of(TRIANGLE, $pinSlots, $pinCounts, [6, 1], 2))->toBe(1)
-            ->and(GapLowerBound::of([...TRIANGLE, [2, 3]], $pinSlots, $pinCounts, [6, 1], 2))->toBe(0);
+        $pins = [[[0, 1], 1, 0]];
+        expect(GapLowerBound::of(RepackProblem::of(TRIANGLE, $pins, [6, 1], 2)))->toBe(1)
+            ->and(GapLowerBound::of(RepackProblem::of([...TRIANGLE, [2, 3]], $pins, [6, 1], 2)))->toBe(0);
     });
 
     it('adds the bounds of groups that share no participant', function (): void {
         $two = [...TRIANGLE, [3, 4], [4, 5], [3, 5]];
 
-        expect(GapLowerBound::of($two, [], [], [20], 1))->toBe(2)
-            ->and(GapLowerBound::of($two, [], [], [20], 2))->toBe(2);
+        expect(GapLowerBound::of(RepackProblem::of($two, [], [20], 1)))->toBe(2)
+            ->and(GapLowerBound::of(RepackProblem::of($two, [], [20], 2)))->toBe(2);
     });
 
     it('is never more than the fewest gap slots of every placement, on small requests', function (): void {
@@ -111,6 +110,7 @@ describe('GapLowerBound', function (): void {
             $edges = [];
             $movable = [];
             $pinned = [];
+            $pins = [];
             $pinSlots = [];
             $pinCounts = [];
             for ($index = 0, $count = $random->getInt(2, 6); $index < $count; ++$index) {
@@ -125,6 +125,7 @@ describe('GapLowerBound', function (): void {
                         && !in_array($slot, $pinSlots[$session][$b] ?? [], true)
                     ) {
                         $pinned[] = new PinnedEvent("x{$index}", $participants[$a], $participants[$b], $session, $slot);
+                        $pins[] = [[$a, $b], $session, $slot];
                         $pinSlots[$session][$a][] = $slot;
                         $pinSlots[$session][$b][] = $slot;
                         $pinCounts[$session][$slot] = ($pinCounts[$session][$slot] ?? 0) + 1;
@@ -141,7 +142,7 @@ describe('GapLowerBound', function (): void {
             }
 
             $fewest = RepackBruteForce::fewestGapSlots($movable, $pinned, $grid);
-            $bound = GapLowerBound::of($edges, $pinSlots, $pinCounts, array_fill(0, $sessions, $slots), $capacity);
+            $bound = GapLowerBound::of(RepackProblem::of($edges, $pins, array_fill(0, $sessions, $slots), $capacity));
 
             expect($bound)->toBeLessThanOrEqual($fewest);
             if ($bound > 0 && $bound === $fewest) {
@@ -180,6 +181,7 @@ describe('GapLowerBound', function (): void {
             $edges = [];
             $movable = [];
             $pinned = [];
+            $pins = [];
             $pinSlots = [];
             $pinCounts = [];
             for ($index = 0, $count = $random->getInt(2, 7); $index < $count; ++$index) {
@@ -194,6 +196,7 @@ describe('GapLowerBound', function (): void {
                         && !in_array($slot, $pinSlots[$session][$b] ?? [], true)
                     ) {
                         $pinned[] = new PinnedEvent("x{$index}", $participants[$a], $participants[$b], $session, $slot);
+                        $pins[] = [[$a, $b], $session, $slot];
                         $pinSlots[$session][$a][] = $slot;
                         $pinSlots[$session][$b][] = $slot;
                         $pinCounts[$session][$slot] = ($pinCounts[$session][$slot] ?? 0) + 1;
@@ -216,8 +219,8 @@ describe('GapLowerBound', function (): void {
 
             ++$checked;
             $fewest = RepackBruteForce::fewestGapSlots($movable, $pinned, $grid);
-            $bound = GapLowerBound::of($edges, $pinSlots, $pinCounts, $slotCounts, $capacity);
-            $withoutSearch = GapLowerBound::of($edges, $pinSlots, $pinCounts, $slotCounts, $capacity, 1);
+            $bound = GapLowerBound::of(RepackProblem::of($edges, $pins, $slotCounts, $capacity));
+            $withoutSearch = GapLowerBound::of(RepackProblem::of($edges, $pins, $slotCounts, $capacity), 1);
 
             expect($bound)->toBeLessThanOrEqual($fewest)
                 ->and($withoutSearch)->toBeLessThanOrEqual($bound);

@@ -7,6 +7,7 @@ namespace MissionGaming\Tactician\Repack;
 use MissionGaming\Tactician\DTO\Participant;
 use MissionGaming\Tactician\Exceptions\RepackViolationsException;
 use MissionGaming\Tactician\Repack\Internal\GapSearch;
+use MissionGaming\Tactician\Repack\Internal\IndexedRequest;
 use MissionGaming\Tactician\Repack\Internal\LeftoverRecolourer;
 use MissionGaming\Tactician\Repack\Internal\LoadPlan;
 use MissionGaming\Tactician\Repack\Internal\LoadPlanner;
@@ -14,10 +15,10 @@ use MissionGaming\Tactician\Repack\Internal\ObjectivePolish;
 use MissionGaming\Tactician\Repack\Internal\PlacementMetrics;
 use MissionGaming\Tactician\Repack\Internal\Ranking;
 use MissionGaming\Tactician\Repack\Internal\RepackAuditor;
+use MissionGaming\Tactician\Repack\Internal\RepackProblem;
 use MissionGaming\Tactician\Repack\Internal\RoundColouring;
 use MissionGaming\Tactician\Repack\Internal\SessionPacker;
 use MissionGaming\Tactician\Repack\Internal\StepBudget;
-use MissionGaming\Tactician\Repack\Internal\StructuralOrder;
 
 /**
  * Repairs an existing schedule onto a session grid.
@@ -215,166 +216,15 @@ final readonly class ScheduleRepacker
     {
         $grid = $request->getGrid();
         $options = $request->getOptions();
-        $sessionCount = $grid->getSessionCount();
 
-        $slotCounts = [];
-        for ($session = 0; $session < $sessionCount; ++$session) {
-            $slotCounts[$session] = $grid->getSlotCount($session);
-        }
-
-        // Normalize to dense integer indexes. The lists are put in id
-        // order first, so that nothing depends on the order they came in;
-        // the indexes the phases work on are then given in an order made
-        // from what the request says about each participant and event,
-        // and from its id only where that says nothing (StructuralOrder,
-        // RoundColouring). Every internal tie-break is an index tie-break,
-        // so a request that differs only in its ids is repacked alike
-        $movables = $request->getMovableEvents();
-        usort(
-            $movables,
-            static fn(MovableEvent $x, MovableEvent $y): int => strcmp($x->getId(), $y->getId())
-        );
-        $pins = $request->getPinnedEvents();
-        usort(
-            $pins,
-            static fn(PinnedEvent $x, PinnedEvent $y): int => strcmp($x->getId(), $y->getId())
-        );
-
-        /** @var array<string, Participant> $participantsById */
-        $participantsById = [];
-        foreach ($movables as $movable) {
-            foreach ($movable->getParticipants() as $participant) {
-                $participantsById[$participant->getId()] ??= $participant;
-            }
-        }
-        foreach ($pins as $pin) {
-            foreach ($pin->getParticipants() as $participant) {
-                $participantsById[$participant->getId()] ??= $participant;
-            }
-        }
-        ksort($participantsById, SORT_STRING);
-
-        /** @var array<string, int> $rankById Participant id => its place in id order */
-        $rankById = [];
-        /** @var list<Participant> $inIdOrder */
-        $inIdOrder = [];
-        foreach ($participantsById as $id => $participant) {
-            $rankById[(string) $id] = count($inIdOrder);
-            $inIdOrder[] = $participant;
-        }
-
-        $rankedEvents = [];
-        foreach ($movables as $movable) {
-            $rankedEvents[] = [
-                $rankById[$movable->getParticipantA()->getId()],
-                $rankById[$movable->getParticipantB()->getId()],
-            ];
-        }
-        $rankedPins = [];
-        foreach ($pins as $pin) {
-            $rankedPins[] = [
-                $rankById[$pin->getParticipantA()->getId()],
-                $rankById[$pin->getParticipantB()->getId()],
-                $pin->getSession(),
-                $pin->getSlot(),
-            ];
-        }
-
-        // Where the fewest moved events are asked for, the current positions
-        // decide between participants, and between events of the same two,
-        // that the request does not otherwise tell apart, where an id would
-        // decide: the events that can stay are then the same events, and
-        // the schedule the same, whatever the ids. With no such objective
-        // they decide nothing, and the order is the one it always was
-        $byCurrent = in_array(RepackObjective::LeastChurn, $options->objectives, true);
-        $rankedCurrent = [];
-        if ($byCurrent) {
-            foreach ($movables as $at => $movable) {
-                $currentSession = $movable->getCurrentSession();
-                $currentSlot = $movable->getCurrentSlot();
-                if ($currentSession !== null && $currentSlot !== null) {
-                    $rankedCurrent[] = [...$rankedEvents[$at], $currentSession, $currentSlot];
-                }
-            }
-        }
-
-        /** @var array<string, int> $participantIndexes */
-        $participantIndexes = [];
-        /** @var array<Participant> $participants */
-        $participants = [];
-        foreach (StructuralOrder::of(count($inIdOrder), $rankedEvents, $rankedPins, StructuralOrder::WORK_LIMIT, $rankedCurrent) as $rank) {
-            $participantIndexes[$inIdOrder[$rank]->getId()] = count($participants);
-            $participants[] = $inIdOrder[$rank];
-        }
-
-        // An unbounded capacity becomes the number of events in the
-        // request: no slot can ever hold more than all of them, so that
-        // limit never binds, and no arithmetic on it can overflow
-        $capacityPerSlot = $grid->getCapacityLimit() ?? max(1, count($movables) + count($pins));
-
-        // The events by their two participants, lower index first, and by
-        // id only between events of the same two: which of those is which
-        // is all an event id decides. Where the fewest moved events are
-        // asked for, the current positions decide between those first
-        // (an event that states none after those that do). This is the
-        // repacker's order of events, and the index of an event from here on
-        $byPair = [];
-        $byPosition = [];
-        foreach ($movables as $at => $movable) {
-            $a = $participantIndexes[$movable->getParticipantA()->getId()];
-            $b = $participantIndexes[$movable->getParticipantB()->getId()];
-            $byPair[$at] = [min($a, $b), max($a, $b)];
-            $currentSession = $movable->getCurrentSession();
-            $currentSlot = $movable->getCurrentSlot();
-            $byPosition[$at] = !$byCurrent || $currentSession === null || $currentSlot === null
-                ? [1, 0, 0]
-                : [0, $currentSession, $currentSlot];
-        }
-        $order = array_keys($byPair);
-        usort(
-            $order,
-            static fn(int $x, int $y): int => [$byPair[$x], $byPosition[$x], $x] <=> [$byPair[$y], $byPosition[$y], $y]
-        );
-
-        /** @var list<array{int, int}> $pairs */
-        $pairs = [];
-        /** @var list<string> $ids */
-        $ids = [];
-        /** @var array<int, array{int, int}> $current Event => its current position, where it states one */
-        $current = [];
-        foreach ($order as $at) {
-            $currentSession = $movables[$at]->getCurrentSession();
-            $currentSlot = $movables[$at]->getCurrentSlot();
-            if ($currentSession !== null && $currentSlot !== null) {
-                $current[count($pairs)] = [$currentSession, $currentSlot];
-            }
-            $pairs[] = $byPair[$at];
-            $ids[] = $movables[$at]->getId();
-        }
-
-        /** @var array<int, array<int, array<int>>> $pinSlots */
-        $pinSlots = [];
-        /** @var array<int, array<int, int>> $pinCounts */
-        $pinCounts = [];
-        /** @var list<array{list<int>, int, int}> $pinned Each pinned event: its participants and its position */
-        $pinned = [];
-        foreach ($pins as $pin) {
-            $ofPin = [];
-            foreach ($pin->getParticipants() as $participant) {
-                $pinSlots[$pin->getSession()][$participantIndexes[$participant->getId()]][] = $pin->getSlot();
-                $ofPin[] = $participantIndexes[$participant->getId()];
-            }
-            $pinCounts[$pin->getSession()][$pin->getSlot()]
-                = ($pinCounts[$pin->getSession()][$pin->getSlot()] ?? 0) + 1;
-            $pinned[] = [$ofPin, $pin->getSession(), $pin->getSlot()];
-        }
-        foreach ($pinSlots as &$byParticipant) {
-            foreach ($byParticipant as &$slots) {
-                sort($slots);
-            }
-            unset($slots);
-        }
-        unset($byParticipant);
+        // The request in dense integer indexes, in an order made from what
+        // it says about each participant and event (IndexedRequest), and
+        // the ids for the way back
+        $indexed = IndexedRequest::of($request);
+        $problem = $indexed->problem;
+        $pairs = $problem->pairwise();
+        $current = $problem->current;
+        $ids = $indexed->eventIds;
 
         // Two budgets: one for the planning and the packing, and one of the
         // same size for the steps after them, so that a run whose earlier
@@ -386,7 +236,7 @@ final readonly class ScheduleRepacker
         // What the outcome reports of a schedule, and the order in which
         // its figures rank it: gap slots first, then the objectives, unless
         // the options name an objective ahead of gap slots
-        $metrics = new PlacementMetrics($pairs, $pinned, $current);
+        $metrics = new PlacementMetrics($problem);
         $ranking = new Ranking($metrics, $options->objectives);
         $gapSlotsFirst = $ranking->gapSlotsFirst();
         // With gap slots first, the objectives after them are what the
@@ -411,13 +261,8 @@ final readonly class ScheduleRepacker
         // with no objective at all
         [$positions, $unplaced, $capacityViolations, , $floorTurnedDown] = $this->solve(
             array_keys($pairs),
-            $pairs,
-            $ids,
-            $participants,
-            $pinSlots,
-            $pinCounts,
-            $slotCounts,
-            $capacityPerSlot,
+            $problem,
+            $indexed,
             $options,
             $budget,
             $recolourBudget,
@@ -450,13 +295,7 @@ final readonly class ScheduleRepacker
                     $unplaced,
                     $capacityViolations,
                     $ranking,
-                    $pairs,
-                    $ids,
-                    $participants,
-                    $pinSlots,
-                    $pinCounts,
-                    $slotCounts,
-                    $capacityPerSlot,
+                    $indexed,
                     $options,
                     $budget,
                     $recolourBudget,
@@ -475,15 +314,7 @@ final readonly class ScheduleRepacker
                     $capacityViolations,
                     $metrics,
                     $ranking,
-                    $current,
-                    $pairs,
-                    $ids,
-                    $participants,
-                    $participantIndexes,
-                    $pinSlots,
-                    $pinCounts,
-                    $slotCounts,
-                    $capacityPerSlot,
+                    $indexed,
                     $options,
                     $budget,
                     $recolourBudget,
@@ -501,16 +332,7 @@ final readonly class ScheduleRepacker
             // polished, would only be polished to the same schedule again
             $chosen = $positions;
             ksort($chosen);
-            $polish = new ObjectivePolish(
-                $ranking,
-                $pairs,
-                $pinSlots,
-                $pinCounts,
-                $slotCounts,
-                $capacityPerSlot,
-                $current,
-                $recolourBudget
-            );
+            $polish = new ObjectivePolish($ranking, $problem, $recolourBudget);
             $positions = $polish->improve(
                 $positions,
                 array_map(static fn(UnplacedEvent $event): int => $indexById[$event->getEventId()], $unplaced)
@@ -542,10 +364,10 @@ final readonly class ScheduleRepacker
         $violations = new RepackAuditor()->audit(
             $positions,
             $pairs,
-            $pins,
+            $indexed->pins,
             $ids,
-            $participants,
-            $participantIndexes
+            $indexed->participants,
+            $indexed->participantIndexes
         );
         foreach ($unplaced as $unplacedEvent) {
             $violations[] = new EventUnplaced(
@@ -690,14 +512,6 @@ final readonly class ScheduleRepacker
      * @param array<int, array{int, int}> $positions The schedule to improve on
      * @param list<UnplacedEvent> $unplaced Its unplaced events
      * @param array<RepackViolation> $capacityViolations Its capacity violations
-     * @param array<int, array{int, int}> $current Event => current position
-     * @param list<array{int, int}> $pairs
-     * @param list<string> $ids
-     * @param array<Participant> $participants
-     * @param array<string, int> $participantIndexes
-     * @param array<int, array<int, array<int>>> $pinSlots
-     * @param array<int, array<int, int>> $pinCounts
-     * @param array<int, int> $slotCounts
      *
      * @return array{array<int, array{int, int}>, list<UnplacedEvent>, array<RepackViolation>}
      *         The positions, the unplaced events and the capacity violations of the schedule chosen
@@ -709,20 +523,18 @@ final readonly class ScheduleRepacker
         array $capacityViolations,
         PlacementMetrics $metrics,
         Ranking $ranking,
-        array $current,
-        array $pairs,
-        array $ids,
-        array $participants,
-        array $participantIndexes,
-        array $pinSlots,
-        array $pinCounts,
-        array $slotCounts,
-        int $capacityPerSlot,
+        IndexedRequest $indexed,
         RepackOptions $options,
         StepBudget $budget,
         StepBudget $recolourBudget,
         bool &$layoutStopped
     ): array {
+        $problem = $indexed->problem;
+        $pairs = $problem->pairwise();
+        $pinSlots = $problem->pinSlots;
+        $slotCounts = $problem->slotCounts;
+        $capacityPerSlot = $problem->capacityPerSlot;
+        $ids = $indexed->eventIds;
         $indexById = array_flip($ids);
 
         // What a schedule made around the held events must not be worse on
@@ -743,9 +555,9 @@ final readonly class ScheduleRepacker
         // which is the order of their indexes
         /** @var array<int, array{int, int}> $kept Event => the position it stays at */
         $kept = [];
-        $taken = $pinCounts;
+        $taken = $problem->pinCounts;
         $busy = [];
-        foreach ($current as $eventIndex => [$session, $slot]) {
+        foreach ($problem->current as $eventIndex => [$session, $slot]) {
             if ($slot >= ($slotCounts[$session] ?? 0) || ($taken[$session][$slot] ?? 0) >= $capacityPerSlot) {
                 continue;
             }
@@ -765,33 +577,19 @@ final readonly class ScheduleRepacker
         $best = [count($unplaced), ...$ranking->key($positions)];
 
         for ($attempt = 0; $attempt < self::KEEP_ATTEMPTS && $kept !== []; ++$attempt) {
-            $heldSlots = $pinSlots;
-            $heldCounts = $pinCounts;
+            // The staying events are held as pinned events are, and the
+            // others are placed around them
             $keptOf = [];
-            foreach ($kept as $eventIndex => [$session, $slot]) {
-                $heldCounts[$session][$slot] = ($heldCounts[$session][$slot] ?? 0) + 1;
+            foreach (array_keys($kept) as $eventIndex) {
                 foreach ($pairs[$eventIndex] as $pid) {
-                    $heldSlots[$session][$pid][] = $slot;
                     $keptOf[$pid] = ($keptOf[$pid] ?? 0) + 1;
                 }
             }
-            foreach ($heldSlots as &$byParticipant) {
-                foreach ($byParticipant as &$slots) {
-                    sort($slots);
-                }
-                unset($slots);
-            }
-            unset($byParticipant);
 
             [$placed, $left, $violations, $shortfalls, $others] = $this->solve(
                 array_values(array_diff(array_keys($pairs), array_keys($kept))),
-                $pairs,
-                $ids,
-                $participants,
-                $heldSlots,
-                $heldCounts,
-                $slotCounts,
-                $capacityPerSlot,
+                $problem->holding($kept),
+                $indexed,
                 $options,
                 $budget,
                 $recolourBudget,
@@ -815,16 +613,7 @@ final readonly class ScheduleRepacker
             // events may move again to let them in, along as short a path
             // as the last placement step finds
             if (count($leftOut) > $given[0]) {
-                $leftOut = new LeftoverRecolourer($recolourBudget)->place(
-                    $pairs,
-                    $placed,
-                    $leftOut,
-                    $pinSlots,
-                    $pinCounts,
-                    $slotCounts,
-                    $capacityPerSlot,
-                    $given[0]
-                );
+                $leftOut = new LeftoverRecolourer($recolourBudget)->place($problem, $placed, $leftOut, $given[0]);
                 ksort($placed);
             }
 
@@ -838,15 +627,7 @@ final readonly class ScheduleRepacker
                 && [count($leftOut), ...$ranking->keyOf($placed, $ahead)] > $given
             ) {
                 $trial = $placed;
-                $trialLeft = new GapSearch($recolourBudget)->improve(
-                    $pairs,
-                    $trial,
-                    $leftOut,
-                    $pinSlots,
-                    $pinCounts,
-                    $slotCounts,
-                    $capacityPerSlot
-                );
+                $trialLeft = new GapSearch($recolourBudget)->improve($problem, $trial, $leftOut);
                 ksort($trial);
                 if (
                     $gapSlotsFirst
@@ -865,7 +646,7 @@ final readonly class ScheduleRepacker
             if ($leftOut !== $leftBefore) {
                 // Other events are unplaced now, so their reasons are given
                 // again
-                $left = $this->label($leftOut, [], $shortfalls, $pairs, $ids, $participants, $budget, true);
+                $left = $this->label($leftOut, [], $shortfalls, $problem, $ids, $indexed->participants, $budget, true);
             }
 
             $reached = [count($leftOut), ...$ranking->keyOf($placed, $ahead)];
@@ -879,7 +660,7 @@ final readonly class ScheduleRepacker
                     if ($violation instanceof CapacityExceeded) {
                         $participant = $violation->getParticipant();
                         $staying = $participant instanceof Participant
-                            ? $keptOf[$participantIndexes[$participant->getId()]] ?? 0
+                            ? $keptOf[$indexed->participantIndexes[$participant->getId()]] ?? 0
                             : count($kept);
                         $violation = new CapacityExceeded(
                             $participant,
@@ -985,12 +766,6 @@ final readonly class ScheduleRepacker
      * @param array<int, array{int, int}> $positions The schedule to improve on
      * @param list<UnplacedEvent> $unplaced Its unplaced events
      * @param array<RepackViolation> $capacityViolations Its capacity violations
-     * @param list<array{int, int}> $pairs
-     * @param list<string> $ids
-     * @param array<Participant> $participants
-     * @param array<int, array<int, array<int>>> $pinSlots
-     * @param array<int, array<int, int>> $pinCounts
-     * @param array<int, int> $slotCounts
      *
      * @return array{array<int, array{int, int}>, list<UnplacedEvent>, array<RepackViolation>, array<int, array{int, int}>|null}
      *         The positions, the unplaced events and the capacity violations of the schedule chosen,
@@ -1002,24 +777,21 @@ final readonly class ScheduleRepacker
         array $unplaced,
         array $capacityViolations,
         Ranking $ranking,
-        array $pairs,
-        array $ids,
-        array $participants,
-        array $pinSlots,
-        array $pinCounts,
-        array $slotCounts,
-        int $capacityPerSlot,
+        IndexedRequest $indexed,
         RepackOptions $options,
         StepBudget $budget,
         StepBudget $recolourBudget,
         bool &$layoutStopped
     ): array {
+        $problem = $indexed->problem;
+        $pairs = $problem->pairwise();
+        $slotCounts = $problem->slotCounts;
         if ($unplaced !== [] || $capacityViolations !== [] || $pairs === []) {
             return [$positions, $unplaced, $capacityViolations, null];
         }
 
         $pinnedSessions = [];
-        foreach ($pinCounts as $session => $bySlot) {
+        foreach ($problem->pinCounts as $session => $bySlot) {
             if (array_sum($bySlot) > 0) {
                 $pinnedSessions[$session] = true;
             }
@@ -1038,7 +810,7 @@ final readonly class ScheduleRepacker
         }
         // and as many as the events need when a slot holds at most one
         // event for every two participants, and no more than its capacity
-        $perSlot = max(1, min($capacityPerSlot, intdiv(count($load), 2)));
+        $perSlot = max(1, min($problem->capacityPerSlot, intdiv(count($load), 2)));
         $least = max(max($load), intdiv(count($pairs) + $perSlot - 1, $perSlot));
 
         $best = [count($unplaced), ...$ranking->key($positions)];
@@ -1051,16 +823,12 @@ final readonly class ScheduleRepacker
                     continue;
                 }
                 $tried[] = $shape;
+                $onShape = $problem->withSlotCounts($shape);
 
                 [$placed, $left, $violations] = $this->solve(
                     array_keys($pairs),
-                    $pairs,
-                    $ids,
-                    $participants,
-                    $pinSlots,
-                    $pinCounts,
-                    $shape,
-                    $capacityPerSlot,
+                    $onShape,
+                    $indexed,
                     $options,
                     $budget,
                     $recolourBudget,
@@ -1078,7 +846,7 @@ final readonly class ScheduleRepacker
                 if ($key < $best) {
                     $best = $key;
                     $positions = $placed;
-                    $bestShape = $shape;
+                    $bestShape = $onShape;
                 }
                 if (array_sum($best) === 0) {
                     break 2;
@@ -1096,13 +864,9 @@ final readonly class ScheduleRepacker
         $other = null;
         if ($bestShape !== null && $ranking->metrics()->gapSlots($positions) > 0) {
             $this->fewerGapSlots(
-                $pairs,
+                $bestShape,
                 $positions,
                 [],
-                $pinSlots,
-                $pinCounts,
-                $bestShape,
-                $capacityPerSlot,
                 $recolourBudget,
                 /**
                  * @param array<int, array{int, int}> $schedule
@@ -1206,19 +970,15 @@ final readonly class ScheduleRepacker
      * events with as many gap slots. Either way the schedule returned places as many events, with
      * as many gap slots, as it would with no score.
      *
-     * @param list<int> $subset The events to place, as indexes into $allPairs and $ids, ascending
-     * @param list<array{int, int}> $allPairs Every movable event's two participants, lower index
-     *                                        first, in the repacker's order of events (by those
-     *                                        two, then by id)
-     * @param list<string> $ids Every movable event's id, in the same order
-     * @param array<Participant> $participants
-     * @param array<int, array<int, array<int>>> $pinSlots Session => participant => held slots
-     * @param array<int, array<int, int>> $pinCounts Session => slot => events held there
-     * @param array<int, int> $slotCounts
+     * @param list<int> $subset The events to place, as indexes into the events of $problem, ascending
+     * @param RepackProblem $problem Every movable event, in the repacker's order of events (by its
+     *                               two participants, then by id), on the grid to place them on,
+     *                               with what is held in place as its pins
+     * @param IndexedRequest $indexed The request, for the ids and the participants
      * @param StepBudget $budget For the planning and the packing
      * @param StepBudget $recolourBudget For the steps after the packing
      * @param (\Closure(array<int, array{int, int}>): list<int>)|null $score What the objectives make
-     *        of a schedule of the subset, given as positions by index into $ids, to break the ties of
+     *        of a schedule of the subset, given as positions by event index, to break the ties of
      *        events placed and gap slots by; null with no objective, or with one ahead of gap slots
      * @param (\Closure(array<int, array{int, int}>): list<int>)|null $ranked Every figure of a
      *        schedule of the subset, given as above, in the order of the ranking, for a ranking with
@@ -1240,23 +1000,18 @@ final readonly class ScheduleRepacker
      *                                  outcome it is: no objective acts after it
      *
      * @return array{array<int, array{int, int}>, list<UnplacedEvent>, array<RepackViolation>, array<int, int>, list<array<int, array{int, int}>>}
-     *         The positions by index into $ids (ascending), the events of the subset with none and
+     *         The positions by index into the events of $problem (ascending), the events of the subset with none and
      *         their reasons, the planner's capacity violations, the shortfall of every
      *         over-capacity participant by its index, and the schedules of every event of the
      *         subset turned down for the polish: with $ranked, those a search for fewer gap slots
      *         had in hand and its choice by the ranking turned down, and, for the floor without
      *         $lateStartsBreakTies, the rounds laid on the positions with room where the schedule
-     *         had late starts alone (by index into $ids, ascending)
+     *         had late starts alone (by index into the events of $problem, ascending)
      */
     private function solve(
         array $subset,
-        array $allPairs,
-        array $ids,
-        array $participants,
-        array $pinSlots,
-        array $pinCounts,
-        array $slotCounts,
-        int $capacityPerSlot,
+        RepackProblem $problem,
+        IndexedRequest $indexed,
         RepackOptions $options,
         StepBudget $budget,
         StepBudget $recolourBudget,
@@ -1268,11 +1023,11 @@ final readonly class ScheduleRepacker
         bool $gapSlotsFirst = true,
         bool $lateStartsBreakTies = false
     ): array {
+        $ids = $indexed->eventIds;
+        $participants = $indexed->participants;
+
         // The events of the subset, still in the repacker's order
-        $pairsInOrder = [];
-        foreach ($subset as $index) {
-            $pairsInOrder[] = $allPairs[$index];
-        }
+        [$ofSubset] = $problem->withEvents($subset);
 
         // Then by round, so that the planner fills sessions with whole
         // rounds (RoundColouring). An event the rounds could not hold
@@ -1280,7 +1035,7 @@ final readonly class ScheduleRepacker
         /** @var array<int, int> $firstPlaceOf Session => the place in grid order of its first slot */
         $firstPlaceOf = [];
         $positionCount = 0;
-        foreach ($slotCounts as $session => $slotCount) {
+        foreach ($problem->slotCounts as $session => $slotCount) {
             $firstPlaceOf[$session] = $positionCount;
             $positionCount += $slotCount;
         }
@@ -1288,38 +1043,32 @@ final readonly class ScheduleRepacker
         // has a work limit of its own, and the caller's budget decides how
         // much of that limit it gets: all of it at the default and above
         $layoutBudget = new StepBudget(PHP_INT_MAX, $options->stepBudget);
-        $roundPositions = RoundColouring::of(
-            $pairsInOrder,
-            $pinSlots,
-            $pinCounts,
-            $slotCounts,
-            $capacityPerSlot,
-            $layoutBudget
-        );
+        $roundPositions = RoundColouring::of($ofSubset, $layoutBudget);
         $roundOf = [];
-        foreach (array_keys($pairsInOrder) as $at) {
+        foreach (array_keys($ofSubset->events) as $at) {
             $roundOf[$at] = isset($roundPositions[$at])
                 ? $firstPlaceOf[$roundPositions[$at][0]] + $roundPositions[$at][1]
                 : $positionCount;
         }
-        $byRound = array_keys($pairsInOrder);
+        $byRound = array_keys($ofSubset->events);
         usort($byRound, static fn(int $x, int $y): int => [$roundOf[$x], $x] <=> [$roundOf[$y], $y]);
 
+        // The events in that order are the problem everything below works
+        // on, and an event's index from here on is its place in it
+        [$inRounds] = $ofSubset->withEvents($byRound);
+        $edges = $inRounds->pairwise();
         /** @var array<string> $eventIds */
         $eventIds = [];
-        /** @var array<int, array{int, int}> $edges */
-        $edges = [];
         /** @var array<int, array{int, int}> $roundLayout Event index => the position of its round */
         $roundLayout = [];
         /** @var list<int> $indexOf Event index here => its index into $ids */
         $indexOf = [];
-        foreach ($byRound as $at) {
+        foreach ($byRound as $eventIndex => $at) {
             if (isset($roundPositions[$at])) {
-                $roundLayout[count($edges)] = $roundPositions[$at];
+                $roundLayout[$eventIndex] = $roundPositions[$at];
             }
             $indexOf[] = $subset[$at];
             $eventIds[] = $ids[$subset[$at]];
-            $edges[] = $pairsInOrder[$at];
         }
 
         // A schedule by index into $ids, which is how the caller, and so
@@ -1343,17 +1092,13 @@ final readonly class ScheduleRepacker
         // objectives start from the schedule chosen here, and one chosen
         // for fewer late starts can lead them to an outcome worse by its
         // own ranking (decision 76 of the design note)
-        $lateOf = static fn(array $schedule): array => $lateStartsBreakTies ? [self::lateStarts($schedule, $edges, $pinSlots)] : [];
+        $lateOf = static fn(array $schedule): array => $lateStartsBreakTies ? [self::lateStarts($schedule, $inRounds)] : [];
 
         // The planned schedule: sessions by the weights, then slots
         [$positions, $stillLeft, $dropped, $plan, $ceiling] = $this->planned(
-            $edges,
+            $inRounds,
             $eventIds,
             $participants,
-            $pinSlots,
-            $pinCounts,
-            $slotCounts,
-            $capacityPerSlot,
             $options,
             $budget,
             $recolourBudget
@@ -1367,8 +1112,8 @@ final readonly class ScheduleRepacker
         // decide, when there are any: nothing that follows depends on
         // which of two such schedules it is
         $roundsLeft = array_values(array_diff(array_keys($edges), array_keys($roundLayout)));
-        $ofRounds = [count($roundsLeft), self::gapSlots($roundLayout, $edges, $pinSlots)];
-        $ofPlanned = [count($stillLeft), self::gapSlots($positions, $edges, $pinSlots)];
+        $ofRounds = [count($roundsLeft), self::gapSlots($roundLayout, $inRounds)];
+        $ofPlanned = [count($stillLeft), self::gapSlots($positions, $inRounds)];
         if (
             $ranked instanceof \Closure
                 ? $keyOf($roundLayout, $roundsLeft) < $keyOf($positions, $stillLeft)
@@ -1387,13 +1132,9 @@ final readonly class ScheduleRepacker
         $others = [];
         $other = null;
         $stillLeft = !$searchGaps ? $stillLeft : $this->fewerGapSlots(
-            $edges,
+            $inRounds,
             $positions,
             $stillLeft,
-            $pinSlots,
-            $pinCounts,
-            $slotCounts,
-            $capacityPerSlot,
             $recolourBudget,
             $keyOf,
             $ranked instanceof \Closure,
@@ -1414,7 +1155,7 @@ final readonly class ScheduleRepacker
         // objectives, as many with as many and a better score). The order
         // is the structural one, so it depends on the ids no more than the
         // rounds
-        $gapSlots = self::gapSlots($positions, $edges, $pinSlots);
+        $gapSlots = self::gapSlots($positions, $inRounds);
         $byParticipants = array_flip($byRound);
         ksort($byParticipants);
         $byParticipants = array_values($byParticipants);
@@ -1428,13 +1169,9 @@ final readonly class ScheduleRepacker
         ) {
             [$otherPositions, $otherLeft, $otherDropped, $otherPlan] = $this->plannedInOrder(
                 $byParticipants,
-                $edges,
+                $inRounds,
                 $eventIds,
                 $participants,
-                $pinSlots,
-                $pinCounts,
-                $slotCounts,
-                $capacityPerSlot,
                 $options,
                 $budget,
                 $recolourBudget
@@ -1443,13 +1180,9 @@ final readonly class ScheduleRepacker
             if (count($otherLeft) <= count($stillLeft)) {
                 $other = null;
                 $otherLeft = !$searchGaps ? $otherLeft : $this->fewerGapSlots(
-                    $edges,
+                    $inRounds,
                     $otherPositions,
                     $otherLeft,
-                    $pinSlots,
-                    $pinCounts,
-                    $slotCounts,
-                    $capacityPerSlot,
                     $recolourBudget,
                     $keyOf,
                     $ranked instanceof \Closure,
@@ -1462,7 +1195,7 @@ final readonly class ScheduleRepacker
             if (
                 $ranked instanceof \Closure
                     ? $keyOf($otherPositions, $otherLeft) < $keyOf($positions, $stillLeft)
-                    : [count($otherLeft), self::gapSlots($otherPositions, $edges, $pinSlots), ...$scoreOf($otherPositions), ...$lateOf($otherPositions)]
+                    : [count($otherLeft), self::gapSlots($otherPositions, $inRounds), ...$scoreOf($otherPositions), ...$lateOf($otherPositions)]
                         < [count($stillLeft), $gapSlots, ...$scoreOf($positions), ...$lateOf($positions)]
             ) {
                 $positions = $otherPositions;
@@ -1509,26 +1242,18 @@ final readonly class ScheduleRepacker
         $onlyMorePlaced = $apart && !$gapSlotsFirst;
         $extraOthers = [];
         $extraKept = false;
-        $gapSlots = self::gapSlots($positions, $edges, $pinSlots);
+        $gapSlots = self::gapSlots($positions, $inRounds);
         /** @var array<int, array{int, int}>|null $freeLayout */
         $freeLayout = null;
         $freeLeft = [];
         if (
             $floor
-            && ($stillLeft !== [] || $gapSlots > 0 || self::lateStarts($positions, $edges, $pinSlots) > 0)
-            && RoundColouring::fillsAPosition($pinCounts, $capacityPerSlot)
+            && ($stillLeft !== [] || $gapSlots > 0 || self::lateStarts($positions, $inRounds) > 0)
+            && $problem->fillsAPosition()
         ) {
             $localIndexOf = array_flip($byRound);
             $freeLayout = [];
-            foreach (RoundColouring::of(
-                $pairsInOrder,
-                $pinSlots,
-                $pinCounts,
-                $slotCounts,
-                $capacityPerSlot,
-                $extraLayoutBudget,
-                true
-            ) as $at => $position) {
+            foreach (RoundColouring::of($ofSubset, $extraLayoutBudget, true) as $at => $position) {
                 $freeLayout[$localIndexOf[$at]] = $position;
             }
             ksort($freeLayout);
@@ -1546,18 +1271,14 @@ final readonly class ScheduleRepacker
         } elseif ($freeLayout !== null) {
             $better = fn(array $schedule, array $left): bool => $ranked instanceof \Closure
                 ? $keyOf($schedule, $left) < $keyOf($positions, $stillLeft)
-                : [count($left), self::gapSlots($schedule, $edges, $pinSlots), ...$scoreOf($schedule), ...$lateOf($schedule)]
+                : [count($left), self::gapSlots($schedule, $inRounds), ...$scoreOf($schedule), ...$lateOf($schedule)]
                     < [count($stillLeft), $gapSlots, ...$scoreOf($positions), ...$lateOf($positions)];
             if ($searchGaps && $better($freeLayout, $freeLeft)) {
                 $other = null;
                 $freeLeft = $this->fewerGapSlots(
-                    $edges,
+                    $inRounds,
                     $freeLayout,
                     $freeLeft,
-                    $pinSlots,
-                    $pinCounts,
-                    $slotCounts,
-                    $capacityPerSlot,
                     $extraRecolourBudget,
                     $keyOf,
                     $ranked instanceof \Closure,
@@ -1593,13 +1314,9 @@ final readonly class ScheduleRepacker
             );
             [$otherPositions, $otherLeft, $otherDropped, $otherPlan] = $this->plannedInOrder(
                 $scrambled,
-                $edges,
+                $inRounds,
                 $eventIds,
                 $participants,
-                $pinSlots,
-                $pinCounts,
-                $slotCounts,
-                $capacityPerSlot,
                 $options,
                 $extraBudget,
                 $extraRecolourBudget
@@ -1608,8 +1325,8 @@ final readonly class ScheduleRepacker
                 $onlyMorePlaced ? count($otherLeft) < count($stillLeft) : (
                     $ranked instanceof \Closure
                         ? $keyOf($otherPositions, $otherLeft) < $keyOf($positions, $stillLeft)
-                        : [count($otherLeft), self::gapSlots($otherPositions, $edges, $pinSlots), ...$scoreOf($otherPositions), ...$lateOf($otherPositions)]
-                            < [count($stillLeft), self::gapSlots($positions, $edges, $pinSlots), ...$scoreOf($positions), ...$lateOf($positions)]
+                        : [count($otherLeft), self::gapSlots($otherPositions, $inRounds), ...$scoreOf($otherPositions), ...$lateOf($otherPositions)]
+                            < [count($stillLeft), self::gapSlots($positions, $inRounds), ...$scoreOf($positions), ...$lateOf($positions)]
                 )
             ) {
                 $positions = $otherPositions;
@@ -1637,7 +1354,7 @@ final readonly class ScheduleRepacker
 
         return [
             $asGiven($positions),
-            $this->label($stillLeft, $dropped, $plan->shortfalls, $edges, $eventIds, $participants, $budget),
+            $this->label($stillLeft, $dropped, $plan->shortfalls, $inRounds, $eventIds, $participants, $budget),
             $plan->violations,
             $plan->shortfalls,
             $others,
@@ -1669,12 +1386,8 @@ final readonly class ScheduleRepacker
      * then the ranking, since a search for fewer gap slots can cost what
      * ranks ahead of them.
      *
-     * @param array<int, array{int, int}> $edges
      * @param array<int, array{int, int}> $positions Replaced by what is kept
      * @param list<int> $stillLeft
-     * @param array<int, array<int, array<int>>> $pinSlots
-     * @param array<int, array<int, int>> $pinCounts
-     * @param array<int, int> $slotCounts
      * @param \Closure(array<int, array{int, int}>, list<int>): list<int> $keyOf
      * @param array{array<int, array{int, int}>, list<int>}|null $other Set, with an objective ahead of
      *        gap slots, to the schedule of the two that was not kept and its events with no position,
@@ -1683,13 +1396,9 @@ final readonly class ScheduleRepacker
      * @return list<int> The events with no position
      */
     private function fewerGapSlots(
-        array $edges,
+        RepackProblem $problem,
         array &$positions,
         array $stillLeft,
-        array $pinSlots,
-        array $pinCounts,
-        array $slotCounts,
-        int $capacityPerSlot,
         StepBudget $recolourBudget,
         \Closure $keyOf,
         bool $ranked,
@@ -1697,27 +1406,11 @@ final readonly class ScheduleRepacker
     ): array {
         $other = null;
         if (!$ranked) {
-            return new GapSearch($recolourBudget)->improve(
-                $edges,
-                $positions,
-                $stillLeft,
-                $pinSlots,
-                $pinCounts,
-                $slotCounts,
-                $capacityPerSlot
-            );
+            return new GapSearch($recolourBudget)->improve($problem, $positions, $stillLeft);
         }
 
         $trial = $positions;
-        $trialLeft = new GapSearch($recolourBudget)->improve(
-            $edges,
-            $trial,
-            $stillLeft,
-            $pinSlots,
-            $pinCounts,
-            $slotCounts,
-            $capacityPerSlot
-        );
+        $trialLeft = new GapSearch($recolourBudget)->improve($problem, $trial, $stillLeft);
         if ($trial === $positions && $trialLeft === $stillLeft) {
             return $stillLeft;
         }
@@ -1740,12 +1433,9 @@ final readonly class ScheduleRepacker
      *
      * @param list<int> $order The events by their index in the order of the rounds, in the order
      *                         to plan them in
-     * @param array<int, array{int, int}> $edges
+     * @param RepackProblem $problem The events in the order of the rounds
      * @param array<string> $eventIds
      * @param array<Participant> $participants
-     * @param array<int, array<int, array<int>>> $pinSlots
-     * @param array<int, array<int, int>> $pinCounts
-     * @param array<int, int> $slotCounts
      *
      * @return array{array<int, array{int, int}>, list<int>, array<int, UnplacedEvent>, LoadPlan}
      *         The positions, the events with none (ascending), the over-capacity drops and the
@@ -1753,31 +1443,22 @@ final readonly class ScheduleRepacker
      */
     private function plannedInOrder(
         array $order,
-        array $edges,
+        RepackProblem $problem,
         array $eventIds,
         array $participants,
-        array $pinSlots,
-        array $pinCounts,
-        array $slotCounts,
-        int $capacityPerSlot,
         RepackOptions $options,
         StepBudget $budget,
         StepBudget $recolourBudget
     ): array {
-        $otherEdges = [];
+        [$inOrder, $order] = $problem->withEvents($order);
         $otherIds = [];
         foreach ($order as $eventIndex) {
-            $otherEdges[] = $edges[$eventIndex];
             $otherIds[] = $eventIds[$eventIndex];
         }
         [$otherPositions, $otherLeft, $otherDropped, $otherPlan] = $this->planned(
-            $otherEdges,
+            $inOrder,
             $otherIds,
             $participants,
-            $pinSlots,
-            $pinCounts,
-            $slotCounts,
-            $capacityPerSlot,
             $options,
             $budget,
             $recolourBudget
@@ -1809,12 +1490,9 @@ final readonly class ScheduleRepacker
      * order of the list is what this schedule depends on beside the
      * request itself.
      *
-     * @param array<int, array{int, int}> $edges Event index => participant index pair
+     * @param RepackProblem $problem The events in the order to take them in
      * @param array<string> $eventIds Event index => caller event id
      * @param array<Participant> $participants
-     * @param array<int, array<int, array<int>>> $pinSlots
-     * @param array<int, array<int, int>> $pinCounts
-     * @param array<int, int> $slotCounts
      * @param StepBudget $budget For the planning and the packing
      * @param StepBudget $recolourBudget For the last placement step
      *
@@ -1825,23 +1503,24 @@ final readonly class ScheduleRepacker
      *         was placed without it
      */
     private function planned(
-        array $edges,
+        RepackProblem $problem,
         array $eventIds,
         array $participants,
-        array $pinSlots,
-        array $pinCounts,
-        array $slotCounts,
-        int $capacityPerSlot,
         RepackOptions $options,
         StepBudget $budget,
         StepBudget $recolourBudget
     ): array {
+        $edges = $problem->pairwise();
+        $pinSlots = $problem->pinSlots;
+        $pinCounts = $problem->pinCounts;
+        $capacityPerSlot = $problem->capacityPerSlot;
+
         // Phase A: which session does every event play in?
         $plan = new LoadPlanner($options, $budget)->plan(
             $edges,
             $pinSlots,
             $pinCounts,
-            $slotCounts,
+            $problem->slotCounts,
             $capacityPerSlot,
             $eventIds,
             $participants
@@ -1859,7 +1538,7 @@ final readonly class ScheduleRepacker
         foreach ($plan->sessionByEvent as $eventIndex => $assignedSession) {
             $edgesBySession[$assignedSession][$eventIndex] = $edges[$eventIndex];
         }
-        foreach ($slotCounts as $session => $slotCount) {
+        foreach ($problem->slotCounts as $session => $slotCount) {
             $packed = $packer->pack(
                 $edgesBySession[$session] ?? [],
                 $pinSlots[$session] ?? [],
@@ -1891,7 +1570,7 @@ final readonly class ScheduleRepacker
             $dropped[$eventIndexById[$planUnplaced->getEventId()]] = $planUnplaced;
         }
         sort($leftovers);
-        $stillLeft = $this->sweep($leftovers, $edges, $positions, $pinSlots, $pinCounts, $slotCounts, $capacityPerSlot);
+        $stillLeft = $this->sweep($leftovers, $problem, $positions);
 
         // Last resort, reached only when an event is still unplaced: move
         // placed events along alternating paths to open a position for
@@ -1902,13 +1581,9 @@ final readonly class ScheduleRepacker
         if ($stillLeft !== [] || $dropped !== []) {
             $recolourer = new LeftoverRecolourer($recolourBudget);
             $stillLeft = $recolourer->place(
-                $edges,
+                $problem,
                 $positions,
                 [...$stillLeft, ...array_keys($dropped)],
-                $pinSlots,
-                $pinCounts,
-                $slotCounts,
-                $capacityPerSlot,
                 $plan->leftOutAtLeast
             );
             $ceiling = $recolourer->lastCeiling();
@@ -1935,7 +1610,7 @@ final readonly class ScheduleRepacker
      * @param list<int> $stillLeft Event indexes, ascending
      * @param array<int, UnplacedEvent> $dropped Event index => the planner's over-capacity drop
      * @param array<int, int> $shortfalls Over-capacity participant index => shortfall
-     * @param array<int, array{int, int}> $edges
+     * @param RepackProblem $problem The events $stillLeft indexes into
      * @param array<string> $eventIds
      * @param array<Participant> $participants
      * @param StepBudget $budget The budget the planner's search for shared events follows here too
@@ -1948,12 +1623,13 @@ final readonly class ScheduleRepacker
         array $stillLeft,
         array $dropped,
         array $shortfalls,
-        array $edges,
+        RepackProblem $problem,
         array $eventIds,
         array $participants,
         StepBudget $budget,
         bool $again = false
     ): array {
+        $edges = $problem->pairwise();
         $left = array_fill_keys($stillLeft, true);
         $dropsAllLeft = !$again && array_diff_key($dropped, $left) === [];
 
@@ -2019,11 +1695,11 @@ final readonly class ScheduleRepacker
      * first.
      *
      * @param array<int, array{int, int}> $positions Event index => [session, slot]
-     * @param array<int, array{int, int}> $edges
-     * @param array<int, array<int, array<int>>> $pinSlots
      */
-    private static function lateStarts(array $positions, array $edges, array $pinSlots): int
+    private static function lateStarts(array $positions, RepackProblem $problem): int
     {
+        $edges = $problem->events;
+        $pinSlots = $problem->pinSlots;
         /** @var array<int, array<int, int>> $first Participant => session => its first slot there */
         $first = [];
         foreach ($positions as $eventIndex => [$session, $slot]) {
@@ -2051,11 +1727,11 @@ final readonly class ScheduleRepacker
      * and only where it has a movable event in the session.
      *
      * @param array<int, array{int, int}> $positions Event index => [session, slot]
-     * @param array<int, array{int, int}> $edges
-     * @param array<int, array<int, array<int>>> $pinSlots
      */
-    private static function gapSlots(array $positions, array $edges, array $pinSlots): int
+    private static function gapSlots(array $positions, RepackProblem $problem): int
     {
+        $edges = $problem->events;
+        $pinSlots = $problem->pinSlots;
         /** @var array<int, array<int, array<int, true>>> $held Participant => session => slots */
         $held = [];
         foreach ($positions as $eventIndex => [$session, $slot]) {
@@ -2096,27 +1772,25 @@ final readonly class ScheduleRepacker
      * events left over times the events placed.
      *
      * @param list<int> $leftovers Event indexes with no position, each once
-     * @param array<int, array{int, int}> $edges
      * @param array<int, array{int, int}> $positions Placed event index => [session, slot]; the events
      *                                               the sweep places are added
-     * @param array<int, array<int, array<int>>> $pinSlots
-     * @param array<int, array<int, int>> $pinCounts
-     * @param array<int, int> $slotCounts
      *
      * @return list<int> The events no position holds, in the order given
      */
     private function sweep(
         array $leftovers,
-        array $edges,
-        array &$positions,
-        array $pinSlots,
-        array $pinCounts,
-        array $slotCounts,
-        int $capacityPerSlot
+        RepackProblem $problem,
+        array &$positions
     ): array {
         if ($leftovers === []) {
             return [];
         }
+
+        $edges = $problem->pairwise();
+        $pinSlots = $problem->pinSlots;
+        $pinCounts = $problem->pinCounts;
+        $slotCounts = $problem->slotCounts;
+        $capacityPerSlot = $problem->capacityPerSlot;
 
         /** @var array<int, array<int, int>> $occupancy Session => slot => movable events there */
         $occupancy = [];

@@ -12,9 +12,9 @@ use MissionGaming\Tactician\Repack\RepackObjective;
  * idle sessions and moved events, each counted from where the events are
  * and from nothing else.
  *
- * One instance is made for a request (the participants of every movable
- * event, the pinned events, the current positions), and is then asked
- * about any number of schedules of it. Every figure is counted afresh for
+ * One instance is made for a request (from its RepackProblem: the
+ * participants of every movable event, the pinned events, the current
+ * positions), and is then asked about any number of schedules of it. Every figure is counted afresh for
  * each schedule; nothing is kept between two questions.
  *
  * An event is a list of participants here, of whatever length: nothing
@@ -24,34 +24,28 @@ use MissionGaming\Tactician\Repack\RepackObjective;
  */
 final readonly class PlacementMetrics
 {
-    /** @var array<int, int> Session => pinned events in it */
-    private array $pinnedEvents;
+    /** @var array<int, list<int>> Movable event index => its participant indexes */
+    private array $participantsOf;
+
+    /** @var array<int, array<int, int>> Session => slot => pinned events there */
+    private array $pinCounts;
 
     /** @var array<int, array<int, list<int>>> Participant => session => its pinned slots */
     private array $pinnedSlots;
 
+    /** @var array<int, array{int, int}> Movable event index => its current [session, slot] */
+    private array $current;
+
     /**
-     * @param array<int, list<int>> $participantsOf Movable event index => its participant indexes
-     * @param list<array{list<int>, int, int}> $pins Each pinned event: its participant indexes,
-     *                                               its session and its slot
-     * @param array<int, array{int, int}> $current Movable event index => its current [session,
-     *                                             slot], for the events that state one
+     * @param RepackProblem $problem The request: its events (of any number of participants), its
+     *                               pins and the current positions of its events
      */
-    public function __construct(
-        private array $participantsOf,
-        array $pins,
-        private array $current
-    ) {
-        $pinnedEvents = [];
-        $pinnedSlots = [];
-        foreach ($pins as [$participants, $session, $slot]) {
-            $pinnedEvents[$session] = ($pinnedEvents[$session] ?? 0) + 1;
-            foreach ($participants as $pid) {
-                $pinnedSlots[$pid][$session][] = $slot;
-            }
-        }
-        $this->pinnedEvents = $pinnedEvents;
-        $this->pinnedSlots = $pinnedSlots;
+    public function __construct(RepackProblem $problem)
+    {
+        $this->participantsOf = $problem->events;
+        $this->pinCounts = $problem->pinCounts;
+        $this->pinnedSlots = $problem->pinnedSlotsOf;
+        $this->current = $problem->current;
     }
 
     /**
@@ -125,7 +119,7 @@ final readonly class PlacementMetrics
 
         $lone = [];
         foreach ($movable as $session => $count) {
-            if ($count === 1 && !isset($this->pinnedEvents[$session])) {
+            if ($count === 1 && !isset($this->pinCounts[$session])) {
                 $lone[] = $session;
             }
         }
