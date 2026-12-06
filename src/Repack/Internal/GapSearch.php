@@ -51,9 +51,11 @@ namespace MissionGaming\Tactician\Repack\Internal;
  * (StepBudget::workLimit()); a search that smaller limit stops is
  * reported to the budget as a search it stopped.
  *
- * Gap slots are counted as the audit counts them: per participant and
- * session, over the pinned and the movable slots together, and only
- * where the participant has a movable event in the session.
+ * The gap slots are those PlacementMetrics::gapSlotsOfSession() defines,
+ * kept up to date move by move (recount()) instead of counted afresh at
+ * every node. The property test "keeps its count of gap slots equal to
+ * the one definition after every move" in
+ * tests/Unit/Repack/GapSearchTest.php holds the two equal.
  *
  * @internal
  */
@@ -398,7 +400,8 @@ final class GapSearch
 
     /**
      * Bring the gap slots of one participant's session, and the totals
-     * that hold them, up to date.
+     * that hold them, up to date: PlacementMetrics::gapSlotsOfSession(),
+     * read from the slots kept here, pins and movable events in one set.
      */
     private function recount(int $pid, int $session): void
     {

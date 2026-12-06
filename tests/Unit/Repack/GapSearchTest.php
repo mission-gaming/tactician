@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use MissionGaming\Tactician\Repack\Internal\GapSearch;
+use MissionGaming\Tactician\Repack\Internal\PlacementMetrics;
 use MissionGaming\Tactician\Repack\Internal\RepackProblem;
 use MissionGaming\Tactician\Repack\Internal\StepBudget;
+use Random\Engine\Xoshiro256StarStar;
+use Random\Randomizer;
 
 /**
  * Four events on sessions of two and four slots, one event per slot:
@@ -40,6 +43,100 @@ function gapSlotsOf(array $edges, array $positions): int
         static fn(array $held): int => max($held) - min($held) + 1 - count($held),
         $slots
     ));
+}
+
+/**
+ * A problem and a placement of some of its events, at random: three to
+ * nine participants, two to fourteen events, one to four sessions of one
+ * to five slots, one to three events to a position, and up to four pins
+ * (some of participants with no movable event). The placement puts each
+ * event, in an order at random, at a position at random that has room
+ * and has neither participant, or leaves it out.
+ *
+ * @return array{RepackProblem, array<int, array{int, int}>, list<int>}
+ */
+function generatedGapSearchCase(Randomizer $random): array
+{
+    $participants = $random->getInt(3, 9);
+    $events = [];
+    $eventCount = $random->getInt(2, 14);
+    while (count($events) < $eventCount) {
+        $a = $random->getInt(0, $participants - 1);
+        $b = $random->getInt(0, $participants - 1);
+        if ($a !== $b) {
+            $events[] = [$a, $b];
+        }
+    }
+    $slotCounts = [];
+    for ($session = $random->getInt(1, 4); $session > 0; --$session) {
+        $slotCounts[] = $random->getInt(1, 5);
+    }
+    $capacity = $random->getInt(1, 3);
+
+    $pins = [];
+    $pinCounts = [];
+    $pinned = [];
+    for ($pin = $random->getInt(0, 4); $pin > 0; --$pin) {
+        $session = $random->getInt(0, count($slotCounts) - 1);
+        $slot = $random->getInt(0, $slotCounts[$session] - 1);
+        $a = $random->getInt(0, $participants + 1);
+        $b = $random->getInt(0, $participants + 1);
+        if ($a === $b || ($pinCounts[$session][$slot] ?? 0) >= $capacity || isset($pinned[$session][$slot][$a]) || isset($pinned[$session][$slot][$b])) {
+            continue;
+        }
+        $pins[] = [[$a, $b], $session, $slot];
+        $pinCounts[$session][$slot] = ($pinCounts[$session][$slot] ?? 0) + 1;
+        $pinned[$session][$slot][$a] = true;
+        $pinned[$session][$slot][$b] = true;
+    }
+    $problem = RepackProblem::of($events, $pins, $slotCounts, $capacity);
+
+    $room = $problem->room;
+    $busy = $problem->pinnedAt;
+    $positions = [];
+    $unplaced = [];
+    foreach ($random->shuffleArray(array_keys($events)) as $eventIndex) {
+        [$a, $b] = $events[$eventIndex];
+        $free = [];
+        foreach (array_keys($problem->positionList) as $index) {
+            if ($room[$index] > 0 && !isset($busy[$index][$a]) && !isset($busy[$index][$b])) {
+                $free[] = $index;
+            }
+        }
+        if ($free === [] || $random->getInt(0, 5) === 0) {
+            $unplaced[] = $eventIndex;
+
+            continue;
+        }
+        $index = $free[$random->getInt(0, count($free) - 1)];
+        --$room[$index];
+        $busy[$index][$a] = true;
+        $busy[$index][$b] = true;
+        $positions[$eventIndex] = $problem->positionList[$index];
+    }
+    ksort($positions);
+    sort($unplaced);
+
+    return [$problem, $positions, $unplaced];
+}
+
+/**
+ * What a search holds between two of its moves, read from its fields.
+ *
+ * @return array{current: array<int, int>, room: array<int, int>, busy: array<int, array<int, true>>, total: int, cellGaps: array<int, array<int, int>>, gaps: array<int, int>, open: array<int, int>, bound: int}
+ */
+function gapSearchState(GapSearch $search): array
+{
+    return (fn(): array => [
+        'current' => $this->current,
+        'room' => $this->room,
+        'busy' => $this->busy,
+        'total' => $this->totalGaps,
+        'cellGaps' => $this->cellGaps,
+        'gaps' => $this->gaps,
+        'open' => $this->open,
+        'bound' => $this->bound,
+    ])->call($search);
 }
 
 describe('GapSearch', function (): void {
@@ -179,6 +276,89 @@ describe('GapSearch', function (): void {
         expect($unplaced)->toHaveCount(1)
             ->and($positions)->toHaveCount(3)
             ->and($positions[0])->toBe([0, 1]);
+    });
+
+    it('keeps its count of gap slots equal to the one definition after every move', function (): void {
+        // The search keeps its gap slots up to date move by move (put(),
+        // take(), and decided() for the bound) and never counts them
+        // afresh. On generated problems and placements, it is first run as
+        // the repacker runs it, and then made to take any sequence of
+        // those moves: placing an open event at a position it fits,
+        // taking a placed one off, and deciding an event or opening it
+        // again, at random. That covers every sequence its search makes,
+        // and more. After every move its figures must be those of
+        // PlacementMetrics over the whole placement it holds: the total,
+        // each participant's session with a gap, each participant's sum,
+        // and the bound it prunes by
+        $random = new Randomizer(new Xoshiro256StarStar(262));
+        $moves = 0;
+        $withGaps = 0;
+        for ($run = 0; $run < 300; ++$run) {
+            [$problem, $positions, $unplaced] = generatedGapSearchCase($random);
+            $search = new GapSearch(new StepBudget($random->getInt(0, 2_000)));
+            $search->improve($problem, $positions, $unplaced);
+
+            $edges = $problem->pairwise();
+            $metrics = new PlacementMetrics($problem);
+            /** @var array<int, true> $decided */
+            $decided = [];
+            for ($move = 0; $move < 60; ++$move) {
+                $state = gapSearchState($search);
+                $eventIndex = $random->getInt(0, count($edges) - 1);
+                [$a, $b] = $edges[$eventIndex];
+                $kind = $random->getInt(0, 2);
+                if ($kind === 2) {
+                    $change = isset($decided[$eventIndex]) ? 1 : -1;
+                    (fn() => $this->decided($a, $b, $change))->call($search);
+                    if ($change === -1) {
+                        $decided[$eventIndex] = true;
+                    } else {
+                        unset($decided[$eventIndex]);
+                    }
+                } elseif (isset($state['current'][$eventIndex])) {
+                    (fn() => $this->take($eventIndex))->call($search);
+                } else {
+                    $free = [];
+                    foreach (array_keys($problem->positionList) as $index) {
+                        if ($state['room'][$index] > 0 && !isset($state['busy'][$index][$a]) && !isset($state['busy'][$index][$b])) {
+                            $free[] = $index;
+                        }
+                    }
+                    if ($free === []) {
+                        continue;
+                    }
+                    $at = $free[$random->getInt(0, count($free) - 1)];
+                    (fn() => $this->put($eventIndex, $at))->call($search);
+                }
+                ++$moves;
+
+                $state = gapSearchState($search);
+                $placement = [];
+                foreach ($state['current'] as $placed => $index) {
+                    $placement[$placed] = $problem->positionList[$index];
+                }
+                $cells = array_filter(array_map(
+                    static fn(array $bySession): array => array_filter($bySession, static fn(int $gapSlots): bool => $gapSlots !== 0),
+                    $state['cellGaps']
+                ));
+                $expected = $metrics->gaps($placement);
+                ksort($cells);
+                ksort($expected);
+                $bound = 0;
+                foreach ($state['gaps'] as $pid => $gapSlots) {
+                    expect($gapSlots)->toBe(array_sum($expected[$pid] ?? []));
+                    $bound += max(0, $gapSlots - $state['open'][$pid]);
+                }
+                expect($state['total'])->toBe($metrics->gapSlots($placement))
+                    ->and($cells)->toEqual($expected)
+                    ->and($state['bound'])->toBe($bound);
+                $withGaps += (int) ($state['total'] > 0);
+            }
+        }
+
+        // The moves reached placements with gaps, and many of them
+        expect($moves)->toBeGreaterThan(10_000)
+            ->and($withGaps)->toBeGreaterThan(2_000);
     });
 
     it('does not take a placement that leaves out an event a free position could hold', function (): void {
