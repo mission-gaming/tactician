@@ -1057,6 +1057,8 @@ final readonly class ScheduleRepacker
         // on, and an event's index from here on is its place in it
         [$inRounds] = $ofSubset->withEvents($byRound);
         $edges = $inRounds->pairwise();
+        // The gap slots and the late starts of a schedule of these events
+        $figures = new PlacementMetrics($inRounds);
         /** @var array<string> $eventIds */
         $eventIds = [];
         /** @var array<int, array{int, int}> $roundLayout Event index => the position of its round */
@@ -1092,7 +1094,7 @@ final readonly class ScheduleRepacker
         // objectives start from the schedule chosen here, and one chosen
         // for fewer late starts can lead them to an outcome worse by its
         // own ranking (decision 76 of the design note)
-        $lateOf = static fn(array $schedule): array => $lateStartsBreakTies ? [self::lateStarts($schedule, $inRounds)] : [];
+        $lateOf = static fn(array $schedule): array => $lateStartsBreakTies ? [$figures->lateStarts($schedule)] : [];
 
         // The planned schedule: sessions by the weights, then slots
         [$positions, $stillLeft, $dropped, $plan, $ceiling] = $this->planned(
@@ -1112,8 +1114,8 @@ final readonly class ScheduleRepacker
         // decide, when there are any: nothing that follows depends on
         // which of two such schedules it is
         $roundsLeft = array_values(array_diff(array_keys($edges), array_keys($roundLayout)));
-        $ofRounds = [count($roundsLeft), self::gapSlots($roundLayout, $inRounds)];
-        $ofPlanned = [count($stillLeft), self::gapSlots($positions, $inRounds)];
+        $ofRounds = [count($roundsLeft), $figures->gapSlots($roundLayout)];
+        $ofPlanned = [count($stillLeft), $figures->gapSlots($positions)];
         if (
             $ranked instanceof \Closure
                 ? $keyOf($roundLayout, $roundsLeft) < $keyOf($positions, $stillLeft)
@@ -1155,7 +1157,7 @@ final readonly class ScheduleRepacker
         // objectives, as many with as many and a better score). The order
         // is the structural one, so it depends on the ids no more than the
         // rounds
-        $gapSlots = self::gapSlots($positions, $inRounds);
+        $gapSlots = $figures->gapSlots($positions);
         $byParticipants = array_flip($byRound);
         ksort($byParticipants);
         $byParticipants = array_values($byParticipants);
@@ -1195,7 +1197,7 @@ final readonly class ScheduleRepacker
             if (
                 $ranked instanceof \Closure
                     ? $keyOf($otherPositions, $otherLeft) < $keyOf($positions, $stillLeft)
-                    : [count($otherLeft), self::gapSlots($otherPositions, $inRounds), ...$scoreOf($otherPositions), ...$lateOf($otherPositions)]
+                    : [count($otherLeft), $figures->gapSlots($otherPositions), ...$scoreOf($otherPositions), ...$lateOf($otherPositions)]
                         < [count($stillLeft), $gapSlots, ...$scoreOf($positions), ...$lateOf($positions)]
             ) {
                 $positions = $otherPositions;
@@ -1242,13 +1244,13 @@ final readonly class ScheduleRepacker
         $onlyMorePlaced = $apart && !$gapSlotsFirst;
         $extraOthers = [];
         $extraKept = false;
-        $gapSlots = self::gapSlots($positions, $inRounds);
+        $gapSlots = $figures->gapSlots($positions);
         /** @var array<int, array{int, int}>|null $freeLayout */
         $freeLayout = null;
         $freeLeft = [];
         if (
             $floor
-            && ($stillLeft !== [] || $gapSlots > 0 || self::lateStarts($positions, $inRounds) > 0)
+            && ($stillLeft !== [] || $gapSlots > 0 || $figures->lateStarts($positions) > 0)
             && $problem->fillsAPosition()
         ) {
             $localIndexOf = array_flip($byRound);
@@ -1271,7 +1273,7 @@ final readonly class ScheduleRepacker
         } elseif ($freeLayout !== null) {
             $better = fn(array $schedule, array $left): bool => $ranked instanceof \Closure
                 ? $keyOf($schedule, $left) < $keyOf($positions, $stillLeft)
-                : [count($left), self::gapSlots($schedule, $inRounds), ...$scoreOf($schedule), ...$lateOf($schedule)]
+                : [count($left), $figures->gapSlots($schedule), ...$scoreOf($schedule), ...$lateOf($schedule)]
                     < [count($stillLeft), $gapSlots, ...$scoreOf($positions), ...$lateOf($positions)];
             if ($searchGaps && $better($freeLayout, $freeLeft)) {
                 $other = null;
@@ -1325,8 +1327,8 @@ final readonly class ScheduleRepacker
                 $onlyMorePlaced ? count($otherLeft) < count($stillLeft) : (
                     $ranked instanceof \Closure
                         ? $keyOf($otherPositions, $otherLeft) < $keyOf($positions, $stillLeft)
-                        : [count($otherLeft), self::gapSlots($otherPositions, $inRounds), ...$scoreOf($otherPositions), ...$lateOf($otherPositions)]
-                            < [count($stillLeft), self::gapSlots($positions, $inRounds), ...$scoreOf($positions), ...$lateOf($positions)]
+                        : [count($otherLeft), $figures->gapSlots($otherPositions), ...$scoreOf($otherPositions), ...$lateOf($otherPositions)]
+                            < [count($stillLeft), $figures->gapSlots($positions), ...$scoreOf($positions), ...$lateOf($positions)]
                 )
             ) {
                 $positions = $otherPositions;
@@ -1686,77 +1688,6 @@ final readonly class ScheduleRepacker
         }
 
         return $unplaced;
-    }
-
-    /**
-     * The late starts of a schedule, counted as the audit counts them: the
-     * participants and sessions where the participant has a movable event
-     * and its first slot there, pinned or movable, is not the session's
-     * first.
-     *
-     * @param array<int, array{int, int}> $positions Event index => [session, slot]
-     */
-    private static function lateStarts(array $positions, RepackProblem $problem): int
-    {
-        $edges = $problem->events;
-        $pinSlots = $problem->pinSlots;
-        /** @var array<int, array<int, int>> $first Participant => session => its first slot there */
-        $first = [];
-        foreach ($positions as $eventIndex => [$session, $slot]) {
-            foreach ($edges[$eventIndex] as $pid) {
-                $first[$pid][$session] = min($first[$pid][$session] ?? PHP_INT_MAX, $slot);
-            }
-        }
-
-        $lateStarts = 0;
-        foreach ($first as $pid => $bySession) {
-            foreach ($bySession as $session => $slot) {
-                $pinned = $pinSlots[$session][$pid] ?? [];
-                if (min([$slot, ...$pinned]) > 0) {
-                    ++$lateStarts;
-                }
-            }
-        }
-
-        return $lateStarts;
-    }
-
-    /**
-     * The gap slots of a schedule, counted as the audit counts them: per
-     * participant and session, over its pinned and movable slots together,
-     * and only where it has a movable event in the session.
-     *
-     * @param array<int, array{int, int}> $positions Event index => [session, slot]
-     */
-    private static function gapSlots(array $positions, RepackProblem $problem): int
-    {
-        $edges = $problem->events;
-        $pinSlots = $problem->pinSlots;
-        /** @var array<int, array<int, array<int, true>>> $held Participant => session => slots */
-        $held = [];
-        foreach ($positions as $eventIndex => [$session, $slot]) {
-            foreach ($edges[$eventIndex] as $pid) {
-                $held[$pid][$session][$slot] = true;
-            }
-        }
-
-        $gapSlots = 0;
-        foreach ($held as $pid => $bySession) {
-            foreach ($bySession as $session => $slots) {
-                foreach ($pinSlots[$session][$pid] ?? [] as $slot) {
-                    $slots[$slot] = true;
-                }
-                $first = PHP_INT_MAX;
-                $last = 0;
-                foreach (array_keys($slots) as $slot) {
-                    $first = min($first, $slot);
-                    $last = max($last, $slot);
-                }
-                $gapSlots += $last - $first + 1 - count($slots);
-            }
-        }
-
-        return $gapSlots;
     }
 
     /**
