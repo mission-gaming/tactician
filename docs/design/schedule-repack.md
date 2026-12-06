@@ -2406,6 +2406,30 @@ and the golden fixtures are untouched.
     the same problem wherever the ids decide nothing (decision 39), and a
     test of `IndexedRequest` checks that directly. Before, it could be
     tested only through a whole repack.
+83. **Gap slots and late starts have one definition each.** The gap
+    slots of one participant's session were counted in four places (the
+    repacker, `PlacementMetrics`, `GapSearch` and the audit), and its
+    late starts in two (the repacker and the audit).
+    `PlacementMetrics::gapSlotsOfSession()` and
+    `PlacementMetrics::startsLateInSession()` now define them, and
+    `PlacementMetrics` counts a schedule with them for the repacker's
+    choices as for the objectives. They are static functions of the
+    class of the figures, so a count makes no object and calls no
+    method of a problem. `GapSearch` keeps its own count, brought up to
+    date move by move, because counting afresh at every node is the cost
+    it exists to avoid; its unit test makes any sequence of its moves on
+    300 generated problems and checks after every move that its counts
+    and its bound are those of the definition. The audit stays apart and
+    reads the request's own events, so that it can still find what the
+    searches get wrong; `tests/Feature/RepackFiguresAgreeWithTheAuditTest.php`
+    repacks generated requests and checks that the definition, on the
+    schedule returned, gives the gap slots and the late starts the
+    outcome reports, participant by participant and session by session.
+    Two counts of the same shape were left as they are: the pattern score
+    of `SessionPacker`, on one session, which adds up the depth of late
+    starts rather than counting them, and the exact search of
+    `GapLowerBound`, which counts placements of a group on slots of its
+    own.
 
 ## Testing
 

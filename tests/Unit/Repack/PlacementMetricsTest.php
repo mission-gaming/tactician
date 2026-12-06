@@ -148,6 +148,53 @@ describe('PlacementMetrics', function (): void {
             ->and($metrics->gapSlots([0 => [0, 3]]))->toBe(3);
     });
 
+    it('defines the gap slots of one participant\'s session from its movable and pinned slots', function (): void {
+        // Movable events at slots 1 and 4: slots 2 and 3 are a gap
+        expect(PlacementMetrics::gapSlotsOfSession([1 => true, 4 => true], []))->toBe(2)
+            // A pin at slot 3 is a slot played: one gap slot is left
+            ->and(PlacementMetrics::gapSlotsOfSession([1 => true, 4 => true], [3]))->toBe(1)
+            // A pin before the first movable slot widens the span
+            ->and(PlacementMetrics::gapSlotsOfSession([4 => true], [0]))->toBe(3)
+            // Pins and a movable event with no hole between them
+            ->and(PlacementMetrics::gapSlotsOfSession([2 => true], [0, 1, 3]))->toBe(0)
+            // One slot is no gap, wherever it is
+            ->and(PlacementMetrics::gapSlotsOfSession([5 => true], []))->toBe(0)
+            // A pin at the slot of a movable event is one slot played, not two
+            ->and(PlacementMetrics::gapSlotsOfSession([0 => true, 2 => true], [2]))->toBe(1)
+            // A session of pins only is history: never a gap of the repack's
+            ->and(PlacementMetrics::gapSlotsOfSession([], [0, 3]))->toBe(0);
+    });
+
+    it('defines a late start of one participant\'s session from its movable and pinned slots', function (): void {
+        expect(PlacementMetrics::startsLateInSession([2 => true], []))->toBeTrue()
+            ->and(PlacementMetrics::startsLateInSession([0 => true], []))->toBeFalse()
+            // A pin at the first slot is a start at the first slot
+            ->and(PlacementMetrics::startsLateInSession([2 => true], [0]))->toBeFalse()
+            // A pin after the first slot starts late as a movable event does
+            ->and(PlacementMetrics::startsLateInSession([3 => true], [1]))->toBeTrue()
+            // A session of pins only is history: never a late start of the repack's
+            ->and(PlacementMetrics::startsLateInSession([], [2]))->toBeFalse();
+    });
+
+    it('counts the late starts of a schedule, one for each participant and session, pins included', function (): void {
+        // Session 0: 0 and 1 play at slot 1, and 0 is pinned at slot 0, so
+        // only 1 starts late. Session 1: 2 and 3 play at slot 2, both late.
+        // Session 2: 4 is pinned at slot 1 and has no movable event there,
+        // which is not counted
+        $metrics = new PlacementMetrics(
+            RepackProblem::of(
+                [0 => [0, 1], 1 => [2, 3]],
+                [[[0, 5], 0, 0], [[4, 5], 2, 1]],
+                METRICS_GRID,
+                1
+            )
+        );
+
+        expect($metrics->lateStarts([0 => [0, 1], 1 => [1, 2]]))->toBe(3)
+            ->and($metrics->lateStarts([0 => [0, 1], 1 => [1, 0]]))->toBe(1)
+            ->and($metrics->lateStarts([]))->toBe(0);
+    });
+
     it('gives the lowest and the highest of some indexes', function (): void {
         expect(PlacementMetrics::span([4, 1, 3]))->toBe([1, 4])
             ->and(PlacementMetrics::span([0]))->toBe([0, 0]);

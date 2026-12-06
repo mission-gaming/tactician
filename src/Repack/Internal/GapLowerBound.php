@@ -108,7 +108,8 @@ final class GapLowerBound
      * @param int|null $workLimit Slot checks the exact searches may make; WORK_LIMIT when null (the
      *                            unit tests pass a small one to see a search stop at it)
      *
-     * @return int Gap slots that every placement of all the events has, counted as the audit counts them
+     * @return int Gap slots that every placement of all the events has, as
+     *             PlacementMetrics::gapSlotsOfSession() counts them
      *
      * @throws \MissionGaming\Tactician\Exceptions\InvalidInputException When an event of the problem
      *         has more than two participants

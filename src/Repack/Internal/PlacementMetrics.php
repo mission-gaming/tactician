@@ -10,7 +10,10 @@ use MissionGaming\Tactician\Repack\RepackObjective;
  * The figures of a schedule that an outcome reports and an objective
  * ranks by: gap slots, lone-event sessions, lone participant-sessions,
  * idle sessions and moved events, each counted from where the events are
- * and from nothing else.
+ * and from nothing else, and the late starts the repacker breaks ties by.
+ * The gap slots and the late starts of one participant's session are
+ * defined here once (gapSlotsOfSession(), startsLateInSession()), for
+ * every count of them outside the audit.
  *
  * One instance is made for a request (from its RepackProblem: the
  * participants of every movable event, the pinned events, the current
@@ -49,10 +52,8 @@ final readonly class PlacementMetrics
     }
 
     /**
-     * The gap slots, as the audit counts them: for each participant and
-     * session with a movable event of the participant in it, the slots
-     * between its first and its last there (pins included) that hold none
-     * of its events.
+     * The gap slots of a schedule: those of every participant's session
+     * (gapSlotsOfSession()), added up.
      *
      * @param array<int, array{int, int}> $positions Placed movable event index => [session, slot]
      */
@@ -68,7 +69,8 @@ final readonly class PlacementMetrics
 
     /**
      * Where the gaps are: for each participant with one, the sessions it
-     * has a gap in and how many gap slots it has there.
+     * has a gap in and how many gap slots it has there
+     * (gapSlotsOfSession()).
      *
      * @param array<int, array{int, int}> $positions Placed movable event index => [session, slot]
      *
@@ -76,22 +78,10 @@ final readonly class PlacementMetrics
      */
     public function gaps(array $positions): array
     {
-        /** @var array<int, array<int, array<int, true>>> $held Participant => session => slots */
-        $held = [];
-        foreach ($positions as $eventIndex => [$session, $slot]) {
-            foreach ($this->participantsOf[$eventIndex] as $pid) {
-                $held[$pid][$session][$slot] = true;
-            }
-        }
-
         $gaps = [];
-        foreach ($held as $pid => $bySession) {
+        foreach ($this->movableSlots($positions) as $pid => $bySession) {
             foreach ($bySession as $session => $slots) {
-                foreach ($this->pinnedSlots[$pid][$session] ?? [] as $slot) {
-                    $slots[$slot] = true;
-                }
-                [$first, $last] = self::span(array_keys($slots));
-                $gapSlots = $last - $first + 1 - count($slots);
+                $gapSlots = self::gapSlotsOfSession($slots, $this->pinnedSlots[$pid][$session] ?? []);
                 if ($gapSlots > 0) {
                     $gaps[$pid][$session] = $gapSlots;
                 }
@@ -99,6 +89,98 @@ final readonly class PlacementMetrics
         }
 
         return $gaps;
+    }
+
+    /**
+     * The late starts of a schedule: the participants and sessions that
+     * start late (startsLateInSession()), counted.
+     *
+     * @param array<int, array{int, int}> $positions Placed movable event index => [session, slot]
+     */
+    public function lateStarts(array $positions): int
+    {
+        $lateStarts = 0;
+        foreach ($this->movableSlots($positions) as $pid => $bySession) {
+            foreach ($bySession as $session => $slots) {
+                if (self::startsLateInSession($slots, $this->pinnedSlots[$pid][$session] ?? [])) {
+                    ++$lateStarts;
+                }
+            }
+        }
+
+        return $lateStarts;
+    }
+
+    /**
+     * The gap slots of one participant's session: the definition every
+     * count of them in the repacker follows. Where the participant has a
+     * movable event in the session, they are the slots between its first
+     * slot there and its last, pinned and movable slots together, that
+     * hold none of its events; where it has none, there are none, since a
+     * session of pins only is history the repack does not arrange.
+     *
+     * GapSearch keeps the same count up to date move by move, and its
+     * unit test holds it to this one after every move; the audit counts
+     * the gap slots of an outcome apart from this, and
+     * tests/Feature/RepackFiguresAgreeWithTheAuditTest.php holds the two
+     * equal.
+     *
+     * @param array<int, true> $movableSlots The slots of its movable events in the session, as keys
+     * @param array<int> $pinnedSlots Its pinned slots in the session
+     */
+    public static function gapSlotsOfSession(array $movableSlots, array $pinnedSlots): int
+    {
+        if ($movableSlots === []) {
+            return 0;
+        }
+        foreach ($pinnedSlots as $slot) {
+            $movableSlots[$slot] = true;
+        }
+        [$first, $last] = self::span(array_keys($movableSlots));
+
+        return $last - $first + 1 - count($movableSlots);
+    }
+
+    /**
+     * Whether one participant's session starts late: the participant has
+     * a movable event in the session, and its first slot there, pinned or
+     * movable, is not the session's first. A session of pins only does not
+     * start late, for the reason gapSlotsOfSession() gives.
+     *
+     * The audit counts the late starts of an outcome apart from this, and
+     * tests/Feature/RepackFiguresAgreeWithTheAuditTest.php holds the two
+     * equal.
+     *
+     * @param array<int, true> $movableSlots The slots of its movable events in the session, as keys
+     * @param array<int> $pinnedSlots Its pinned slots in the session
+     */
+    public static function startsLateInSession(array $movableSlots, array $pinnedSlots): bool
+    {
+        if ($movableSlots === []) {
+            return false;
+        }
+
+        return min([...array_keys($movableSlots), ...$pinnedSlots]) > 0;
+    }
+
+    /**
+     * The slots of each participant's movable events in each session it
+     * has one in.
+     *
+     * @param array<int, array{int, int}> $positions Placed movable event index => [session, slot]
+     *
+     * @return array<int, array<int, array<int, true>>> Participant => session => slots, as keys
+     */
+    private function movableSlots(array $positions): array
+    {
+        $held = [];
+        foreach ($positions as $eventIndex => [$session, $slot]) {
+            foreach ($this->participantsOf[$eventIndex] as $pid) {
+                $held[$pid][$session][$slot] = true;
+            }
+        }
+
+        return $held;
     }
 
     /**
