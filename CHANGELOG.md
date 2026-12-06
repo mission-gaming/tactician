@@ -31,6 +31,16 @@ heading **Output change (fix)**.
   (decisions 78 to 82) says why the board is plain arrays and not an
   object. Internal restructuring only. No output and no public signature
   changes.
+- The gap slots and the late starts of a repack have one definition each
+  (#262). `Repack\Internal\PlacementMetrics` defines them for one
+  participant's session, and the repacker's choices count with that
+  definition in place of copies of their own. The search for fewer gap
+  slots keeps its faster count, which a property test holds to the
+  definition after every move; the audit still counts on its own, and a
+  property test holds the outcome's figures to the definition on
+  generated requests (decision 83 of the design note on schedule
+  repacking). Internal restructuring only. No output and no public
+  signature changes.
 
 ## [0.4.0] - 2026-11-30
 
