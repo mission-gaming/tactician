@@ -143,7 +143,7 @@ jobs:
             path: src/Repack/Internal/LeftoverRecolourer.php,src/Repack/Internal/RoundColouring.php
             mutators: --except=SetNumber,SetControlStructures,SetArithmetic
           - shard: repack structural order
-            path: src/Repack/Internal/StructuralOrder.php
+            path: src/Repack/Internal/StructuralOrder.php,src/Repack/Internal/IndexedRequest.php,src/Repack/Internal/RepackProblem.php
           - shard: repack gap search
             path: src/Repack/Internal/GapSearch.php,src/Repack/Internal/GapLowerBound.php
 
