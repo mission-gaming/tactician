@@ -195,9 +195,9 @@ describe('GapSearch', function (): void {
     it('keeps the schedule it was given when it reaches its own limit, which is not the budget', function (): void {
         [$edges, $positions] = gapInOneSession();
         $before = $positions;
-        $budget = new StepBudget(10_000);
+        $budget = new StepBudget(10_000, workLimit: 3);
 
-        $unplaced = new GapSearch($budget, 3)->improve(RepackProblem::of($edges, [], [2, 4], 1), $positions, []);
+        $unplaced = new GapSearch($budget)->improve(RepackProblem::of($edges, [], [2, 4], 1), $positions, []);
 
         expect($unplaced)->toBe([])
             ->and($positions)->toBe($before)

@@ -128,17 +128,14 @@ final class GapSearch
     private bool $stopped = false;
 
     /**
-     * @param int|null $workLimit Position checks after which the search stops. The
-     *                            repacker passes none, and the limit is then the
-     *                            share of WORK_LIMIT the budget leaves
-     *                            (StepBudget::workLimit()); the unit tests pass a
-     *                            small one to see the search stop at it
+     * @param StepBudget $budget The meter the search spends, which also gives its limit of position
+     *                           checks: the share of WORK_LIMIT the caller's budget leaves
+     *                           (StepBudget::workLimit()), or the meter's own (a unit test's, to
+     *                           see the search stop at it)
      */
-    public function __construct(
-        private readonly StepBudget $budget,
-        ?int $workLimit = null
-    ) {
-        $this->limit = $workLimit ?? $budget->workLimit(self::WORK_LIMIT);
+    public function __construct(private readonly StepBudget $budget)
+    {
+        $this->limit = $budget->workLimit(self::WORK_LIMIT);
     }
 
     /**

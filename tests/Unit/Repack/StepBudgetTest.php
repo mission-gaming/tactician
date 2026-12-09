@@ -37,30 +37,6 @@ describe('StepBudget', function (): void {
         expect($budget->stoppedASearch())->toBeFalse();
     });
 
-    it('takes on the searches a copy stopped and none of its steps', function (): void {
-        $budget = new StepBudget(10);
-        $copy = $budget->share(1);
-
-        expect($copy->stepsLeft())->toBe(10)
-            ->and($copy->consume(11))->toBeFalse();
-
-        $budget->recordStopsOf($copy);
-
-        expect($budget->stepsLeft())->toBe(10)
-            ->and($budget->stoppedASearch())->toBeTrue();
-    });
-
-    it('records nothing from a copy that stopped no search', function (): void {
-        $budget = new StepBudget(10);
-        $copy = $budget->share(1);
-        $copy->consume(4);
-
-        $budget->recordStopsOf($copy);
-
-        expect($budget->stepsLeft())->toBe(10)
-            ->and($budget->stoppedASearch())->toBeFalse();
-    });
-
     it('says whether every work limit is whole', function (int $callersBudget, bool $whole): void {
         $budget = new StepBudget(10, $callersBudget);
 
@@ -90,7 +66,7 @@ describe('StepBudget', function (): void {
         expect($share->stepsLeft())->toBe(20);
 
         $share->consume(5);
-        $budget->returnShare($share, 20);
+        $budget->returnShare($share);
 
         expect($budget->stepsLeft())->toBe(75)
             ->and($budget->stoppedASearch())->toBeFalse();
@@ -102,7 +78,7 @@ describe('StepBudget', function (): void {
         $share = $budget->share(4);
         expect($share->consume(25))->toBeTrue()
             ->and($share->consume())->toBeFalse();
-        $budget->returnShare($share, 25);
+        $budget->returnShare($share);
 
         expect($budget->stepsLeft())->toBe(75)
             ->and($budget->stoppedASearch())->toBeTrue();
@@ -204,10 +180,55 @@ describe('StepBudget', function (): void {
         expect($share->workLimit(200_000))->toBe(20_000);
 
         $share->stoppedAtWorkLimit();
-        $budget->returnShare($share, 25);
+        $budget->returnShare($share);
 
         expect($budget->stoppedASearch())->toBeTrue();
     });
+
+    it('takes back what a share spent by the size the share was made with', function (): void {
+        // What the parent spends while the share is out is its own, and the
+        // share is charged as it was made, not as the parent stands then
+        $budget = new StepBudget(100);
+        $share = $budget->share(2);
+        $budget->consume(10);
+        $share->consume(7);
+        $budget->returnShare($share);
+
+        expect($budget->stepsLeft())->toBe(83);
+    });
+
+    it('gives a search no less than the least asked for below the default, and its whole limit at it', function (int $callersBudget, int $limit): void {
+        expect(new StepBudget(1_000, $callersBudget)->workLimit(500_000, 30_000))->toBe($limit);
+    })->with([
+        'a share above the least' => [100_000, 250_000],
+        'a share below the least' => [2_000, 30_000],
+        'the default budget' => [200_000, 500_000],
+    ]);
+
+    it('gives every search the work limit it was made with, whatever the budget and the search ask', function (int $callersBudget): void {
+        $budget = new StepBudget(1_000, $callersBudget, 7);
+
+        expect($budget->workLimit(500_000))->toBe(7)
+            ->and($budget->workLimit(500_000, 30_000))->toBe(7)
+            ->and($budget->share(4)->workLimit(500_000))->toBe(7)
+            ->and($budget->share(1)->workLimit(20))->toBe(7);
+    })->with([
+        'below the default' => [2_000],
+        'the default' => [StepBudget::DEFAULT_STEPS],
+    ]);
+
+    it('records a search stopped at a work limit it was made with only where the budget is below the default', function (int $callersBudget, bool $recorded): void {
+        // The limit a unit test gives does not make the budget small: what
+        // the record says follows the caller's budget alone, as with the
+        // limit the meter works out
+        $budget = new StepBudget(1_000, $callersBudget, 7);
+        $budget->stoppedAtWorkLimit();
+
+        expect($budget->stoppedASearch())->toBe($recorded);
+    })->with([
+        'below the default' => [2_000, true],
+        'the default' => [StepBudget::DEFAULT_STEPS, false],
+    ]);
 });
 
 // Each phase of the repacker spends from the budget; each must leave the

@@ -238,7 +238,6 @@ final class SessionPacker
         // them: a session with no gap-free packing can keep it going to
         // the last step, and the sessions after it would then get none
         $this->searchBudget = $this->budget->share(self::SEARCH_SHARE);
-        $shared = $this->searchBudget->stepsLeft();
 
         // Below the default budget the session is searched whole, as it
         // was before the search went part by part: the steps after the
@@ -264,7 +263,7 @@ final class SessionPacker
         } finally {
             $this->edges = $sessionEdges;
         }
-        $this->budget->returnShare($this->searchBudget, $shared);
+        $this->budget->returnShare($this->searchBudget);
 
         $this->slotOf = [];
         $this->usedEvents = [];
