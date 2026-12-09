@@ -3112,7 +3112,9 @@ fewer events than 0.2.3 were brought up to it. They follow decision 75.
     schedule more to start from, and changed nowhere else. Of the 528
     `ShortestGridFinder` searches, 14 return another schedule on the same
     number of sessions, none worse by its ranking. The golden fixtures
-    do not change.
+    do not change. Measured again once decision 101 had changed the code
+    before this change (it changed 401 of the corpus's outcomes), the
+    table and every count above came out the same.
 
 ## Testing
 
