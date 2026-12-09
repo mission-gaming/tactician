@@ -255,6 +255,42 @@ that satisfies them without a search. The role search starts from the roles
 it is handed and changes as few as it must, from the last event back, which
 is a poor way to reach a leg whose roles differ in most places.
 
+**The first layout's later legs keep their own bound under the default
+(#185).** Under the default role assignment and a constraint of the
+caller's, step 1 puts the balanced roles of the first layout to the
+constraints before round parity, with no schedule in hand
+([role-assignment.md](role-assignment.md#balanced-where-possible)). Under `ShuffledLegStrategy` the roles of that layout's later
+legs are searched there to their own bound of 20,000 rejected roles. Since
+#180 the same search with a schedule in hand has only what is left of
+4,000 events. Holding step 1 to the 4,000 as well would make a fall-back
+cheaper, but a schedule that step 1 balances only after more than 4,000
+events would then fall back to the roles of round parity. Quality comes
+before time here, so step 1 keeps its bound. Measured on 2,240
+configurations of the default: fields of 8 to 14, 16 to 40 by twos; two
+and four shuffled legs from seeds 1, 7 and 23 and from a randomizer the
+strategy holds; with and without a scheduler randomizer; and seven
+constraint sets (limits of two and three in a row and a cap on role
+totals written as closures, the library's limit of two inside a closure,
+a closure beside `RoleBalanceConstraint`, and the library's limit and
+balance on their own, under which the default has no step 1 and the
+configuration spends nothing there). `origin/main` was compared with a copy whose step 1
+had the 4,000-event allowance (one machine, under load, so the times are
+rough; the questions are exact):
+
+| | Configurations | With step 1 held to 4,000 |
+|---|---|---|
+| Balanced, step 1 spent 4,000 or less | 1,436 | the same, byte for byte |
+| Balanced, step 1 spent more than 4,000 (at most 41,714) | 330 | 236 fall back to round parity's roles (172 of them repeatable: shuffled from a seed), 20 balanced differently (a randomizer the strategy holds draws on), 74 the same |
+| Fall-back, step 1 spent more than 4,000 | 130 | under seeded shuffled legs (108), 4 % fewer questions in all (100.4 million against 96.4 million), a median of 0.87 times the questions and 0.83 times the time, at most 37,684 questions saved |
+| Failure, step 1 spent more than 4,000 | 344 | the same failure where it repeats; no time saved (the search of round parity and of step 3 without a schedule in hand is most of it) |
+
+The losses are spread over 12 to 40 participants and both leg counts, and
+over every closure limit. A cap would cost 236 of the 1,766 balanced
+schedules, 13 %, to save at most about 38,000 questions, which is a few
+seconds, on a fall-back. A caller who wants the fall-back sooner names
+`RoundParityRoleAssignment`; one who wants balanced roles past every bound
+of the default names `BalancedRoleAssignment`.
+
 **Memory.** A role search keeps a bounded number of contexts, so its memory
 grows with the number of events: see [The contexts of a role
 search](#the-contexts-of-a-role-search). Until 0.5.0 it kept the context of
