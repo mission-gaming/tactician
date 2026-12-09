@@ -421,7 +421,10 @@ both, even when the answer is no.
   existed when they were enabled. Fix a finding in new code; do not add it to a baseline or
   to `ignoreErrors`.
 - Rector (`rector.php`) applies the PHP sets up to 8.4, the dead code set and
-  the early return set. A rule is skipped there only where it would change a
+  the three early return rules that Rector still has
+  (`ChangeIfElseValueAssignToEarlyReturnRector`,
+  `PreparedValueToEarlyReturnRector`, `RemoveAlwaysElseRector`), named one by
+  one because Rector's early return set is empty. A rule is skipped there only where it would change a
   public or protected signature, or remove something written on purpose; the
   reason is next to each entry.
 - Code style is PER Coding Style (`@PER-CS`) and the PHP 8.4 migration set,

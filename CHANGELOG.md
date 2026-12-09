@@ -180,6 +180,15 @@ heading **Output change (fix)**.
   repack under such a list. To migrate, halve such a budget to keep the
   bound it set (the outcome can then differ). The usage guide ("The Step
   Budget") and the `RepackOptions` docblock state the new bound.
+- The gate applies Rector's early return rules again (#276). Rector's early
+  return set has been empty since before 2.7, and 2.9.3 no longer applies
+  the `earlyReturn` argument, so the gate had applied no early return rule.
+  `rector.php` now names the three that still exist
+  (`ChangeIfElseValueAssignToEarlyReturnRector`,
+  `PreparedValueToEarlyReturnRector`, `RemoveAlwaysElseRector`) instead of
+  enabling the whole code quality set they moved to. They find nothing to
+  rewrite in `src/` or `tests/` today. Tooling only; no output and no public
+  signature changes.
 - The design note on backtracking generation ("Bounds") records why,
   under the default role assignment and a constraint of the caller's, the
   search of the first layout's later legs before round parity keeps its
