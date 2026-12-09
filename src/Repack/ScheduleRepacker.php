@@ -57,9 +57,13 @@ use MissionGaming\Tactician\Repack\Internal\StepBudget;
  * more events, or as many with fewer gap slots: no single order of the
  * events is the best one for every request, and the number of events
  * placed comes first. Where the result still leaves an event unplaced or
- * a gap and pins fill a position, the rounds are laid out once more on
- * the positions with room only, and that fourth schedule is returned on
- * the same terms. A result with late starts and nothing else to gain is
+ * a gap and pins close a position to every event (they fill it, or every
+ * event has a participant pinned there), the rounds are laid out once
+ * more on the positions an event can take only, and that fourth schedule
+ * is returned on the same terms. With no objective acting, that layout
+ * is made first, and where it places every event with no gap and no late
+ * start, which no schedule can better, it is returned and none of the
+ * others is made. A result with late starts and nothing else to gain is
  * offered the fourth schedule as well: where no objective acts, late
  * starts break the ties of the later schedules, and where one does, the
  * fourth is handed to the objectives' polish, which takes it where it
@@ -200,12 +204,14 @@ final readonly class ScheduleRepacker
      * the order of their participants, with the steps the two budgets
      * have left, and takes its place if it places more events, or as
      * many with fewer gap slots. When the result then still leaves an
-     * event unplaced or has a gap, and pins fill a position of the grid,
-     * the rounds are laid out again on the positions with room only (the
-     * first layout counts the full ones among its rounds, which leaves a
-     * season with its first rounds pinned in order too few), searched for
-     * fewer gap slots where they are already better, and take its place on
-     * the same terms. Where the result then still places fewer events than
+     * event unplaced or has a gap, and pins close a position of the grid
+     * to every event, the rounds are laid out again on the positions an
+     * event can take only (the first layout counts the closed ones among
+     * its rounds, which leaves a season with its first rounds pinned in
+     * order too few), searched for fewer gap slots where they are already
+     * better or, where the result has a gap and gap slots rank ahead of
+     * every objective, as good on events placed and gap slots, and take its
+     * place on the same terms. Where the result then still places fewer events than
      * that bound, the events are planned once more in a fixed order
      * scrambled from the order of the rounds, and that takes its place on
      * the same terms.
@@ -1028,8 +1034,8 @@ final readonly class ScheduleRepacker
      *         subset turned down for the polish: with $ranked, those a search for fewer gap slots
      *         had in hand and its choice by the ranking turned down, and, for the floor without
      *         $lateStartsBreakTies, the rounds laid on the positions with room where the schedule
-     *         had late starts alone (by index into the events of $problem, ascending), and how the
-     *         schedule returned was made
+     *         had late starts alone or where they leave nothing to gain (by index into the events
+     *         of $problem, ascending), and how the schedule returned was made
      */
     private function solve(
         array $subset,
@@ -1050,6 +1056,53 @@ final readonly class ScheduleRepacker
 
         // The events of the subset, still in the repacker's order
         [$ofSubset] = $problem->withEvents($subset);
+
+        // Where the pins close a position to every event, as the first
+        // rounds of a season pinned in order do, the rounds are laid on the
+        // positions an event can take first. Where that places every event
+        // with no gap and no late start, no schedule ranks better with no
+        // objective (CandidateChooser::cannotBeBeaten()). So where no
+        // objective acts after this schedule, it is returned and nothing
+        // else is made: the planned schedule, whose packing spent the whole
+        // first budget on such seasons and gained nothing, is never made.
+        // Where one acts, the steps of the objectives start from the
+        // schedule chosen below, as before, and this one is kept aside for
+        // their polish, which takes it where it then ranks better: an
+        // outcome with an objective is then never worse by its ranking than
+        // the outcome without one (decision 96 of the design note).
+        // Otherwise it is the fourth schedule below, laid once
+        /** @var array<int, array{int, int}>|null $laidOnRoom By index into the events of $ofSubset */
+        $laidOnRoom = null;
+        $keepLaidAside = false;
+        if (
+            $floor
+            && $producers->runs(Producer::FreePositionLayout)
+            && $problem->closesAPosition()
+        ) {
+            // On the layout's allowance, whose work limit is the trial's
+            // (RepackEffort::trial()): the same layout as the fourth
+            // schedule's, and a search it stops is one the effort stopped
+            $laidOnRoom = RoundColouring::of($ofSubset, $effort->layout(), true);
+            $onRoom = new PlacementMetrics($ofSubset);
+            $firstChooser = CandidateChooser::gapSlotsFirst($onRoom->gapSlots(...), null, $onRoom->lateStarts(...));
+            $laid = new Candidate(
+                $laidOnRoom,
+                array_values(array_diff(array_keys($ofSubset->events), array_keys($laidOnRoom))),
+                Producer::FreePositionLayout
+            );
+            if ($firstChooser->cannotBeBeaten($laid)) {
+                if ($lateStartsBreakTies) {
+                    $positions = [];
+                    foreach ($laidOnRoom as $at => $position) {
+                        $positions[$subset[$at]] = $position;
+                    }
+                    ksort($positions);
+
+                    return [$positions, [], [], [], [], Producer::FreePositionLayout];
+                }
+                $keepLaidAside = true;
+            }
+        }
 
         // Then by round, so that the planner fills sessions with whole
         // rounds (RoundColouring). An event the rounds could not hold
@@ -1124,6 +1177,14 @@ final readonly class ScheduleRepacker
                 $lateStartsBreakTies ? $figures->lateStarts(...) : null
             );
         $searchesGaps = $searchGaps && $producers->runs(Producer::GapSearch);
+        if ($keepLaidAside && $laidOnRoom !== null) {
+            $inRoundOrder = array_flip($byRound);
+            $aside = [];
+            foreach ($laidOnRoom as $at => $position) {
+                $aside[$inRoundOrder[$at]] = $position;
+            }
+            $chooser->setAside(new Candidate($aside, [], Producer::FreePositionLayout));
+        }
 
         // The planned schedule: sessions by the weights, then slots
         [$plannedPositions, $plannedLeft, $dropped, $plan, $ceiling] = $this->planned(
@@ -1200,19 +1261,28 @@ final readonly class ScheduleRepacker
             }
         }
 
-        // The rounds laid out once more, on the positions with room only
-        // (RoundColouring). Where the first rounds are pinned in order,
-        // the positions they fill are the first ones, and the layout above
-        // counts them among its rounds, so it has too few to hold the
-        // events. It is a fourth schedule, made only where the schedule so
-        // far leaves an event unplaced, a gap or a late start and a
-        // position is full of its pins (elsewhere the two layouts are the
+        // The rounds laid out once more, on the positions an event can
+        // take only (RoundColouring). Where the first rounds are pinned in
+        // order, the positions they close are the first ones, and the
+        // layout above counts them among its rounds, so it has too few to
+        // hold the events. It is a fourth schedule, made only where the
+        // schedule so far leaves an event unplaced, a gap or a late start
+        // and the pins close a position (elsewhere the two layouts are the
         // same; a late start counts since the exact search packs the
         // planned schedule without a gap where the greedy packing did not,
         // and the rounds laid here have fewer late starts), on the layout's
-        // work limit and on what the second pool has left. The search for
-        // fewer gap slots runs on it only where it is already better before
-        // the search, and it is returned only where the chooser takes it
+        // work limit (laid already, where it was tried first above) and on
+        // what the second pool has left. The search for fewer gap slots
+        // runs on it where it is already better before the search, or,
+        // where gap slots rank ahead of every objective, where the schedule
+        // in hand has a gap and it is as good on events placed and gap
+        // slots: what breaks that tie (late starts with no objective, the
+        // objectives' score with one) must not decide whether the gap is
+        // searched, or a repack with an objective can keep a gap slot the
+        // repack without one closes (decision 100 of the design note). An
+        // objective ranked ahead of gap slots is not promised that, so it
+        // does not pay for the search. It is returned only where the
+        // chooser takes it
         //
         // The two are made on a trial of the effort (RepackEffort::trial()):
         // below the default budget it runs apart from the pools, so that a
@@ -1238,11 +1308,11 @@ final readonly class ScheduleRepacker
                 || $figures->gapSlots($held->positions) > 0
                 || $figures->lateStarts($held->positions) > 0
             )
-            && $problem->fillsAPosition()
+            && $problem->closesAPosition()
         ) {
             $localIndexOf = array_flip($byRound);
             $freeLayout = [];
-            foreach (RoundColouring::of($ofSubset, $trial->layout(), true) as $at => $position) {
+            foreach ($laidOnRoom ?? RoundColouring::of($ofSubset, $trial->layout(), true) as $at => $position) {
                 $freeLayout[$localIndexOf[$at]] = $position;
             }
             ksort($freeLayout);
@@ -1260,7 +1330,19 @@ final readonly class ScheduleRepacker
             // which takes it where it then ranks better
             $chooser->setAside($free);
         } elseif ($free !== null) {
-            if ($searchesGaps && $chooser->prefers($free, $held)) {
+            $heldGapSlots = $figures->gapSlots($held->positions);
+            if (
+                $searchesGaps
+                && (
+                    $chooser->prefers($free, $held)
+                    || (
+                        $gapSlotsFirst
+                        && $heldGapSlots > 0
+                        && count($free->left) <= count($held->left)
+                        && $figures->gapSlots($free->positions) <= $heldGapSlots
+                    )
+                )
+            ) {
                 [$free, $extraTurnedDown] = $this->fewerGapSlots($inRounds, $free, $trial, $chooser);
             }
             if ($chooser->takes($free, $held, $onlyMorePlaced)) {

@@ -2635,6 +2635,248 @@ fixtures are untouched.
     changed 13 of the first 1,350 results, and an effort that forgot its
     trials' stops changed 4 of all 6,750.
 
+## Nothing left to gain (0.5.0)
+
+Decisions made when seasons with their first rounds pinned in order were
+made to stop spending their budget on schedules that could gain nothing
+(#242). They follow decisions 74 and 76.
+
+96. **With no objective, the rounds laid on the positions with room are
+    tried first, and a schedule nothing can better ends the repack.**
+    Decision 76 left these seasons at some 20 times their time in 0.2.3,
+    with the budget reported stopped on 41 of 160, although every event
+    was placed. The time went to three schedules made one after the
+    other: the round layout over every position, which runs its search to
+    its work limit where pins fill the positions it counts among its
+    rounds (#238); the planned schedule, whose packing spent the whole
+    first budget (`SessionPacker`'s exact search, in `matchNext()`, on
+    sessions it could not pack in its share); and the rounds laid on the
+    positions with room (decision 74), which was the outcome on most of
+    them. Making the packer stop sooner would still have left the other
+    two, and it cannot know from inside one session that the schedule it
+    is part of will lose.
+
+    So where no objective acts after the schedule of the request (the
+    one case in which late starts break its ties, decision 76) and the
+    pins close a position (decision 97), `solve()` lays the rounds on the
+    positions with room before anything else. Where that layout places
+    every event with no gap and no late start, its key in the chooser is
+    all zeros, which no candidate can go below
+    (`CandidateChooser::cannotBeBeaten()`), so it is returned and nothing
+    else is made: not the round layout over every position, not the
+    planned schedule and its packing, not the third or fifth schedule.
+    Where it leaves something to gain, everything is made as before, and
+    the layout is the fourth schedule, laid once: it is laid on the
+    layout's allowance (`RepackEffort::layout()`), whose work limit is the
+    one a trial's allowance has, so it is the layout the fourth schedule
+    would have been, and a search it stops is one the effort stopped.
+
+    What it changes. The outcome is never worse: the schedule returned is
+    one no other ranks above. Where the repack returned another schedule
+    as good (every event, no gap, no late start: the planned schedule, or
+    the rounds over every position), it now returns the rounds laid on the
+    positions with room instead; that is an output change with the same
+    figures. Where an objective acts, the objectives' steps still start
+    from the schedule chosen as before, since a different start could take
+    them somewhere worse (decision 76); but a layout that leaves nothing to
+    gain is kept aside for their polish (decision 73), which takes it where
+    it then ranks better. Without that, a request whose outcome with no
+    objective is now this layout could come out worse by an objective's
+    own ranking with the objective than without it, which the tests of
+    objectives forbid (the outcome without one moved, the one with one
+    did not). Of the 3,200 outcomes the polish's digest pins, 16 are
+    better by their own ranking for it and none is worse. Nothing changes
+    where no position is closed. At the default budget the flag can turn
+    true only where the layout's search stops and before the layout was
+    not made, which no request measured did; it is false on all 160
+    seasons. Below the default budget the layout has the share of its
+    work limit that the budget is of the default, as before, so a layout
+    cut short there is recorded and leaves the repack to the other
+    schedules.
+
+    Considered and not taken. Making the packer stop where it can gain
+    nothing: a session's packing cannot know that, only the whole
+    schedule's key can, and the packing was a third of the time.
+    Offering the layout first where an objective acts too, with every
+    figure of the ranking at zero as the test: on the seasons with current
+    positions below, the fewest moved events are never zero for a layout
+    made with no regard to where the events are, so it would never have
+    ended the repack. The layout is made there all the same, for the
+    polish (above); on the seasons in progress below, that took the median
+    from 3.6 to 3.8 ms and the 90th percentile from 16 to 23. Trying the layout
+    first where no position is closed: there it is the round layout over
+    every position, which already competes with the planned schedule in
+    `opening()`, and returning it first would have changed outcomes on
+    requests with no pins for no time worth having (the 63 round robins
+    take 3 ms at the median).
+97. **A position is closed where no movable event can take it, whether or
+    not its slot has places to spare.** Decision 74 laid the second layout
+    only where pins fill a position. A round of a season pinned in order
+    on a slot with more places than a round fills (a spare pitch, a third
+    court) leaves places, but every participant plays in that round, so
+    no event can take them: the layout over every position counted those
+    positions among its rounds exactly as #238 describes, and no second
+    layout was offered. On the 160 seasons of decision 96 with one place
+    to spare in each slot the repack kept 80 gap slots and 644 late
+    starts, where 0.2.3 left none, and reported a stopped budget on 26.
+    `RepackProblem::closedPositions()` now gives the positions the pins
+    fill and those with room where every movable event has a participant
+    pinned; the second layout leaves out both, and
+    `RepackProblem::closesAPosition()` (which replaced `fillsAPosition()`)
+    is what decides whether it is made. A position no event can take
+    holds no event of a round either way, so the rounds laid on the others
+    are those the events can use. Where every closed position is one the
+    pins fill, nothing changes; on the seasons, the scattered pins and the
+    round robins measured below nothing changes by it.
+98. **The last placement step's position check is written out where it
+    runs most.** `LeftoverRecolourer::insert()` and `placeDirectly()`
+    called `blocking()` at every position of every node of an alternating
+    path, and `candidatePositions()` built the order of the positions
+    afresh at every node. The check is now written out in those two loops,
+    with the same answers and the same count of checks against the work
+    limit, and the order is made once per session a call of `place()`
+    lifts from. It is the innermost loop of the round layouts' search and
+    of the last placement step, and this takes a fifth to a third off a
+    search that runs long (the scattered pins below, whose outcomes are
+    all the same as before). Nothing it returns changes.
+99. **Measured.** At the default budget, no objective, PHP 8.5 on a
+    machine doing other work, four requests at a time (times as
+    proportions). "Seasons" are 160 single or double round robins of 22
+    to 40 by the circle method, every even size, on sessions of one to
+    four slots, with a fifth or a half of their rounds pinned in order,
+    the rest movable with no current position, on a grid of the rounds'
+    size with half the field to a slot (so a pinned round fills its
+    position); "seasons with a place to spare" are the same with one
+    place more to a slot; "scattered" are #162's 200 round robins
+    (decision 75); "round robins" are the 63 of decision 68, under no
+    limit on a slot and under half the participants to a slot (126
+    requests); "seasons by rounds played" are 186 seasons of 20, 26, 32,
+    36 and 40 in one or two legs on sessions of two to four slots with
+    every third count of rounds played from one to two fifths of them.
+
+    | Requests | Version | Placed | Gap slots | Late starts | Stopped budget | Median / 90th percentile / slowest, ms |
+    |---|---|---|---|---|---|---|
+    | Seasons | 0.2.3 | 75,936 of 75,936 | 0 | 0 | 0 | 6 / 16 / 45 |
+    | Seasons | before | 75,936 | 0 | 6 | 26 | 60 / 388 / 1,059 |
+    | Seasons | after | 75,936 | 0 | 6 | 0 | 21 / 139 / 635 |
+    | Seasons with a place to spare | 0.2.3 | 75,936 of 75,936 | 0 | 0 | 0 | 7 / 18 / 50 |
+    | Seasons with a place to spare | before | 75,936 | 80 | 644 | 26 | 65 / 408 / 993 |
+    | Seasons with a place to spare | after | 75,936 | 0 | 6 | 0 | 22 / 145 / 779 |
+    | Seasons by rounds played | 0.2.3 | 132,300 of 132,300 | 0 | 0 | 0 | 9 / 21 / 31 |
+    | Seasons by rounds played | before | 132,300 | 20 | 24 | 53 | 287 / 997 / 1,703 |
+    | Seasons by rounds played | after | 132,300 | 20 | 24 | 6 | 97 / 561 / 1,572 |
+    | Scattered | 0.2.3 | 53,002 of 53,744 | 888 | 1,115 | 1 | 33 / 117 / 140 |
+    | Scattered | before | 53,368 | 414 | 912 | 2 | 197 / 994 / 1,853 |
+    | Scattered | after | 53,368 | 414 | 912 | 2 | 154 / 664 / 1,316 |
+    | Round robins | 0.2.3 | 13,776 of 13,776 | 75 | 369 | 2 | 2 / 16 / 311 |
+    | Round robins | before and after | 13,776 | 20 | 344 | 0 | 3 / 14 / 185 and 3 / 12 / 182 |
+
+    No request of any of these places an event fewer or has a gap slot or
+    a late start more. Of the seasons, 77 come back as another schedule
+    with the same figures (decision 96) and the rest as before; of those
+    with a place to spare, 22 have fewer gap slots and 80 fewer late
+    starts and none more; the scattered requests and the round robins
+    come back the same in every assignment. At 2,000 steps the seasons
+    place as many events with as many gap slots and late starts as before
+    (75,543, 398 and 701), 11 as another schedule with the same figures,
+    and the budget is reported stopped on 118 where it was on 153.
+
+    With objectives, 400 seasons in progress of 6 to 18 participants (one
+    or two legs, sessions of one to four slots, none to two places to
+    spare in a slot, three in four with current positions, the first
+    rounds pinned in order, then nothing changed, a round postponed or the
+    last session taken away) were repacked under no objective,
+    `[LeastChurn]`, `[LeastChurn, FewestGapSlots]`,
+    `[FewestLoneParticipantSessions, FewestIdleSessions, FewestGapSlots]`
+    and `[FewestIdleSessions]`, 2,000 outcomes a budget. By each
+    outcome's own ranking none is worse at the default budget, at 2,000
+    or at 300 steps, and 144, 132 and 167 are better; an outcome whose
+    budget flag is false is the outcome of every larger budget of the
+    three. Below the default the flag moves both ways. At 2,000 steps 138
+    outcomes report a stopped budget that did not (133 of them with the
+    outcome they had) and 65 no longer do; at 300 steps, 61 and 91. Those
+    that turned have places to spare in a slot, where the fourth schedule
+    is now made and its layout's share of the work limit can stop it, or
+    a closed position, where the layout is now made first and was cut
+    short. At the default budget 5 no longer do, and none turned true.
+
+    *Still short of 0.2.3.* The seasons take some three times what they
+    took in 0.2.3 at the median, and the time is now the rounds laid on
+    the positions with room themselves: on a season with a fifth of its
+    rounds played in two legs, what is left is part of the first leg and
+    the whole second, which the layout's first pass does not lay whole,
+    and its search places the rest. 0.2.3 was fast on these because it
+    took the events in the order of their ids, which here was the order
+    of the rounds, and an order that depends on the ids was given up for
+    good reason (decision 39). Six of the seasons by rounds played
+    (36 and 40 in two legs on sessions of four slots, with few rounds
+    played) still leave gap slots or late starts on that layout and run
+    every schedule as before, with the budget reported stopped.
+100. **The fourth schedule is searched for fewer gap slots where it ties
+    the schedule in hand on them, where gap slots rank first.** Decision
+    74 ran the search on the rounds laid on the positions with room only
+    where they were already better than the schedule in hand. Where the
+    two place as many events with as many gap slots, what decides
+    "better" is the tie-break: late starts with no objective (decision
+    76), the objectives' score with one. Decision 97 offers that layout
+    to every season pinned in order on slots with places to spare, and
+    there the two tie-breaks often disagree: with no objective the layout
+    had fewer late starts, was searched and closed a gap slot; with an
+    objective it scored no better, was not searched, and the outcome kept
+    the gap slot. A repack with an objective then had more gap slots than
+    the same request with none, which the usage guide rules out at every
+    budget ("Where objectives rank"). On 2,400 small seasons of 4 to 9
+    participants in one or two legs, with their first rounds pinned in
+    order on slots with one or two places to spare, half of them with
+    current positions, at budgets of 30, 100, 300, 1,000 and 3,000 steps,
+    under `[LeastChurn]`, `[FewestLoneEventSessions]`,
+    `[FewestLoneParticipantSessions]` and `[FewestIdleSessions]`, 63
+    outcomes had more gap slots than the repack with no objective (14 at
+    100 steps, 27 at 300, 16 at 1,000 and 6 at 3,000); before decisions
+    96 and 97 none did.
+
+    So where gap slots rank ahead of every objective (no objective, or a
+    list that does not name `FewestGapSlots` after another) and the
+    schedule in hand has a gap, the search now also runs on the layout
+    where it places as many events with no more gap slots, whatever
+    breaks the tie; it is still kept only where the chooser takes it.
+    After the change none of the 63 has more gap slots than the repack
+    with no objective. A list that ranks an objective ahead of gap slots
+    is not promised that, and the search changed none of its outcomes
+    measured, so it does not run there: on seasons in progress under
+    such lists at the default budget it had taken the 90th percentile
+    from 179 ms to 202 and the total by 5%.
+
+    Measured against decisions 96 to 98 alone, on the corpora of a review
+    written apart from the library (seasons of 6 to 40 pinned in order,
+    exactly full, with places to spare and roomy, with and without
+    current positions; round robins with scattered pins; seasons in
+    progress under no objective and twelve lists, `FewestGapSlots` after
+    others among them; the shortest grid; at the default budget, 20,000,
+    2,000 and 300 steps) and on the polish's digest of 3,200 outcomes,
+    every outcome is the same but 8, which are better by their own
+    ranking: 6 seasons in progress and one request with scattered pins at
+    300 steps, and another with scattered pins at 2,000. Nothing changes
+    at the default budget or at 20,000 steps on those corpora, and the
+    digest does not change. A second review, of 450 requests under seven
+    lists at four budgets, found one outcome worse by its own ranking:
+    at 300 steps, under `[FewestLoneParticipantSessions]`, with as many
+    events and gap slots and one lone participant-session more. A
+    schedule kept for fewer gap slots hands the objectives' steps another
+    start, which at a small budget they can take less far (decision 77),
+    so below the default budget an outcome can be worse by its own
+    objective for this; the gap slots it promises come first.
+
+    Not changed by this: where an objective ranks ahead of gap slots,
+    below the default budget the fourth and fifth schedules are kept only
+    where they place more events (decision 77), so an outcome there can
+    still rank below the repack with no objective by its own ranking,
+    which since decision 96 can take the layout where it could not
+    before. On the seasons in progress of that review, at 300 steps, 16
+    of 450 such outcomes did (2 before decisions 96 and 97), and at 2,000
+    steps 1 (none before); the second review found one at 20,000 steps,
+    which came out the same before. Revisiting decision 77 is #284.
+
 ## Testing
 
 Per the brief: property tests over seeded random multigraphs (properness,
@@ -2871,3 +3113,21 @@ shortcut that skips no result, a value stored where only its key is
 read); the rest narrow the moves the repair tries for the two objectives
 that are not churn (a slot or a session fewer in a loop), which no unit
 test states and the feature test does not run under that configuration.
+
+Decisions 96 to 98 add three things. A feature test repacks five seasons
+with their first rounds pinned in order at the default budget (22 and 40
+in two legs with a fifth played, 22 in one leg with half played, and two
+with a place to spare in each slot) and requires every event placed with
+no gap slot, no late start and no stopped budget; before the change all
+five reported a stopped budget, and the two with a place to spare kept
+gap slots or late starts too. `RepackProblem`'s unit test states which
+positions are closed (one the pins fill, one with room that no event can
+take, and one with room that an event can), and `RoundColouring`'s that
+the second layout lays no round on a position with room no event can
+take. The benchmark `bench40TwoLegsWithAFifthOfRoundsPinned` pins the time
+of the season of decision 96's slowest kind: about a second before the
+change, a fifth of that after. The written-out check of decision 98 has
+no test of its own, since it changes no answer: the unit tests of
+`LeftoverRecolourer` (among them those that stop it at a work limit of a
+few checks, which see the count of checks) and the corpora above, which
+came back the same in every assignment, hold it to what it did.

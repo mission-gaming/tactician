@@ -2391,15 +2391,17 @@ describe('Repacking without an avoidable gap', function (): void {
  * with no current position: the shape of a season in progress handed to
  * a repack whole. The grid has as many positions as the season has
  * rounds (the last session may have spare ones), half the field to a
- * slot, so a pinned round fills its position.
+ * slot, so a pinned round fills its position, unless the slot is given
+ * places to spare.
  *
  * @param int $playedOneIn One in this many of the rounds are played, rounded down: a fifth (5), a half (2)
+ * @param int $spare Places to a slot beyond the half of the field a round fills
  *
  * @return array{0: list<MovableEvent>, 1: list<PinnedEvent>, 2: SessionGrid}
  *
  * @throws MissionGaming\Tactician\Exceptions\InvalidConfigurationException
  */
-function seasonWithRoundsPinnedInOrder(int $participants, int $legs, int $slots, int $playedOneIn): array
+function seasonWithRoundsPinnedInOrder(int $participants, int $legs, int $slots, int $playedOneIn, int $spare = 0): array
 {
     $entrants = [];
     for ($i = 0; $i < $participants; ++$i) {
@@ -2437,7 +2439,7 @@ function seasonWithRoundsPinnedInOrder(int $participants, int $legs, int $slots,
     return [
         $movable,
         $pinned,
-        SessionGrid::shapeOnly(intdiv(count($rounds) + $slots - 1, $slots), $slots, capacityPerSlot: intdiv($participants, 2)),
+        SessionGrid::shapeOnly(intdiv(count($rounds) + $slots - 1, $slots), $slots, capacityPerSlot: intdiv($participants, 2) + $spare),
     ];
 }
 
@@ -2576,6 +2578,34 @@ describe('Repacking seasons with their first rounds pinned in order', function (
             }
         }
     });
+
+    it('places every event of the season at the default budget with no gap, no late start and no stopped budget', function (int $participants, int $legs, int $slots, int $playedOneIn, int $spare): void {
+        // The common shape of a repack request. The packing of the planned
+        // schedule spent the whole first budget on each of these, and the
+        // budget was reported stopped, though every event was placed; on
+        // those with places to spare in a slot the pinned rounds closed
+        // their positions without filling them, so the rounds were not laid
+        // on the positions an event can take, and they kept gap slots and
+        // late starts as well (#242). With no objective the rounds are now
+        // laid on those positions first, and a layout that leaves nothing
+        // to gain is the outcome
+        [$movable, $pinned, $grid] = seasonWithRoundsPinnedInOrder($participants, $legs, $slots, $playedOneIn, $spare);
+
+        $outcome = new ScheduleRepacker()->repack(new RepackRequest($movable, $pinned, $grid));
+
+        expect($outcome->getUnplaced())->toBe([])
+            ->and($outcome->getAssignments())->toHaveCount(count($movable))
+            ->and($outcome->getGapSlotCount())->toBe(0)
+            ->and($outcome->getLateStartViolations())->toBe([])
+            ->and($outcome->isBudgetExhausted())->toBeFalse();
+        assertProperness($outcome, $movable, $pinned);
+    })->with([
+        '22 in 2 legs, 4 slots, a fifth played' => [22, 2, 4, 5, 0],
+        '22 in 1 leg, 4 slots, half played' => [22, 1, 4, 2, 0],
+        '40 in 2 legs, 4 slots, a fifth played' => [40, 2, 4, 5, 0],
+        '22 in 1 leg, 4 slots, half played, a place to spare' => [22, 1, 4, 2, 1],
+        '24 in 2 legs, 4 slots, a fifth played, a place to spare' => [24, 2, 4, 5, 1],
+    ]);
 
     it('places no fewer events where the pins are scattered, nor as many with more gap slots, than the repack did before', function (int $seed, int $placedBefore, int $gapSlotsBefore): void {
         // The figures were measured with the repacker as it stood before
