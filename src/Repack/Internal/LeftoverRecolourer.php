@@ -218,6 +218,12 @@ final class LeftoverRecolourer
     private array $journal = [];
 
     /**
+     * @var array<int, list<int>> Session (-1 for none) => candidatePositions() for it, made once per
+     *                            call of place(): the grid does not change while it runs
+     */
+    private array $candidateOrders = [];
+
+    /**
      * @param StepBudget $budget The meter the step spends, which also gives its limit of position
      *                           checks after which no further search starts: worked out from the
      *                           request it is given (workLimitFor(), workLimitAtLeast()) and the
@@ -277,6 +283,7 @@ final class LeftoverRecolourer
         $this->edges = $edges;
         $this->positionList = $problem->positionList;
         $this->positionsOfSession = $problem->positionsOfSession;
+        $this->candidateOrders = [];
         $this->room = $problem->room;
         $this->occupant = [];
         $this->pinned = $problem->pinnedAt;
@@ -793,8 +800,19 @@ final class LeftoverRecolourer
 
     private function placeDirectly(int $eventIndex): bool
     {
-        foreach (array_keys($this->positionList) as $index) {
-            if ($this->room[$index] > 0 && $this->blocking($eventIndex, $index) === []) {
+        // blocking() written out, as in insert()
+        [$a, $b] = $this->edges[$eventIndex];
+        foreach ($this->room as $index => $room) {
+            if ($room <= 0) {
+                continue;
+            }
+            ++$this->work;
+            if (
+                !isset($this->pinned[$index][$a])
+                && !isset($this->pinned[$index][$b])
+                && !isset($this->occupant[$index][$a])
+                && !isset($this->occupant[$index][$b])
+            ) {
                 $this->put($eventIndex, $index);
 
                 return true;
@@ -835,13 +853,29 @@ final class LeftoverRecolourer
         /** @var array<int, list<int>|null> $checked */
         $checked = [];
 
-        // A position where it collides with nothing ends the path at once
+        // A position where it collides with nothing ends the path at once.
+        // This is the innermost loop of every path, so the check is
+        // blocking() written out: a call per position cost more than the
+        // check itself
+        [$a, $b] = $this->edges[$eventIndex];
         foreach ($order as $index) {
-            if ($this->room[$index] > 0 && ($checked[$index] = $this->blocking($eventIndex, $index)) === []) {
+            if ($this->room[$index] <= 0) {
+                continue;
+            }
+            ++$this->work;
+            if (isset($this->pinned[$index][$a]) || isset($this->pinned[$index][$b])) {
+                $checked[$index] = null;
+
+                continue;
+            }
+            $ofA = $this->occupant[$index][$a] ?? null;
+            $ofB = $this->occupant[$index][$b] ?? null;
+            if ($ofA === null && $ofB === null) {
                 $this->put($eventIndex, $index);
 
                 return true;
             }
+            $checked[$index] = $ofA === null ? [$ofB] : ($ofB === null || $ofB === $ofA ? [$ofA] : [$ofA, $ofB]);
         }
 
         // The first pass that lifts an event checks every position in
@@ -857,9 +891,17 @@ final class LeftoverRecolourer
         $twoInTheWay = [];
         foreach ($order as $at => $index) {
             ++$this->work;
-            $blocking = array_key_exists($index, $checked)
-                ? $checked[$index]
-                : $checked[$index] = $this->collisions($eventIndex, $index);
+            if (array_key_exists($index, $checked)) {
+                $blocking = $checked[$index];
+            } elseif (isset($this->pinned[$index][$a]) || isset($this->pinned[$index][$b])) {
+                $blocking = $checked[$index] = null;
+            } else {
+                $ofA = $this->occupant[$index][$a] ?? null;
+                $ofB = $this->occupant[$index][$b] ?? null;
+                $blocking = $checked[$index] = $ofA === null
+                    ? ($ofB === null ? [] : [$ofB])
+                    : ($ofB === null || $ofB === $ofA ? [$ofA] : [$ofA, $ofB]);
+            }
             if ($blocking === null) {
                 continue;
             }
@@ -1037,8 +1079,12 @@ final class LeftoverRecolourer
      */
     private function candidatePositions(?int $fromSession): array
     {
+        $key = $fromSession ?? -1;
+        if (isset($this->candidateOrders[$key])) {
+            return $this->candidateOrders[$key];
+        }
         if ($fromSession === null) {
-            return array_keys($this->positionList);
+            return $this->candidateOrders[$key] = array_keys($this->positionList);
         }
 
         $order = $this->positionsOfSession[$fromSession];
@@ -1048,7 +1094,7 @@ final class LeftoverRecolourer
             }
         }
 
-        return $order;
+        return $this->candidateOrders[$key] = $order;
     }
 
     private function put(int $eventIndex, int $index, bool $record = true): void
