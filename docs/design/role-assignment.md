@@ -675,7 +675,11 @@ instead of being generated to its end.
   strategy that holds a randomizer), all 9,224 unmarked schedules are
   those of `BalancedRoleAssignment` named, all 519 marked ones those of
   `RoundParityRoleAssignment` named, and all 3,538 failures compared carry
-  its message.
+  its message. That step 1 keeps its own bound is a decision (#185):
+  holding it to the 4,000 as well would have turned 236 of 1,766 balanced
+  schedules of a sweep into fall-backs to save at most about 38,000
+  questions on a fall-back, and the design note on backtracking
+  generation ("Bounds") has the measurement.
 - Under the library's own constraints a fall-back, or a failure, comes
   after the whole search for balanced roles: one allowance of 20,000
   rejected roles and 200,000 events put to the constraints for all the
