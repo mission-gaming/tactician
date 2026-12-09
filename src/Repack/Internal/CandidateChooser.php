@@ -24,8 +24,8 @@ namespace MissionGaming\Tactician\Repack\Internal;
  *   always taken, since it finds as many events placed with as few gap
  *   slots or fewer; and the first choice, between the planned schedule
  *   and the rounds as they were laid out, is made like every other but
- *   that the objectives decide it only between two schedules with no gap
- *   ({@see self::opening()}).
+ *   that what breaks the ties of gap slots decides it only between two
+ *   schedules with no gap ({@see self::opening()}).
  *
  * The figures are counted by closures the repacker gives, on a schedule
  * in the indexes of the candidates, so that the chooser reads no id and
@@ -48,13 +48,10 @@ final class CandidateChooser
      *        the number of events it leaves out, most important first
      * @param (\Closure(array<int, array{int, int}>): int)|null $gapSlots With gap slots first, a
      *        schedule's gap slots; null on a ranking
-     * @param (\Closure(array<int, array{int, int}>): list<int>)|null $tieBreaks With gap slots first,
-     *        the objectives after them; null where there are none, and on a ranking
      */
     private function __construct(
         private readonly \Closure $figures,
         private readonly ?\Closure $gapSlots,
-        private readonly ?\Closure $tieBreaks,
         private readonly bool $lateStartsBreakTies,
         private readonly bool $searchMustWin
     ) {}
@@ -70,7 +67,7 @@ final class CandidateChooser
      */
     public static function onRanking(\Closure $figures, bool $searchMustWin = true): self
     {
-        return new self($figures, null, null, false, $searchMustWin);
+        return new self($figures, null, false, $searchMustWin);
     }
 
     /**
@@ -93,7 +90,6 @@ final class CandidateChooser
                 ...($lateStarts instanceof \Closure ? [$lateStarts($positions)] : []),
             ],
             $gapSlots,
-            $tieBreaks,
             $lateStarts instanceof \Closure,
             false
         );
@@ -137,18 +133,23 @@ final class CandidateChooser
      * rounds as they were laid out, the planned one on a tie.
      *
      * As every other choice, on the key, with one exception: with gap
-     * slots first and objectives after them, two schedules that place as
-     * many events with as many gap slots above zero tie, and the planned
-     * one stays. The search for fewer gap slots starts from the schedule
-     * chosen here, and one chosen by the objectives can end it with more
-     * gap slots than the repack with no objective, which no objective may
-     * cost (decision 101 of the design note). Late starts, where they
-     * break ties, break this one too: they act only where no objective
-     * does.
+     * slots first, two schedules that place as many events with as many
+     * gap slots above zero tie, and the planned one stays, whatever the
+     * objectives after gap slots or the late starts say. The search for
+     * fewer gap slots starts from the schedule chosen here, and from one
+     * start it can end with more gap slots than from the other. Chosen by
+     * the objectives, that start can leave the repack with more gap slots
+     * than the repack with no objective, which no objective may cost;
+     * chosen by late starts, it can leave the repack with no objective
+     * with more gap slots than the planned one would have, and a list
+     * with objectives after gap slots, which does not decide on late
+     * starts, with more than it (decision 101 of the design note). Between
+     * two schedules with no gap the search does nothing, and the whole key
+     * decides.
      */
     public function opening(Candidate $planned, Candidate $rounds): Candidate
     {
-        if ($this->gapSlots instanceof \Closure && $this->tieBreaks instanceof \Closure) {
+        if ($this->gapSlots instanceof \Closure) {
             $ofRounds = [count($rounds->left), ($this->gapSlots)($rounds->positions)];
             if ($ofRounds[1] > 0 && $ofRounds === [count($planned->left), ($this->gapSlots)($planned->positions)]) {
                 return $planned;

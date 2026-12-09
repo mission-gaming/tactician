@@ -84,32 +84,33 @@ heading **Output change (fix)**.
   `[FewestLoneParticipantSessions]`: below the default budget an outcome
   can be worse by its own objective for it (decision 100).
 - **The repack's first choice of schedule breaks ties as every later choice
-  does** (#277). Between the planned schedule and the rounds as laid out,
-  with no objective, late starts now break a tie of events placed and gap
-  slots, as they do in every later choice. Before, the planned schedule
-  stayed. The objectives still break that tie only where neither schedule
-  has a gap: the search for fewer gap slots starts from the schedule chosen
-  there, and with the objectives choosing it, an objective could cost a gap
-  slot below the default budget, which the usage guide rules out. Where an
-  objective ranks ahead of gap slots, the schedule the repack with no
-  objective now takes on its late starts is handed to the objectives'
-  polish, so that the outcome is still never worse by its own ranking than
-  the repack with no objective. On 3,000 requests at each of the default
-  budget, 20,000, 2,000 and 300 steps (seasons with their first rounds
-  pinned in order, scattered pins, seasons in progress, no pins), no
-  outcome places an event fewer, and none is worse by its own ranking at
-  the default budget or at 20,000 steps. Better outcomes at each budget:
-  25, 22, 21 and 22. One outcome is worse at 2,000 steps, with one gap slot
-  more and four late starts fewer. What a consumer sees: some repacks with
-  no objective return a schedule with fewer late starts or gap slots, and a
-  few another schedule with the same figures. Repacks under `LeastChurn`
-  start from that schedule. Some repacks with an objective ahead of gap
-  slots rank better by it. Below the default budget, `isBudgetExhausted()`
-  turned true on one request with an objective ahead of gap slots at each
-  budget measured, since the polish has one schedule more to work on. The
-  golden fixtures do not change. The digest of 3,200 outcomes in the tests
-  of objectives changes (32 outcomes better, none worse). Decision 101 of
-  the design note on schedule repacking has the measurements.
+  does, between two schedules with no gap** (#277). Between the planned
+  schedule and the rounds as laid out, with no objective, late starts now
+  break a tie of events placed where neither schedule has a gap, as they do
+  in every later choice. Before, the planned schedule stayed. Where both
+  have as many gap slots above zero, neither late starts nor the objectives
+  break the tie: the search for fewer gap slots starts from the schedule
+  chosen there, and with late starts choosing it, a repack with no objective
+  could end with a gap slot more, and a list with objectives after gap
+  slots with a gap slot more than the repack with no objective, which the
+  usage guide rules out. Where an objective ranks ahead of gap slots, the
+  schedule the repack with no objective now takes on its late starts is
+  handed to the objectives' polish where it places every event. On 2,981
+  requests at each of the default budget, 20,000, 2,000 and 300 steps
+  (seasons with their first rounds pinned in order, scattered pins, seasons
+  in progress, no pins), no outcome places an event fewer or is worse by
+  its own ranking. Better outcomes at each budget: 30, 29, 28 and 27. What
+  a consumer sees: some repacks with no objective return a schedule with
+  fewer late starts and as many gap slots, and a few another schedule with
+  the same figures. Repacks under `LeastChurn` with no event stating a
+  current position do the same. Some repacks with an objective ahead of
+  gap slots rank better by it. Below the default budget,
+  `isBudgetExhausted()` turned true on 14 of the 3,711 runs measured with
+  an objective ahead of gap slots, since the polish has one schedule more
+  to work on. The golden fixtures do not change. The digest of 3,200
+  outcomes in the tests of objectives changes (32 outcomes better, none
+  worse). Decision 101 of the design note on schedule repacking has the
+  measurements.
 
 ### Changed
 

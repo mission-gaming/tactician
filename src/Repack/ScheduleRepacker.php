@@ -1202,9 +1202,9 @@ final readonly class ScheduleRepacker
         // by. The rounds are a schedule themselves, made with no regard to
         // the weights: where they place more events than the planned
         // schedule, or as many with fewer gap slots, they are the schedule,
-        // and a tie is broken as every later choice breaks it but that the
-        // objectives break it only where neither has a gap
-        // (CandidateChooser::opening())
+        // and a tie is broken as every later choice breaks it but only
+        // where neither has a gap: the search for fewer gap slots starts
+        // from the schedule chosen here (CandidateChooser::opening())
         if ($producers->runs(Producer::RoundLayout)) {
             $rounds = new Candidate(
                 $roundLayout,
@@ -1218,7 +1218,8 @@ final readonly class ScheduleRepacker
             // starts, which do not break its ties: the objectives' steps
             // start from it (decision 76). Where the repack with no
             // objective would have taken the other schedule on its late
-            // starts, that one is kept aside for the polish, which takes it
+            // starts (two schedules with no gap), that one is kept aside for
+            // the polish, where it places every event, which takes it
             // where it then ranks better, so that the outcome is not worse
             // by its own ranking than the repack with no objective
             // (decision 101 of the design note)
@@ -1228,8 +1229,11 @@ final readonly class ScheduleRepacker
                     null,
                     $figures->lateStarts(...)
                 );
-                if ($onLateStarts->opening($planned, $rounds) !== $held) {
-                    $chooser->setAside($held === $rounds ? $planned : $rounds);
+                // The schedule held here takes the rounds only where they
+                // are better on events placed or gap slots, so that late
+                // starts can only have chosen the rounds
+                if ($held === $planned && $onLateStarts->opening($planned, $rounds) === $rounds) {
+                    $chooser->setAside($rounds);
                 }
             }
         }
