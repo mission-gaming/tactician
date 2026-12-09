@@ -41,6 +41,10 @@ heading **Output change (fix)**.
   generated requests (decision 83 of the design note on schedule
   repacking). Internal restructuring only. No output and no public
   signature changes.
+- `SchedulingContext::getEventsForLeg()` no longer checks for leg 1 a second
+  time on a plan with one leg: the range check before it already leaves leg
+  1 as the only leg that gets there. PHPStan 2.4 reports the second check as
+  always true. No output and no public signature changes.
 
 ## [0.4.0] - 2026-11-30
 
