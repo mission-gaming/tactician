@@ -193,6 +193,45 @@ describe('LegRoleSearchContexts', function (): void {
         'the context holds the earlier rounds only' => [false],
     ]);
 
+    it('gives every slot its context in a search of fewer slots than checkpoints, with a new leg at every round', function (bool $ownRound): void {
+        $field = contextsTestField(4);
+        $plan = new RoundRobinPlan($field, 6);
+
+        for ($slotCount = 1; $slotCount <= 6; ++$slotCount) {
+            // One slot a round and a leg a round: every slot starts a round
+            // and a leg, so a leg changes exactly at every checkpoint
+            $slots = [];
+            for ($slot = 0; $slot < $slotCount; ++$slot) {
+                $slots[] = ['leg' => $slot + 1, 'round' => $slot + 1, 'pairing' => [$field[$slot % 4], $field[($slot + 1) % 4]]];
+            }
+            $start = new SchedulingContext($field, $plan, [], 1);
+            $contexts = new LegRoleSearchContexts($start, $slots, $ownRound);
+
+            // Forward to each slot in turn, then back to every slot before
+            // it, the start among them, and forward again with other events
+            $placed = [];
+            for ($furthest = 0; $furthest < $slotCount; ++$furthest) {
+                for ($back = $furthest; $back >= 0; --$back) {
+                    $contexts->goBackTo($back);
+                    for ($index = $back; $index <= $furthest; ++$index) {
+                        $context = $contexts->at($index, $placed);
+                        $expected = contextBuiltSlotBySlot($start, $slots, $placed, $index, $ownRound);
+
+                        expect($context->getExistingEvents())->toBe($expected->getExistingEvents())
+                            ->and($context->getCurrentLeg())->toBe($expected->getCurrentLeg())
+                            ->and($context->getCurrentLeg())->toBe($index + 1);
+
+                        $pairing = $slots[$index]['pairing'];
+                        $placed[$index] = new Event(($back + $index) % 2 === 0 ? $pairing : array_reverse($pairing), new Round($index + 1));
+                    }
+                }
+            }
+        }
+    })->with([
+        'the context holds its own round' => [true],
+        'the context holds the earlier rounds only' => [false],
+    ]);
+
     it('keeps no more contexts than its bound, whatever the number of slots', function (bool $ownRound): void {
         $field = contextsTestField(24);
         $plan = new RoundRobinPlan($field, 4);
