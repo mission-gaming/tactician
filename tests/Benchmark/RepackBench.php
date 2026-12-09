@@ -47,7 +47,27 @@ final class RepackBench
             'even 40' => self::request(40, uneven: false),
             'uneven 40' => self::request(40, uneven: true),
             'season 36' => self::seasonWithLeadingRoundsPinned(36),
+            'season 40' => self::seasonWithLeadingRoundsPinned(40, slots: 4, playedOneIn: 5),
         ];
+    }
+
+    /**
+     * A season of 40 in two legs on sessions of four slots, a fifth of its
+     * rounds played and pinned in order. The rounds left over are part of
+     * the first leg and the whole second, which no simple layout lays
+     * whole, and every schedule a repack made of it took the search a
+     * long way: the packing of the planned schedule spent the whole first
+     * budget, and the repack took about a second where release 0.2.3 took
+     * some 20 milliseconds. Its outcome is the rounds laid on the positions
+     * an event can take, which are now laid first (#242).
+     *
+     * @throws InvalidConfigurationException
+     * @throws RepackViolationsException
+     * @throws RuntimeException When the benchmark did not produce what it measures
+     */
+    public function bench40TwoLegsWithAFifthOfRoundsPinned(): void
+    {
+        $this->repack('season 40');
     }
 
     /**
@@ -174,13 +194,14 @@ final class RepackBench
 
     /**
      * A double round robin of the field by the circle method, one round to
-     * a slot on sessions of three slots, half the field to a slot. The
-     * first half of the rounds stays where it was played; the other half
-     * is movable with no position of its own.
+     * a slot on sessions of three slots (or as many as given), half the
+     * field to a slot. The first half of the rounds (or one in as many as
+     * given) stays where it was played; the rest is movable with no
+     * position of its own.
      *
      * @throws InvalidConfigurationException
      */
-    private static function seasonWithLeadingRoundsPinned(int $size): RepackRequest
+    private static function seasonWithLeadingRoundsPinned(int $size, int $slots = 3, int $playedOneIn = 2): RepackRequest
     {
         $participants = [];
         for ($i = 1; $i <= $size; ++$i) {
@@ -203,8 +224,7 @@ final class RepackBench
             $rounds
         )];
 
-        $slots = 3;
-        $played = intdiv(count($rounds), 2);
+        $played = intdiv(count($rounds), $playedOneIn);
         $movable = [];
         $pinned = [];
         foreach ($rounds as $round => $pairs) {

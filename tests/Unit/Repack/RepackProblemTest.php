@@ -127,9 +127,26 @@ describe('RepackProblem', function (): void {
             ->and($problem->firstPositions(7))->toEqual($problem);
     });
 
-    it('says whether a position is full of its pins', function (): void {
-        expect(RepackProblem::of([[0, 1]], [[[2, 3], 0, 0]], [2], 2)->fillsAPosition())->toBeFalse()
-            ->and(RepackProblem::of([[0, 1]], [[[2, 3], 0, 0], [[4, 5], 0, 0]], [2], 2)->fillsAPosition())->toBeTrue()
-            ->and(RepackProblem::of([[0, 1]], [], [2], 1)->fillsAPosition())->toBeFalse();
+    it('says whether its pins close a position to every event', function (): void {
+        expect(RepackProblem::of([[0, 1]], [[[2, 3], 0, 0]], [2], 2)->closesAPosition())->toBeFalse()
+            ->and(RepackProblem::of([[0, 1]], [[[2, 3], 0, 0], [[4, 5], 0, 0]], [2], 2)->closesAPosition())->toBeTrue()
+            ->and(RepackProblem::of([[0, 1]], [], [2], 1)->closesAPosition())->toBeFalse();
+    });
+
+    it('closes a position its pins fill, and one with room where every event has a participant pinned', function (): void {
+        // Two slots of two places. The first holds a pin of 0 and 2: one
+        // place is left, and the events 0-1 and 2-3 each have a
+        // participant pinned there, but 1-3 has none
+        $open = RepackProblem::of([[0, 1], [2, 3], [1, 3]], [[[0, 2], 0, 0]], [2], 2);
+        // Without 1-3, nothing can take the place that is left
+        $closed = RepackProblem::of([[0, 1], [2, 3]], [[[0, 2], 0, 0]], [2], 2);
+        // And a slot of one place, which the pin fills
+        $full = RepackProblem::of([[0, 1], [2, 3], [1, 3]], [[[0, 2], 0, 1]], [2], 1);
+
+        expect($open->closedPositions())->toBe([])
+            ->and($open->closesAPosition())->toBeFalse()
+            ->and($closed->closedPositions())->toBe([0 => true])
+            ->and($closed->closesAPosition())->toBeTrue()
+            ->and($full->closedPositions())->toBe([1 => true]);
     });
 });

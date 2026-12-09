@@ -239,18 +239,54 @@ final readonly class RepackProblem
     }
 
     /**
-     * Whether a position of the grid is full of its pins: the one case in
-     * which the rounds RoundColouring lays on the positions with room
-     * differ from the rounds it lays on every position.
+     * Whether the pins close a position of the grid to every movable
+     * event: the one case in which the rounds RoundColouring lays on the
+     * positions an event can take differ from the rounds it lays on every
+     * position.
      */
-    public function fillsAPosition(): bool
+    public function closesAPosition(): bool
     {
-        foreach ($this->pinCounts as $bySlot) {
-            foreach ($bySlot as $count) {
-                if ($count >= $this->capacityPerSlot) {
-                    return true;
+        return $this->closedPositions() !== [];
+    }
+
+    /**
+     * The positions no movable event can take because of the pins: those
+     * the pins fill, and those with room where every movable event has a
+     * participant pinned. A round of a season pinned in order closes its
+     * position either way, whether or not the slot has places to spare.
+     *
+     * @return array<int, true> Position index => true, in grid order
+     */
+    public function closedPositions(): array
+    {
+        $closed = [];
+        foreach ($this->room as $index => $places) {
+            $pinned = $this->pinnedAt[$index] ?? [];
+            if ($places > 0 && ($pinned === [] || self::anEventAvoids($this->events, $pinned))) {
+                continue;
+            }
+            $closed[$index] = true;
+        }
+
+        return $closed;
+    }
+
+    /**
+     * Whether an event has none of its participants among those given.
+     *
+     * @param list<list<int>> $events
+     * @param array<int, true> $participants
+     */
+    private static function anEventAvoids(array $events, array $participants): bool
+    {
+        foreach ($events as $event) {
+            foreach ($event as $participant) {
+                if (isset($participants[$participant])) {
+                    continue 2;
                 }
             }
+
+            return true;
         }
 
         return false;
