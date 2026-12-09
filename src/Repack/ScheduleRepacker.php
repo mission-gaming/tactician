@@ -1229,8 +1229,11 @@ final readonly class ScheduleRepacker
                     null,
                     $figures->lateStarts(...)
                 );
-                if ($onLateStarts->opening($planned, $rounds) !== $held) {
-                    $chooser->setAside($held === $rounds ? $planned : $rounds);
+                // The schedule held here takes the rounds only where they
+                // are better on events placed or gap slots, so that late
+                // starts can only have chosen the rounds
+                if ($held === $planned && $onLateStarts->opening($planned, $rounds) === $rounds) {
+                    $chooser->setAside($rounds);
                 }
             }
         }
