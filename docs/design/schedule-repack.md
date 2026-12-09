@@ -2966,6 +2966,53 @@ made to stop spending their budget on schedules that could gain nothing
     better on 12 outcomes at the default budget and worse on none, but
     worse on 7 below it, 3 of them for the reason above.
 
+## The third schedule's turned-down schedules (0.5.0)
+
+102. **What the third schedule's search turns down stays with the polish,
+    whether or not the third schedule is kept.** (#279) Where an
+    objective ranks ahead of gap slots, the search for fewer gap slots
+    run on the third schedule (the events planned in the order of their
+    participants) is kept only where it ranks better, and the schedule it
+    loses to is kept aside for the polish (decision 73). That happens
+    before the third schedule is offered against the one in hand, so
+    what its search turned down is kept aside even when the third
+    schedule then loses. The fourth and fifth schedules follow another
+    rule below the default budget: what their search turned down counts
+    only where one of them is kept (decision 93,
+    `RepackEffort::turnedDownCounts()`), so that a schedule not kept
+    leaves the repack as it would be without it.
+
+    The rule of the fourth and fifth schedules was tried on the third:
+    what its search turned down was kept aside only where the third
+    schedule was kept. It was measured with the oracle of decision 101
+    against the code before that change, on the same 3,000 requests at
+    each of the default budget, 20,000, 2,000 and 300 steps, more than a third of
+    them under lists that name `FewestGapSlots` after other objectives
+    (no other request reaches the rule: with gap slots first the search
+    is always taken and turns nothing down). 11,998 of the 12,000
+    outcomes were the same. Two were worse by their own ranking, with as
+    many events placed and as many gap slots and more moved events, which
+    ranked last in both lists:
+
+    - one at the default budget under `[FewestLoneParticipantSessions,
+      FewestIdleSessions, FewestGapSlots, LeastChurn]`, with 3 moved
+      events where it had 1
+    - one at 2,000 steps under `[FewestLoneEventSessions,
+      FewestGapSlots, LeastChurn]`, with 19 where it had 17
+
+    None was better. On the 4,000 runs of those lists, with decision 101
+    in place, the same two came out worse and nothing else changed. A
+    schedule turned down by a losing third schedule
+    is still a schedule of every event, and the polish can make it the
+    best. Dropping it saves the polish of one schedule, which changed
+    the budget flag on one request of the 12,000 (at 2,000 steps, from
+    stopped to not). So the inconsistency stays. The fourth and fifth
+    schedules keep their own rule for the reason decision 77 gives:
+    below the default budget they are made apart from the two pools, and
+    the rule keeps a schedule not kept from changing anything after it.
+    The third schedule is made on the pools at every budget, so what
+    it spends is spent either way.
+
 ## Testing
 
 Per the brief: property tests over seeded random multigraphs (properness,

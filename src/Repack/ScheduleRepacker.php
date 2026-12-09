@@ -1275,6 +1275,11 @@ final readonly class ScheduleRepacker
             );
             $third = new Candidate($otherPositions, $otherLeft, Producer::ParticipantOrder);
 
+            // What its search turns down is kept aside for the polish
+            // whether or not the third schedule is then kept, unlike the
+            // fourth and fifth schedules' below the default budget: it is
+            // made on the pools at every budget, and the polish can make
+            // that schedule the best (decision 102 of the design note)
             if ($searchesGaps && count($otherLeft) <= count($held->left)) {
                 [$third, $turnedDown] = $this->fewerGapSlots($inRounds, $third, $effort, $chooser);
                 $chooser->setAside($turnedDown);
