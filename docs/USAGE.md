@@ -7381,10 +7381,17 @@ the figures say what each schedule costs.
 **What stays.** Events placed always come first: an outcome with an
 objective ahead of gap slots places at least as many events as the same
 request with no objective. The schedule with no objective is made first,
-exactly as without one, and every other schedule is compared with it on
-events placed and then on the figures in the order the list ranks them,
-so where nothing better on that order is found, that is the schedule
-returned. The two weights and the late starts still come last. Below the
+as without one but that late starts do not break its ties (a schedule
+the repack with no objective takes for its late starts is handed to the
+polish, where it places every event), and every other schedule is
+compared with it on events placed and then on the figures in the order
+the list ranks them, so where nothing better on that order is found,
+that is the schedule returned. The two weights and the late starts still
+come last. The promise that the outcome then ranks no lower on the
+list's order than the repack with no objective is not kept everywhere
+even at the default budget: on the 1,237 such outcomes measured there
+for decision 102 of the design note, 16 ranked below it, 10 of them with
+events left out. Below the
 default budget the promise that the outcome ranks no lower on the list's
 order than the repack with no objective can fail (events placed still
 come first): there the fourth and the fifth schedule ([Schedule

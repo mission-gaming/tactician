@@ -1032,7 +1032,9 @@ final readonly class ScheduleRepacker
      *         their reasons, the planner's capacity violations, the shortfall of every
      *         over-capacity participant by its index, the schedules of every event of the
      *         subset turned down for the polish: with $ranked, those a search for fewer gap slots
-     *         had in hand and its choice by the ranking turned down, and, for the floor without
+     *         had in hand and its choice by the ranking turned down; for the floor of a request with
+     *         an objective ahead of gap slots, the schedule of the first choice that the repack with
+     *         no objective takes on its late starts; and, for the floor without
      *         $lateStartsBreakTies, the rounds laid on the positions with room where the schedule
      *         had late starts alone or where they leave nothing to gain (by index into the events
      *         of $problem, ascending), and how the schedule returned was made
@@ -1199,14 +1201,41 @@ final readonly class ScheduleRepacker
         // Contiguity comes ahead of the weights the sessions were chosen
         // by. The rounds are a schedule themselves, made with no regard to
         // the weights: where they place more events than the planned
-        // schedule, or as many with fewer gap slots, they are the schedule
-        // (CandidateChooser::opening())
+        // schedule, or as many with fewer gap slots, they are the schedule,
+        // and a tie is broken as every later choice breaks it but only
+        // where neither has a gap: the search for fewer gap slots starts
+        // from the schedule chosen here (CandidateChooser::opening())
         if ($producers->runs(Producer::RoundLayout)) {
-            $held = $chooser->opening($held, new Candidate(
+            $rounds = new Candidate(
                 $roundLayout,
                 array_values(array_diff(array_keys($edges), array_keys($roundLayout))),
                 Producer::RoundLayout
-            ));
+            );
+            $planned = $held;
+            $held = $chooser->opening($planned, $rounds);
+            // Where an objective ranks ahead of gap slots, this is the floor
+            // of the request, made as with no objective but for the late
+            // starts, which do not break its ties: the objectives' steps
+            // start from it (decision 76). Where the repack with no
+            // objective would have taken the other schedule on its late
+            // starts (two schedules with no gap), that one is kept aside for
+            // the polish, where it places every event, which takes it
+            // where it then ranks better, so that the outcome is not worse
+            // by its own ranking than the repack with no objective
+            // (decision 102 of the design note)
+            if ($floor && !$gapSlotsFirst) {
+                $onLateStarts = CandidateChooser::gapSlotsFirst(
+                    static fn(array $schedule): int => $figures->gapSlots($schedule),
+                    null,
+                    $figures->lateStarts(...)
+                );
+                // The schedule held here takes the rounds only where they
+                // are better on events placed or gap slots, so that late
+                // starts can only have chosen the rounds
+                if ($held === $planned && $onLateStarts->opening($planned, $rounds) === $rounds) {
+                    $chooser->setAside($rounds);
+                }
+            }
         }
 
         // And where the schedule still has a gap, look for a placement of

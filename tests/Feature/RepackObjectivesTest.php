@@ -717,6 +717,64 @@ describe('A repack with objectives', function (): void {
         'idle sessions' => [RepackObjective::FewestIdleSessions],
     ]);
 
+    it('keeps that guarantee where the planned schedule and the rounds as laid out tie on gap slots above zero', function (int $budget): void {
+        // A double round robin of eight on four sessions of four slots, four
+        // events to a slot, with nine events pinned at scattered positions.
+        // At these budgets the planned schedule and the rounds as laid out
+        // place every event with as many gap slots, and the rounds have
+        // fewer late starts. The search for fewer gap slots starts from the
+        // schedule the first choice takes. Where late starts took it with no
+        // objective but not with one, the search ended the repack with no
+        // objective on a schedule with no gap and the repack with the
+        // objectives on one with a gap slot
+        $p = [];
+        foreach (range(0, 7) as $i) {
+            $p[$i] = new Participant(sprintf('p%02d', $i), sprintf('P%02d', $i));
+        }
+        $pinned = [
+            new PinnedEvent('e000_02', $p[2], $p[5], 1, 3),
+            new PinnedEvent('e000_03', $p[3], $p[4], 3, 1),
+            new PinnedEvent('e003_01', $p[3], $p[5], 0, 3),
+            new PinnedEvent('e004_03', $p[6], $p[7], 0, 1),
+            new PinnedEvent('e005_01', $p[1], $p[3], 0, 2),
+            new PinnedEvent('e009_02', $p[3], $p[7], 2, 3),
+            new PinnedEvent('e010_01', $p[5], $p[3], 0, 0),
+            new PinnedEvent('e010_02', $p[6], $p[2], 1, 2),
+            new PinnedEvent('e012_00', $p[0], $p[2], 3, 3),
+        ];
+        $movable = [];
+        foreach ([
+            'e000_00' => [0, 7], 'e000_01' => [1, 6], 'e001_00' => [6, 0], 'e001_01' => [5, 7], 'e001_02' => [4, 1],
+            'e001_03' => [3, 2], 'e002_00' => [0, 5], 'e002_01' => [6, 4], 'e002_02' => [7, 3], 'e002_03' => [1, 2],
+            'e003_00' => [4, 0], 'e003_02' => [2, 6], 'e003_03' => [1, 7], 'e004_00' => [0, 3], 'e004_01' => [4, 2],
+            'e004_02' => [5, 1], 'e005_00' => [2, 0], 'e005_02' => [7, 4], 'e005_03' => [6, 5], 'e006_00' => [0, 1],
+            'e006_01' => [2, 7], 'e006_02' => [3, 6], 'e006_03' => [4, 5], 'e007_00' => [7, 0], 'e007_01' => [6, 1],
+            'e007_02' => [5, 2], 'e007_03' => [4, 3], 'e008_00' => [0, 6], 'e008_01' => [7, 5], 'e008_02' => [1, 4],
+            'e008_03' => [2, 3], 'e009_00' => [5, 0], 'e009_01' => [4, 6], 'e009_03' => [2, 1], 'e010_00' => [0, 4],
+            'e010_03' => [7, 1], 'e011_00' => [3, 0], 'e011_01' => [2, 4], 'e011_02' => [1, 5], 'e011_03' => [7, 6],
+            'e012_01' => [3, 1], 'e012_02' => [4, 7], 'e012_03' => [5, 6], 'e013_00' => [1, 0], 'e013_01' => [7, 2],
+            'e013_02' => [6, 3], 'e013_03' => [5, 4],
+        ] as $id => [$a, $b]) {
+            $movable[] = new MovableEvent($id, $p[$a], $p[$b]);
+        }
+        $grid = SessionGrid::shapeOnly(4, 4, capacityPerSlot: 4);
+
+        $plain = new ScheduleRepacker()->repack(
+            new RepackRequest($movable, $pinned, $grid, new RepackOptions(stepBudget: $budget))
+        );
+        $outcome = new ScheduleRepacker()->repack(new RepackRequest($movable, $pinned, $grid, new RepackOptions(
+            stepBudget: $budget,
+            objectives: [RepackObjective::FewestLoneParticipantSessions, RepackObjective::FewestIdleSessions]
+        )));
+
+        expect($outcome->getUnplacedCount())->toBeLessThanOrEqual($plain->getUnplacedCount())
+            ->and([$outcome->getUnplacedCount(), $outcome->getGapSlotCount()] <=> [$plain->getUnplacedCount(), $plain->getGapSlotCount()])
+            ->toBeLessThanOrEqual(0);
+    })->with([
+        '20,000 steps' => [20_000],
+        '2,000 steps' => [2_000],
+    ]);
+
     it('is never worse on its first objective than the repack without one, where the two are level on events and gap slots', function (int $seed): void {
         [$movable, $pinned, $grid] = $seed % 3 === 0 ? smallRequestWithCurrentPositions($seed) : seasonInProgress($seed);
         $plain = new ScheduleRepacker()->repack(new RepackRequest($movable, $pinned, $grid));
@@ -1310,8 +1368,10 @@ describe('Objectives ranked ahead of gap slots', function (): void {
         // alone (decision 76, #246), and for 16 more that are better since
         // a position no event can take is closed whether or not it has
         // room, and the rounds laid on the others are handed to the polish
-        // where they leave nothing to gain (decisions 96 and 97, #242);
-        // none is worse
+        // where they leave nothing to gain (decisions 96 and 97, #242),
+        // and for 32 more that are better since the schedule the repack
+        // with no objective takes on its late starts at the first choice is
+        // handed to the polish (decision 102, #277); none is worse
         $lists = [
             [RepackObjective::FewestLoneParticipantSessions, RepackObjective::FewestGapSlots],
             [RepackObjective::FewestIdleSessions, RepackObjective::FewestGapSlots],
@@ -1330,7 +1390,7 @@ describe('Objectives ranked ahead of gap slots', function (): void {
             }
         }
 
-        expect(hash('sha256', implode("\n", $fingerprints)))->toBe('a6489b90de07728af80351eef34db184bf076acdc643e3e6539f42ac2d4a9c37');
+        expect(hash('sha256', implode("\n", $fingerprints)))->toBe('7734246dfb5bbd5834876ce8b6d55aa2cd4d79e9a4cce532884efb37a7a6017c');
     });
 
     it('take the polished schedule the search for fewer gap slots found where the one it kept polishes worse', function (): void {
