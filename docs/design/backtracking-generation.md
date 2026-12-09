@@ -325,3 +325,52 @@ what was measured.
   pairing: nothing says another first leg would get one.
 - Other draws. A shuffled leg is drawn once; the search changes roles, it
   does not draw again.
+
+## One run, one ledger
+
+Since 0.5.0 (#265) the state of a search is not held on the scheduler.
+`RoundRobinScheduler` configures (constraints, randomizer), builds the
+plan, and makes one `RoundRobinGenerationRun` for each `schedule()` call;
+nothing of the run is kept but the violations it recorded, which
+`getViolationCollector()` reports as before. Decisions:
+
+- **One run per call, one ledger per attempt.** The run holds what is fixed
+  for the call (the constraints, the randomizer, the participants, the
+  options, the plan and the leg strategy's contribution), the shuffles the
+  call drew, and what one layout leaves for the next step of the same
+  attempt to read. An attempt is one generation under one role assignment:
+  the rotated orders, the search of first-leg roles within a rule, and the
+  backtracking search. Every attempt gets a `RoundRobinSearchLedger` of its
+  own: its allowance of events, what it spent, and what stopped each of its
+  searches. That replaces the fields the scheduler used to reset by hand
+  at the start of a call and after the default's attempts. What the
+  default hands from one attempt to the next (the events step 1 spent in a
+  first layout step 3 does not lay out again, and whether step 2's
+  schedule came from a backtracking search) is passed when the next
+  ledger is made, so it is visible where it is used.
+- **Not a run per attempt.** The default's three attempts share the
+  shuffles of the call (a round-parity run reads the shuffles a balanced
+  run drew) and, under constraints of the caller's, the first layout of
+  step 1. A run per attempt would have had to hand both across as well;
+  a ledger per attempt is the part that differs between attempts.
+- **The bounds live with the ledger.** The rotated orders (25), the
+  allowance of the first-leg searches without backtracking (200,000 events)
+  and the allowance of a schedule in hand (4,000 events) are constants of
+  `RoundRobinSearchLedger`, beside the counts they bound.
+- **The failure reads the ledger.** The messages of a search of first-leg
+  roles within a rule and of a backtracking search are written by the
+  ledger from what it recorded. A backtracking failure says
+  "unsatisfiable" only when the ledger shows that nothing stopped the
+  search short: not the step budget, and not the limit of rejected roles
+  of any first leg's role search. A role search that ran out of the
+  generator's steps counts as the step budget spent, as the generator
+  itself records it. `tests/Unit/Scheduling/RoundRobinSearchLedgerTest.php`
+  puts every combination of those stops to the message.
+- **Rejected alternatives.** Passing a ledger down every method as a
+  parameter: it would have added a parameter to most methods of the
+  generation, where the issue was too many; the run holds the current attempt's ledger and
+  `generateWithRoleAssignment()` replaces it. Splitting the generation
+  into a class for each of the three searches: they share the rotated
+  layouts, the violations and the analysis of a failure, and splitting
+  them is a larger change than holding their state in one place, which
+  is what the follow-ups (#156, #185) need.
