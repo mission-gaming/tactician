@@ -272,7 +272,8 @@ strategy holds; with and without a scheduler randomizer; and seven
 constraint sets (limits of two and three in a row and a cap on role
 totals written as closures, the library's limit of two inside a closure,
 a closure beside `RoleBalanceConstraint`, and the library's limit and
-balance on their own). `origin/main` was compared with a copy whose step 1
+balance on their own, under which the default has no step 1 and the
+configuration spends nothing there). `origin/main` was compared with a copy whose step 1
 had the 4,000-event allowance (one machine, under load, so the times are
 rough; the questions are exact):
 

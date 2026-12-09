@@ -649,11 +649,7 @@ instead of being generated to its end.
   out again where its draws are kept; where step 1 spent more than the
   4,000, step 3 asks nothing. What is left is step 1, which has no
   schedule in hand and searches the first layout's later legs to their
-  own bound, as `BalancedRoleAssignment` does in its first layout. That
-  is a decision (#185): holding step 1 to the 4,000 as well would have
-  turned 236 of 1,766 balanced schedules of a sweep into fall-backs to
-  save at most about 38,000 questions on a fall-back, and the design note
-  on backtracking generation ("Bounds") has the measurement. The
+  own bound, as `BalancedRoleAssignment` does in its first layout. The
   same limit with strategy seed 1: 107,129 questions before the change,
   66,290 after, where round parity asks 25,451 (4.6 seconds, then 2.8,
   for 0.9). The library's `ConsecutiveRoleConstraint::homeAway(2)` in a
@@ -679,7 +675,11 @@ instead of being generated to its end.
   strategy that holds a randomizer), all 9,224 unmarked schedules are
   those of `BalancedRoleAssignment` named, all 519 marked ones those of
   `RoundParityRoleAssignment` named, and all 3,538 failures compared carry
-  its message.
+  its message. That step 1 keeps its own bound is a decision (#185):
+  holding it to the 4,000 as well would have turned 236 of 1,766 balanced
+  schedules of a sweep into fall-backs to save at most about 38,000
+  questions on a fall-back, and the design note on backtracking
+  generation ("Bounds") has the measurement.
 - Under the library's own constraints a fall-back, or a failure, comes
   after the whole search for balanced roles: one allowance of 20,000
   rejected roles and 200,000 events put to the constraints for all the
