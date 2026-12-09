@@ -74,11 +74,15 @@ heading **Output change (fix)**.
   objective kept, below the default budget, against the usage guide's
   rule that an objective never costs a gap slot. The layout is now also
   searched where it ties on events placed and gap slots and the schedule
-  in hand has a gap. On 2,400 small seasons of that shape at budgets of
-  30 to 3,000 steps, 63 outcomes under an objective had more gap slots
-  than with none, and none has now; the outcomes this changes are better
-  by their own ranking, and none changed at the default budget on the
-  requests measured (decision 100).
+  in hand has a gap, under no objective or a list that ranks gap slots
+  first. On 2,400 small seasons of that shape at budgets of 30 to 3,000
+  steps, 63 outcomes under an objective had more gap slots than with
+  none, and none has now. Of the outcomes this changes on the requests
+  measured, none changed at the default budget, and those below it were
+  better by their own ranking but for one, which at 300 steps kept its
+  events and gap slots and gained a lone participant-session under
+  `[FewestLoneParticipantSessions]`: below the default budget an outcome
+  can be worse by its own objective for it (decision 100).
 
 ### Changed
 

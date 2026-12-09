@@ -7385,12 +7385,15 @@ exactly as without one, and every other schedule is compared with it on
 events placed and then on the figures in the order the list ranks them,
 so where nothing better on that order is found, that is the schedule
 returned. The two weights and the late starts still come last. Below the
-default budget that promise can fail: there the fourth and the fifth
-schedule ([Schedule Repacking](#schedule-repacking)) are kept for such a list only
-where they place more events, while the repack with no objective also
-keeps them for fewer gap slots, so the outcome can rank below it (of 450
-such outcomes of seasons in progress measured at 300 steps, 16 did; at
-2,000 steps 1, and at 20,000 steps and the default none).
+default budget the promise that the outcome ranks no lower on the list's
+order than the repack with no objective can fail (events placed still
+come first): there the fourth and the fifth schedule ([Schedule
+Repacking](#schedule-repacking)) are kept for such a list only where
+they place more events, while the repack with no objective also keeps
+them for fewer gap slots, so the outcome can rank below it. Of 450 such
+outcomes of seasons in progress measured at 300 steps, 16 did, and at
+2,000 steps 1; it was seen at 20,000 steps too, on a request that came
+out the same before 0.5.0 changed the repack (#284).
 
 **What is searched for.** Ranking an objective ahead of gap slots does
 not only break ties with it:
