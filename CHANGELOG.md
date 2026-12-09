@@ -15,6 +15,16 @@ heading **Output change (fix)**.
 
 ### Changed
 
+- The design note on backtracking generation ("Bounds") records why,
+  under the default role assignment and a constraint of the caller's, the
+  search of the first layout's later legs before round parity keeps its
+  own bound of 20,000 rejected roles under shuffled legs and is not held
+  to the 4,000 events of a search with a schedule in hand (#185). On 2,240
+  configurations of 8 to 40 participants over two and four shuffled legs,
+  the cap would have turned 236 of 1,766 balanced schedules into
+  fall-backs to round parity's roles, to save at most about 38,000
+  questions on a fall-back. Documentation only; no output and no public
+  signature changes.
 - A role search of a round robin uses memory in proportion to its events,
   not to their square (#156). It keeps at most eight of the contexts it
   puts events to the constraints with (`Scheduling\LegRoleSearchContexts`,
