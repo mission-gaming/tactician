@@ -392,9 +392,12 @@ a count that fails with `IncompleteScheduleException`.
   latest one kept before it: one copy of its event list with the events
   between appended, whose lookup maps take over the kept context's and add
   those events only. That costs about what one step forward costs, which
-  already copies the event list, and most going back (to an event of the
-  same participants, a round or so back, or one event back) finds its
-  context among the recent ones. Memory is at most eight contexts. Two and
+  already copies the event list. Going back a few events finds its context
+  among the recent ones; going back further, to an event of the same
+  participants a round or more back, builds it again, most often from a
+  checkpoint. In sixty round robin requests of the kind compared below,
+  about two in five returns to an earlier event found its context kept,
+  and a rebuild appended 28 events on average. Memory is at most eight contexts. Two and
   two, four and four, and eight and eight took the same time on the
   measurements below; four shuffled legs of 56 took 18, 20 and 28 MB.
 - **The same context, so the same output.** A context built again holds
@@ -402,8 +405,8 @@ a count that fails with `IncompleteScheduleException`.
   as the one it replaces, and its lookups answer the same; the search asks
   the constraints and the leg strategy the same questions in the same order
   and gets the same answers. No schedule, failure, message or draw changed:
-  the golden fixtures are unchanged, and `origin/main` and the change were
-  compared on 1,600 round robin requests that exercise every role search
+  the golden fixtures are unchanged, and the code before the change (main
+  at `79a0f25`) and the change were compared on 1,600 round robin requests that exercise every role search
   (4 to 40 participants, one to four mirrored, repeated and shuffled legs,
   limits on runs and on totals alone, together and beside closures, with
   and without backtracking, under every role assignment, with and without
