@@ -1323,6 +1323,73 @@ describe('Objectives ranked ahead of gap slots', function (): void {
         }
     })->with(range(1250, 1265))->with([1, 7, 60, 900, 200_000]);
 
+    it('rank no lower on the list\'s order than the repack with no objective, at the default budget and below it', function (int $participants, int $sessions, int $slots, ?int $capacity, ?int $budget, RepackObjective ...$list): void {
+        // A complete round robin with nothing pinned, on a grid that holds
+        // every event or does not. The usage guide promises that an outcome
+        // under a list with an objective ahead of gap slots ranks no lower
+        // on that list's order than the same request with no objective, at
+        // every budget (decision 104 of the design note)
+        $grid = SessionGrid::shapeOnly($sessions, $slots, capacityPerSlot: $capacity);
+        $options = static fn(RepackObjective ...$objectives): RepackOptions => $budget === null
+            ? new RepackOptions(objectives: array_values($objectives))
+            : new RepackOptions(stepBudget: $budget, objectives: array_values($objectives));
+        $plain = new ScheduleRepacker()->repack(new RepackRequest(completeRoundRobin($participants), [], $grid, $options()));
+
+        $outcome = new ScheduleRepacker()->repack(new RepackRequest(completeRoundRobin($participants), [], $grid, $options(...$list)));
+
+        expect($outcome->getUnplacedCount())->toBeLessThanOrEqual($plain->getUnplacedCount())
+            ->and(rankedBy($outcome, array_values($list)) <=> rankedBy($plain, array_values($list)))->toBeLessThanOrEqual(0);
+    })->with([
+        // #291: every event placed, and the list kept 10 lone
+        // participant-sessions where the repack with no objective has 8
+        'nine on four sessions of three, every event placed, at the default budget' => [9, 4, 3, 3, null,
+            RepackObjective::FewestLoneParticipantSessions,
+            RepackObjective::FewestIdleSessions,
+            RepackObjective::LeastChurn,
+            RepackObjective::FewestLoneEventSessions,
+            RepackObjective::FewestGapSlots,
+        ],
+        // Events left out: the repack with no objective was never handed
+        // to the polish, which takes only schedules of every event
+        'eight on four sessions of two, events left out, at the default budget' => [8, 4, 2, 3, null,
+            RepackObjective::FewestLoneParticipantSessions,
+            RepackObjective::FewestGapSlots,
+        ],
+        'six on three sessions of two, events left out, at the default budget' => [6, 3, 2, 1, null,
+            RepackObjective::FewestIdleSessions,
+            RepackObjective::FewestGapSlots,
+        ],
+        // #284: below the default budget (both part from the repack with no
+        // objective at the third schedule, taken there on its late starts)
+        'six on four sessions of four, at 300 steps' => [6, 4, 4, 1, 300,
+            RepackObjective::FewestLoneParticipantSessions,
+            RepackObjective::FewestGapSlots,
+        ],
+        'six on five sessions of three, at 100 steps' => [6, 5, 3, 1, 100,
+            RepackObjective::FewestIdleSessions,
+            RepackObjective::FewestGapSlots,
+        ],
+    ]);
+
+    it('rank no lower on the list\'s order than the repack with no objective on complete round robins at every budget', function (int $seed, ?int $budget): void {
+        $participants = 4 + $seed % 8;
+        $grid = SessionGrid::shapeOnly(2 + intdiv($seed, 8) % 4, 2 + $seed % 3, capacityPerSlot: [null, 1, 2, 3, 4][$seed % 5]);
+        $options = static fn(RepackObjective ...$objectives): RepackOptions => $budget === null
+            ? new RepackOptions(objectives: array_values($objectives))
+            : new RepackOptions(stepBudget: $budget, objectives: array_values($objectives));
+        $plain = new ScheduleRepacker()->repack(new RepackRequest(completeRoundRobin($participants), [], $grid, $options()));
+
+        foreach ([
+            [RepackObjective::FewestLoneParticipantSessions, RepackObjective::FewestIdleSessions, RepackObjective::LeastChurn, RepackObjective::FewestLoneEventSessions, RepackObjective::FewestGapSlots],
+            [RepackObjective::FewestLoneParticipantSessions, RepackObjective::FewestGapSlots],
+            [RepackObjective::FewestIdleSessions, RepackObjective::FewestGapSlots],
+        ] as $list) {
+            $outcome = new ScheduleRepacker()->repack(new RepackRequest(completeRoundRobin($participants), [], $grid, $options(...$list)));
+
+            expect(rankedBy($outcome, $list) <=> rankedBy($plain, $list))->toBeLessThanOrEqual(0);
+        }
+    })->with(range(0, 31))->with([100, 300, 2_000, 20_000, null]);
+
     it('polish the schedule the search for fewer gap slots turned down too, and take it where it then ranks better', function (): void {
         // Two sessions of four slots, one event to a slot. c is pinned
         // against a at slot 1 of the first session and has two movable
@@ -1371,7 +1438,10 @@ describe('Objectives ranked ahead of gap slots', function (): void {
         // where they leave nothing to gain (decisions 96 and 97, #242),
         // and for 32 more that are better since the schedule the repack
         // with no objective takes on its late starts at the first choice is
-        // handed to the polish (decision 102, #277); none is worse
+        // handed to the polish (decision 102, #277), and for 66 more, every
+        // one with an event left out, that are better since the repack with
+        // no objective is returned where it ranks better (decision 104,
+        // #291); none is worse
         $lists = [
             [RepackObjective::FewestLoneParticipantSessions, RepackObjective::FewestGapSlots],
             [RepackObjective::FewestIdleSessions, RepackObjective::FewestGapSlots],
@@ -1390,7 +1460,7 @@ describe('Objectives ranked ahead of gap slots', function (): void {
             }
         }
 
-        expect(hash('sha256', implode("\n", $fingerprints)))->toBe('7734246dfb5bbd5834876ce8b6d55aa2cd4d79e9a4cce532884efb37a7a6017c');
+        expect(hash('sha256', implode("\n", $fingerprints)))->toBe('804bf5b37c0441316ff46b712dea719c1f6f2408db5c18773f5ddc690ebb4cbd');
     });
 
     it('take the polished schedule the search for fewer gap slots found where the one it kept polishes worse', function (): void {

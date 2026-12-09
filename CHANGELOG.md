@@ -15,6 +15,34 @@ heading **Output change (fix)**.
 
 ### Output change (fix)
 
+- **A repack whose objectives rank one ahead of gap slots no longer ranks
+  below the same request with no objective, at any budget** (#284, #291).
+  The usage guide promised it, and it failed both below the default budget
+  and at it: the schedule such a list starts from is made as with no
+  objective but for its ties (late starts break none) and, below the
+  default budget, two of its schedules that are kept only where they place
+  more events, and the steps after it could not get back what the repack
+  with no objective kept. Where any of those choices could differ, the
+  repack with no objective is now made as well, on step budgets of its
+  own, and returned where it ranks better on events placed and then the
+  list's order. Nothing else changes: repacks with no objective, and lists
+  with gap slots first, come back the same. What a consumer sees: on
+  1,200 seasons pinned in order, round robins with scattered pins and
+  round robins with nothing pinned, under lists that rank an objective
+  ahead of gap slots, 42 of 3,600 outcomes rank better at the default
+  budget and 85 at 300 steps, none worse and none with an event fewer;
+  `isBudgetExhausted()` can be true on such a list where it was false,
+  below the default budget (a stop in the repack with no objective counts).
+  Such a list can now spend up to twice the steps it could, and took 8%
+  more time in total at the default budget (16% at 300 steps); on seasons
+  pinned in order alone it took 19% more, and some seasons up to two and a
+  half times as long. With `LeastChurn` and current positions the outcome
+  stays the same whatever the ids, so it is held to the repack with no
+  objective up to a symmetry of the request: on the figures ranked before
+  `LeastChurn` (design note, decision 104). That is not rare: a second,
+  independent measurement found about 25 of 4,000 such outcomes per budget
+  ranking lower from `LeastChurn` on, mostly with nothing pinned, about as
+  many as before this change.
 - **A repack with scattered pins places as many events as 0.2.3 did, and
   more** (#162). Where the last placement step of a planned schedule
   leaves events unplaced that the grid might still hold, it now makes its
@@ -145,6 +173,17 @@ heading **Output change (fix)**.
 
 ### Changed
 
+- **Breaking: a repack whose objectives rank one ahead of gap slots can
+  spend up to four times `stepBudget` at the default budget and above,
+  and up to eight times below it, where it spent at most twice and four
+  times** (#284, #291). Where the schedule such a list starts from could
+  differ from the repack with no objective, that repack is made as well,
+  on two budgets of its own (see the output change above). Repacks with
+  no objective, and lists with gap slots first, keep the bounds they had.
+  Who is affected: callers who size `stepBudget` to bound the work of a
+  repack under such a list. To migrate, halve such a budget to keep the
+  bound it set (the outcome can then differ). The usage guide ("The Step
+  Budget") and the `RepackOptions` docblock state the new bound.
 - The gate applies Rector's early return rules again (#276). Rector's early
   return set has been empty since before 2.7, and 2.9.3 no longer applies
   the `earlyReturn` argument, so the gate had applied no early return rule.

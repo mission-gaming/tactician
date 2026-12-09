@@ -102,6 +102,44 @@ describe('A repack', function (): void {
             ->and($without->getLateStartViolations())->not->toBe([]);
     });
 
+    it('needs the repack with no objective to keep a list ranked ahead of gap slots from ranking below it', function (): void {
+        // A complete round robin of nine on four sessions of three slots,
+        // three events to a slot, nothing pinned (#291). The repack with no
+        // objective places every event with 8 lone participant-sessions.
+        // The objectives' own steps end with more, and only the repack with
+        // no objective, made again on an effort of its own and returned
+        // where it ranks better, keeps the outcome from ranking below it
+        $field = [];
+        for ($number = 1; $number <= 9; ++$number) {
+            $field[] = new Participant("p{$number}");
+        }
+        $movable = [];
+        foreach ($field as $i => $a) {
+            foreach (array_slice($field, $i + 1) as $b) {
+                $movable[] = new MovableEvent("{$a->getId()}-{$b->getId()}", $a, $b);
+            }
+        }
+        $grid = SessionGrid::shapeOnly(4, 3, [], 3);
+        $list = [
+            RepackObjective::FewestLoneParticipantSessions,
+            RepackObjective::FewestIdleSessions,
+            RepackObjective::LeastChurn,
+            RepackObjective::FewestLoneEventSessions,
+            RepackObjective::FewestGapSlots,
+        ];
+        $request = new RepackRequest($movable, [], $grid, new RepackOptions(objectives: $list));
+
+        $plain = new ScheduleRepacker()->repack(new RepackRequest($movable, [], $grid));
+        $all = new ScheduleRepacker()->repack($request);
+        $without = repackWithout($request, Producer::WithoutObjective);
+
+        expect($plain->getUnplaced())->toBe([])
+            ->and($plain->getLoneParticipantSessionCount())->toBe(8)
+            ->and($all->getUnplaced())->toBe([])
+            ->and($all->getLoneParticipantSessionCount())->toBeLessThanOrEqual(8)
+            ->and($without->getLoneParticipantSessionCount())->toBeGreaterThan(8);
+    });
+
     it('accounts for every event with only the planned schedule made', function (RepackOptions $options): void {
         $request = seasonWithItsFirstRoundsPinned(8, 3, 3, 3, $options);
         $optional = array_values(array_filter(Producer::cases(), static fn(Producer $producer): bool => $producer !== Producer::Planned));

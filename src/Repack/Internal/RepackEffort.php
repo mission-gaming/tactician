@@ -38,10 +38,13 @@ namespace MissionGaming\Tactician\Repack\Internal;
  * and what the searches of a trial apart turned down counts only where
  * one of its schedules is kept (turnedDownCounts()).
  *
- * So at the default budget and above a whole repack spends at most twice
- * the budget, and below it up to four times: each pool, and once more a
- * copy of what each had left. stopped() is true when any meter of the
- * repack, or of a trial, stopped a search (RepackOutcome::isBudgetExhausted()).
+ * So at the default budget and above an effort spends at most twice the
+ * budget, and below it up to four times: each pool, and once more a copy
+ * of what each had left. stopped() is true when any meter of the effort,
+ * or of a trial, stopped a search. A repack with an objective ranked ahead
+ * of gap slots can make a second effort, for the repack with no objective
+ * (decision 104 of the design note), and reports a stop of either
+ * (RepackOutcome::isBudgetExhausted()).
  *
  * @internal
  */
