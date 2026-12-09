@@ -6684,12 +6684,19 @@ nothing more.
 
 A season in progress is usually handed over with the rounds already
 played pinned where they were played, the first sessions of the grid,
-and those positions are full. Where the result still leaves an event
-unplaced or a gap and some position is full of pins, the repacker lays
-the rounds out once more on the positions with room only, and returns
-that fourth schedule on the same terms: on 160 seasons of 20 to 40
-participants with a fifth or a half of their rounds pinned in order it
-takes the gap slots from 244 to 6. A result that has late starts and
+and no other event can go there: every participant plays in each of
+those rounds, so the pins close the position whether or not its slot
+has places to spare. Where the result still leaves an event unplaced
+or a gap and the pins close some position, the repacker lays the rounds
+out once more on the positions with room only (those an event can still
+take), and returns that fourth schedule on the same terms: on 160
+seasons of 20 to 40 participants with a fifth or a half of their rounds
+pinned in order it takes the gap slots from 244 to 6. With no
+objective, that layout is made first, and where it places every event
+with no gap and no late start, which no other schedule can better, it
+is the outcome and nothing else is made: such a season takes about a
+third of the time it did before 0.5.0, and its budget is no
+longer reported stopped. A result that has late starts and
 nothing else to gain is offered that fourth schedule as well. With no
 objective, between two schedules as good by every other measure the one
 with fewer late starts is returned: on those seasons it takes the late
@@ -7377,7 +7384,16 @@ request with no objective. The schedule with no objective is made first,
 exactly as without one, and every other schedule is compared with it on
 events placed and then on the figures in the order the list ranks them,
 so where nothing better on that order is found, that is the schedule
-returned. The two weights and the late starts still come last.
+returned. The two weights and the late starts still come last. Below the
+default budget the promise that the outcome ranks no lower on the list's
+order than the repack with no objective can fail (events placed still
+come first): there the fourth and the fifth schedule ([Schedule
+Repacking](#schedule-repacking)) are kept for such a list only where
+they place more events, while the repack with no objective also keeps
+them for fewer gap slots, so the outcome can rank below it. Of 450 such
+outcomes of seasons in progress measured at 300 steps, 16 did, and at
+2,000 steps 1; it was seen at 20,000 steps too, on a request that came
+out the same before 0.5.0 changed the repack (#284).
 
 **What is searched for.** Ranking an objective ahead of gap slots does
 not only break ties with it:
