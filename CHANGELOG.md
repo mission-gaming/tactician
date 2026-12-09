@@ -117,6 +117,16 @@ heading **Output change (fix)**.
 
 ### Changed
 
+- The design note on backtracking generation ("Bounds") records why,
+  under the default role assignment and a constraint of the caller's, the
+  search of the first layout's later legs before round parity keeps its
+  own bound of 20,000 rejected roles under shuffled legs and is not held
+  to the 4,000 events of a search with a schedule in hand (#185). On 2,240
+  configurations of 8 to 40 participants over two and four shuffled legs,
+  the cap would have turned 236 of 1,766 balanced schedules into
+  fall-backs to round parity's roles, to save at most about 38,000
+  questions on a fall-back. Documentation only; no output and no public
+  signature changes.
 - A role search of a round robin uses memory in proportion to its events,
   not to their square (#156). It keeps at most eight of the contexts it
   puts events to the constraints with (`Scheduling\LegRoleSearchContexts`,
@@ -168,6 +178,18 @@ heading **Output change (fix)**.
   call's violations. The design note on backtracking generation ("One run,
   one ledger") has the decisions. Internal restructuring only. No output
   and no public signature changes.
+- Four loose ends in the round robin's search ledger are tied (#281). A
+  role search that ran out of the backtracking generator's steps is
+  recorded as the step budget spent when it ends, and the ledger no
+  longer adds it in again when it asks whether the budget was spent. The
+  failure of the search of first-leg roles and of the backtracking search
+  states the bound in force (under the allowance of a schedule in hand,
+  what was left of the 4,000 events, not 200,000); no caller sees those
+  failures today, because a fall-back follows them. The ledger takes no
+  record once the failure that reads it has been described. What the
+  search of first-leg roles spent is counted from the events it was
+  handed, not as the allowance less what it left. Internal restructuring
+  only. No output and no public signature changes.
 - `SchedulingContext::getEventsForLeg()` no longer checks for leg 1 a second
   time on a plan with one leg: the range check before it already leaves leg
   1 as the only leg that gets there. PHPStan 2.4 reports the second check as
