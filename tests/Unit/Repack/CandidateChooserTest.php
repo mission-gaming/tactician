@@ -114,7 +114,13 @@ describe('CandidateChooser', function (): void {
             // Then late starts, where they break ties, and again only between two schedules with no gap
             ->and($chooser->opening(chooserCandidate([0, 1, 5]), chooserCandidate([0, 1, 0], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::RoundLayout)
             ->and($chooser->opening(chooserCandidate([1, 1, 5]), chooserCandidate([1, 1, 0], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned)
-            ->and(gapSlotsFirstChooser()->opening(chooserCandidate([0, 1, 5]), chooserCandidate([0, 1, 0], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned);
+            ->and(gapSlotsFirstChooser()->opening(chooserCandidate([0, 1, 5]), chooserCandidate([0, 1, 0], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned)
+            // The chooser the repacker builds with objectives after gap
+            // slots has no late starts: the objectives decide with no gap,
+            // and not with as many gap slots above zero
+            ->and(gapSlotsFirstChooser()->opening(chooserCandidate([0, 2, 0]), chooserCandidate([0, 1, 0], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::RoundLayout)
+            ->and(gapSlotsFirstChooser()->opening(chooserCandidate([3, 2, 0]), chooserCandidate([3, 1, 0], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned)
+            ->and(gapSlotsFirstChooser()->opening(chooserCandidate([3, 1, 0], left: 1), chooserCandidate([3, 2, 0], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::RoundLayout);
 
         // With no objective, late starts break the tie of two schedules with
         // no gap. With as many gap slots above zero they do not, though they
@@ -126,6 +132,9 @@ describe('CandidateChooser', function (): void {
             ->and($withoutObjectives->opening(chooserCandidate([0, 9, 1]), chooserCandidate([0, 9, 2], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned)
             ->and($withoutObjectives->opening(chooserCandidate([2, 9, 2]), chooserCandidate([2, 9, 1], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned)
             ->and($withoutObjectives->takes(chooserCandidate([2, 9, 1], madeBy: Producer::RoundLayout), chooserCandidate([2, 9, 2])))->toBeTrue()
+            // More events placed still win with as many gap slots above zero
+            ->and($withoutObjectives->opening(chooserCandidate([2, 9, 0], left: 1), chooserCandidate([2, 9, 5], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::RoundLayout)
+            ->and($withoutObjectives->opening(chooserCandidate([2, 9, 5]), chooserCandidate([2, 9, 0], left: 1, madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned)
             // Fewer gap slots still win whatever the late starts
             ->and($withoutObjectives->opening(chooserCandidate([2, 9, 0]), chooserCandidate([1, 9, 7], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::RoundLayout)
             ->and($withoutObjectives->opening(chooserCandidate([2, 9, 1]), chooserCandidate([2, 9, 1], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned)
