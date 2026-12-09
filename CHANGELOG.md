@@ -60,6 +60,15 @@ heading **Output change (fix)**.
   time on a plan with one leg: the range check before it already leaves leg
   1 as the only leg that gets there. PHPStan 2.4 reports the second check as
   always true. No output and no public signature changes.
+- The repacker chooses between the schedules it makes in one place
+  (#263). Each step that makes a schedule hands it as a
+  `Repack\Internal\Candidate` to one `Repack\Internal\CandidateChooser`,
+  which holds the ranking of two schedules, the tie-breaks, and which
+  schedules turned down are kept aside for the objectives' polish, and is
+  unit-tested with hand-made candidates; a test can switch a step off
+  (`Repack\Internal\Producers`). The design note on schedule repacking
+  (decisions 84 to 89) says what moved and what stayed. Internal
+  restructuring only. No output and no public signature changes.
 
 ## [0.4.0] - 2026-11-30
 
