@@ -2812,6 +2812,55 @@ made to stop spending their budget on schedules that could gain nothing
     (36 and 40 in two legs on sessions of four slots, with few rounds
     played) still leave gap slots or late starts on that layout and run
     every schedule as before, with the budget reported stopped.
+100. **The fourth schedule is searched for fewer gap slots where it ties
+    the schedule in hand on them.** Decision 74 ran the search on the
+    rounds laid on the positions with room only where they were already
+    better than the schedule in hand. Where the two place as many events
+    with as many gap slots, what decides "better" is the tie-break: late
+    starts with no objective (decision 76), the objectives' score with
+    one. Decision 97 offers that layout to every season pinned in order
+    on slots with places to spare, and there the two tie-breaks often
+    disagree: with no objective the layout had fewer late starts, was
+    searched and closed a gap slot; with an objective it scored no
+    better, was not searched, and the outcome kept the gap slot. A repack
+    with an objective then had more gap slots than the same request with
+    none, which the usage guide rules out at every budget ("Where
+    objectives rank"). On 2,400 small seasons of 4 to 9 participants in
+    one or two legs, with their first rounds pinned in order on slots
+    with one or two places to spare, half of them with current positions,
+    at budgets of 30, 100, 300, 1,000 and 3,000 steps, under
+    `[LeastChurn]`, `[FewestLoneEventSessions]`,
+    `[FewestLoneParticipantSessions]` and `[FewestIdleSessions]`, 63
+    outcomes had more gap slots than the repack with no objective (14 at
+    100 steps, 27 at 300, 16 at 1,000 and 6 at 3,000); before decisions
+    96 and 97 none did.
+
+    So where the schedule in hand has a gap, the search now also runs on
+    the layout where it places as many events with no more gap slots,
+    whatever breaks the tie; it is still kept only where the chooser
+    takes it. After the change none of the 63 has more gap slots than the
+    repack with no objective. Measured against decisions 96 to 98 alone,
+    on the corpora of a review written apart from the library (seasons
+    of 6 to 40 pinned in order, exactly full, with places to spare and
+    roomy, with and without current positions; round robins with
+    scattered pins; seasons in progress under no objective and twelve
+    lists, `FewestGapSlots` after others among them; the shortest grid;
+    at the default budget, 20,000, 2,000 and 300 steps) and on the
+    polish's digest of 3,200 outcomes, every outcome is the same but 8,
+    which are better by their own ranking: 6 seasons in progress and one
+    request with scattered pins at 300 steps, and another with scattered
+    pins at 2,000. Nothing changes at the default budget or at 20,000 steps on
+    those corpora, and the digest does not change.
+
+    Not changed by this: where an objective ranks ahead of gap slots,
+    below the default budget the fourth and fifth schedules are kept only
+    where they place more events (decision 77), so an outcome there can
+    still rank below the repack with no objective by its own ranking,
+    which since decision 96 can take the layout where it could not
+    before. On the seasons in progress of that review, at 300 steps, 16
+    of 450 such outcomes did (2 before decisions 96 and 97), and at 2,000
+    steps 1 (none before); at 20,000 steps and at the default budget
+    none did.
 
 ## Testing
 

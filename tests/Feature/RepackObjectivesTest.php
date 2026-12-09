@@ -667,6 +667,52 @@ describe('A repack with objectives', function (): void {
         ];
     });
 
+    it('keeps that guarantee where the rounds laid on the positions an event can take tie the schedule in hand on gap slots', function (RepackObjective $objective): void {
+        // A double round robin of five, its first four rounds played and
+        // pinned in order, on slots of three places: a round fills two, so
+        // a pinned round closes its position without filling it. At 300
+        // steps the schedule in hand and the rounds laid on the positions
+        // an event can take have two gap slots each. With no objective the
+        // layout has fewer late starts, so it is searched for fewer gap
+        // slots, and the search leaves one. With an objective the tie went
+        // to the objective's score, the layout was not searched, and the
+        // outcome kept two: one more than the repack with no objective
+        $p = [];
+        foreach (range(0, 4) as $i) {
+            $p[$i] = new Participant("p{$i}", "P{$i}");
+        }
+        $pinned = [
+            new PinnedEvent('e000', $p[1], $p[4], 0, 0),
+            new PinnedEvent('e001', $p[2], $p[3], 0, 0),
+            new PinnedEvent('e002', $p[4], $p[0], 0, 1),
+            new PinnedEvent('e003', $p[2], $p[1], 0, 1),
+            new PinnedEvent('e004', $p[0], $p[3], 1, 0),
+            new PinnedEvent('e005', $p[4], $p[2], 1, 0),
+            new PinnedEvent('e006', $p[2], $p[0], 1, 1),
+            new PinnedEvent('e007', $p[1], $p[3], 1, 1),
+        ];
+        $movable = [];
+        foreach ([[0, 1], [3, 4], [4, 1], [3, 2], [0, 4], [1, 2], [3, 0], [2, 4], [0, 2], [3, 1], [1, 0], [4, 3]] as $at => [$a, $b]) {
+            $movable[] = new MovableEvent(sprintf('e%03d', 8 + $at), $p[$a], $p[$b]);
+        }
+        $grid = SessionGrid::shapeOnly(4, 1, [2, 3, 2, 3], capacityPerSlot: 3);
+
+        $plain = new ScheduleRepacker()->repack(
+            new RepackRequest($movable, $pinned, $grid, new RepackOptions(stepBudget: 300))
+        );
+        $outcome = new ScheduleRepacker()->repack(
+            new RepackRequest($movable, $pinned, $grid, new RepackOptions(stepBudget: 300, objectives: [$objective]))
+        );
+
+        expect($plain->getUnplacedCount())->toBe(0)
+            ->and($plain->getGapSlotCount())->toBe(1)
+            ->and([$outcome->getUnplacedCount(), $outcome->getGapSlotCount()])->toBe([0, 1]);
+    })->with([
+        'lone-event sessions' => [RepackObjective::FewestLoneEventSessions],
+        'lone participant-sessions' => [RepackObjective::FewestLoneParticipantSessions],
+        'idle sessions' => [RepackObjective::FewestIdleSessions],
+    ]);
+
     it('is never worse on its first objective than the repack without one, where the two are level on events and gap slots', function (int $seed): void {
         [$movable, $pinned, $grid] = $seed % 3 === 0 ? smallRequestWithCurrentPositions($seed) : seasonInProgress($seed);
         $plain = new ScheduleRepacker()->repack(new RepackRequest($movable, $pinned, $grid));
