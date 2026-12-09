@@ -154,7 +154,7 @@ final readonly class SchedulingContext
         }
 
         if ($totalLegs === 1) {
-            return $leg === 1 ? $this->allEvents : [];
+            return $this->allEvents;
         }
 
         $roundsPerLeg = $this->plan->getRoundsPerLeg() ?? 0;
