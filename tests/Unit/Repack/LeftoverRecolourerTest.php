@@ -599,6 +599,7 @@ describe('LeftoverRecolourer', function (): void {
     })->with([
         'a chain of 3' => [3, true],
         'a chain of 15, 16 events lifted' => [15, true],
+        'a chain of 16, 17 events lifted' => [16, false],
         'a chain of 30' => [30, false],
     ]);
 });
