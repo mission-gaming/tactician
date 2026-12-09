@@ -119,12 +119,28 @@ describe('A repack below the default budget', function (): void {
     it('is no worse by its own ranking than without the fourth and fifth schedules', function (array $case): void {
         $outcome = repackBelowTheDefaultBudget($case);
 
+        // Ranked as the request ranks: events placed, then its objectives
+        // in its order. The last placement step's pass of short paths
+        // (decision 101 of the design note) places one more event of the
+        // scattered request than the figures held, which ranks it better
         /** @var array<string, int> $expected */
         $expected = $case['expected'];
-        $figures = array_intersect_key(belowTheDefaultBudgetFiguresOf($outcome), $expected);
-        ksort($figures);
-        ksort($expected);
-        expect($figures)->toBe($expected);
+        /** @var list<string> $objectives */
+        $objectives = $case['objectives'];
+        $figureOf = [
+            'fewest_gap_slots' => 'gap_slots',
+            'least_churn' => 'moved',
+            'fewest_lone_participant_sessions' => 'lone_participant_sessions',
+            'fewest_idle_sessions' => 'idle_sessions',
+        ];
+        $figures = belowTheDefaultBudgetFiguresOf($outcome);
+        $key = [$figures['unplaced']];
+        $expectedKey = [$expected['unplaced']];
+        foreach ($objectives as $objective) {
+            $key[] = $figures[$figureOf[$objective]];
+            $expectedKey[] = $expected[$figureOf[$objective]];
+        }
+        expect($key <=> $expectedKey)->toBeLessThanOrEqual(0);
     })->with(belowTheDefaultBudgetCases());
 
     it('places at least as many events at the default budget', function (array $case): void {

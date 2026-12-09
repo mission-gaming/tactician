@@ -2448,16 +2448,18 @@ function seasonWithRoundsPinnedInOrder(int $participants, int $legs, int $slots,
  * to a half of its events pinned at random legal positions, on a grid of
  * exactly as many positions as it has rounds or one more, half the field
  * to a slot, and every other event movable with no current position: the
- * scattered-pin shape of #162, smaller.
+ * scattered-pin shape of #162, smaller. With 8 and 20 as the fewest and
+ * most pairs, the seeds 1 to 200 are #162's corpus itself, of 16 to 40
+ * participants.
  *
  * @return array{0: list<MovableEvent>, 1: list<PinnedEvent>, 2: SessionGrid}
  *
  * @throws MissionGaming\Tactician\Exceptions\InvalidConfigurationException
  */
-function roundRobinPinnedAtRandom(int $seed): array
+function roundRobinPinnedAtRandom(int $seed, int $fewestPairs = 5, int $mostPairs = 7): array
 {
     $random = new Randomizer(new Xoshiro256StarStar($seed));
-    $participants = 2 * $random->getInt(5, 7);
+    $participants = 2 * $random->getInt($fewestPairs, $mostPairs);
     $entrants = [];
     for ($i = 0; $i < $participants; ++$i) {
         $entrants[] = new Participant(sprintf('p%02d', $i), sprintf('p%02d', $i));
@@ -2629,6 +2631,29 @@ describe('Repacking seasons with their first rounds pinned in order', function (
         [16, 70, 0], [17, 43, 0], [18, 68, 0], [19, 32, 0], [20, 44, 2],
         [21, 37, 0], [22, 34, 0], [23, 49, 0], [24, 43, 0], [25, 37, 0],
         [26, 52, 0], [27, 64, 0], [28, 67, 0], [29, 41, 0], [30, 50, 0],
+    ]);
+
+    it('places as many events as 0.2.3 where the pins of a round robin of 16 to 40 are scattered', function (int $seed, int $movableEvents, int $placedBy023, int $placedBefore): void {
+        // The four requests of #162's corpus that still placed an event or
+        // two fewer than release 0.2.3 after the fifth schedule: the last
+        // placement step ran to its work limit on every schedule, almost
+        // all of it on searches that failed. The pass of short paths, which
+        // makes its moves again with every search cut short, finds what
+        // 0.2.3's order of the events found. The default budget, no
+        // objective
+        [$movable, $pinned, $grid] = roundRobinPinnedAtRandom($seed, 8, 20);
+
+        $outcome = new ScheduleRepacker()->repack(new RepackRequest($movable, $pinned, $grid));
+
+        expect($movable)->toHaveCount($movableEvents)
+            ->and(count($outcome->getAssignments()))->toBeGreaterThanOrEqual($placedBy023)
+            ->and(count($outcome->getAssignments()))->toBeGreaterThan($placedBefore);
+        assertProperness($outcome, $movable, $pinned);
+    })->with([
+        'seed 47, 40 participants' => [47, 431, 415, 414],
+        'seed 64, 30 participants' => [64, 265, 261, 260],
+        'seed 77, 24 participants' => [77, 156, 153, 152],
+        'seed 161, 30 participants' => [161, 363, 363, 361],
     ]);
 
     it('plans the events once more in a scrambled order where the schedule places fewer than the ceiling', function (): void {

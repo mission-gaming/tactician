@@ -15,6 +15,32 @@ heading **Output change (fix)**.
 
 ### Output change (fix)
 
+- **A repack with scattered pins places as many events as 0.2.3 did, and
+  more** (#162). Where the last placement step of a planned schedule
+  leaves events unplaced that the grid might still hold, it now makes its
+  moves once more with short paths only: every search is given up once it
+  has moved 16 events, so the searches that cannot succeed, which took
+  nearly all of its work before, cost little, and the exchanges of one
+  event for another get through many more tries. The pass starts from what
+  the step had placed and keeps only what places one more event, and it
+  spends no step of the budget, so no schedule after it has fewer steps
+  than before. On 200 round robins of 16 to 40 participants with an
+  eighth to a half of their events pinned at random on a grid with no or
+  one position to spare, the default budget places 53,552 of 53,744 events
+  where it placed 53,368 (0.2.3: 53,002), and no request places fewer than
+  0.2.3 did, where four placed one or two fewer; at 2,000 steps 52,971
+  where 52,027 (0.2.3: 52,637), and at 20,000 steps 53,317 where 52,816
+  (0.2.3: 53,001). No request measured places fewer events than before,
+  or as many with more gap slots, at any of those budgets, and
+  `isBudgetExhausted()` changed on none. What a consumer sees: on requests
+  whose planned schedule left events unplaced, a different schedule that
+  places more of them (54 of the 200 at the default budget). Seasons with
+  their first rounds pinned in order come back the same at the default
+  budget; below it, some place more. The cost is time on the requests that
+  stay below what the grid might hold: on the scattered pins the 90th
+  percentile at the default budget is about half as long again as before
+  (some 1.5 s on a busy machine, where 0.2.3 took 0.2 s), while the median
+  is unchanged.
 - **A season with its first rounds pinned in order no longer spends its
   budget on schedules that cannot gain anything** (#242). With no
   objective, the repack now lays the rounds on the positions an event can

@@ -506,6 +506,101 @@ describe('LeftoverRecolourer', function (): void {
         expect($left)->toBe([1])
             ->and($positions)->toBe([0 => [0, 0]]);
     });
+
+    it('makes the pass of short paths only where it is asked for, and spends no step on it', function (): void {
+        // The request of the path above, with a step for its first node
+        // only: the moves stop half way and take everything back. The pass
+        // of short paths, asked for, then finds the path of two events
+        // without a step, and the meter has the steps it had. Not asked
+        // for, nothing more is placed
+        $positions = [0 => [0, 0], 1 => [0, 1]];
+        $left = new LeftoverRecolourer(new StepBudget(1))->place(
+            RepackProblem::of([[0, 2], [1, 3], [0, 1]], [[[0, 9], 0, 2]], [0 => 3], 2),
+            $positions,
+            [2]
+        );
+        expect($left)->toBe([2]);
+
+        $problem = RepackProblem::of([[0, 2], [1, 3], [0, 1]], [[[0, 9], 0, 2]], [0 => 3], 2);
+        $positions = [0 => [0, 0], 1 => [0, 1]];
+        $budget = new StepBudget(1);
+
+        $left = new LeftoverRecolourer($budget, shortPathsAfter: true)->place($problem, $positions, [2]);
+
+        expect($left)->toBe([])
+            ->and($positions)->toBe([0 => [0, 1], 1 => [0, 1], 2 => [0, 0]])
+            ->and($budget->stepsLeft())->toBe(0)
+            ->and($budget->stoppedASearch())->toBeTrue();
+    });
+
+    it('gives a search of the pass of short paths up once it has lifted 16 events', function (int $chain, bool $placed): void {
+        // One session of $chain + 1 slots with room for everyone. Event $i
+        // (participants $i and $i + 1) is at slot $i and can play only slot
+        // $i or $i + 1, its participants being pinned everywhere else;
+        // the last slot is empty. The event left over (participant 0 and
+        // one more) can play only slot 0, where event 0 is in its way, so
+        // the one path that places it moves every event of the chain a slot
+        // on: it lifts $chain events and the event itself. With no step to
+        // spend, only the pass of short paths searches, and it gives up a
+        // path longer than SHORT_PATH_LIFTS (an exchange, which takes event
+        // 0 out to put the event left over in, shortens the path that must
+        // then place event 0 by one event, and an exchange of two by two)
+        $slots = $chain + 1;
+        $events = [];
+        $positions = [];
+        for ($i = 0; $i < $chain; ++$i) {
+            $events[] = [$i, $i + 1];
+            $positions[$i] = [0, $i];
+        }
+        $leftOver = $chain + 1;
+        $events[] = [0, $leftOver];
+        $pins = [];
+        $partner = 1_000;
+        for ($slot = 0; $slot < $slots; ++$slot) {
+            for ($pid = 0; $pid <= $chain; ++$pid) {
+                // Participant $pid plays events $pid - 1 and $pid, at slots
+                // $pid - 1 to $pid + 1 between them
+                if ($slot < $pid - 1 || $slot > $pid + 1) {
+                    $pins[] = [[$pid, $partner++], 0, $slot];
+                }
+            }
+            if ($slot !== 0) {
+                $pins[] = [[$leftOver, $partner++], 0, $slot];
+            }
+        }
+        $budget = new StepBudget(0);
+
+        $left = new LeftoverRecolourer($budget, shortPathsAfter: true)->place(
+            RepackProblem::of($events, $pins, [0 => $slots], 1_000),
+            $positions,
+            [$chain]
+        );
+
+        expect(LeftoverRecolourer::SHORT_PATH_LIFTS)->toBe(16)
+            ->and($left)->toBe($placed ? [] : [$chain])
+            ->and(isset($positions[$chain]))->toBe($placed)
+            ->and($budget->stepsLeft())->toBe(0);
+        if ($placed) {
+            expect($positions[$chain])->toBe([0, 0])
+                ->and($positions[$chain - 1])->toBe([0, $chain]);
+        }
+
+        // With steps, the moves themselves find the long path
+        $positions = [];
+        for ($i = 0; $i < $chain; ++$i) {
+            $positions[$i] = [0, $i];
+        }
+        $left = new LeftoverRecolourer(new StepBudget(1_000))->place(
+            RepackProblem::of($events, $pins, [0 => $slots], 1_000),
+            $positions,
+            [$chain]
+        );
+        expect($left)->toBe([]);
+    })->with([
+        'a chain of 3' => [3, true],
+        'a chain of 15, 16 events lifted' => [15, true],
+        'a chain of 30' => [30, false],
+    ]);
 });
 
 describe('LoadPlanner', function (): void {

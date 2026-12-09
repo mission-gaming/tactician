@@ -1585,7 +1585,7 @@ final readonly class ScheduleRepacker
         // changes which of its events is the one that does not fit.
         $ceiling = null;
         if ($stillLeft !== [] || $dropped !== []) {
-            $recolourer = new LeftoverRecolourer($effort->afterPacking());
+            $recolourer = new LeftoverRecolourer($effort->afterPacking(), shortPathsAfter: true);
             $stillLeft = $recolourer->place(
                 $problem,
                 $positions,
