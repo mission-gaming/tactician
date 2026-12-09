@@ -148,6 +148,21 @@ describe('CandidateChooser', function (): void {
             ->and($chooser->afterSearch($before, $same))->toBe([$before, null]);
     });
 
+    it('takes the search for the schedule in hand where it lists the same positions and events left out in another order', function (): void {
+        $chooser = CandidateChooser::onRanking(chooserFigures());
+        $before = new Candidate([0 => [2, 0], 1 => [1, 1], 2 => [3, 2]], [7, 9], Producer::Planned);
+        $unsorted = new Candidate([2 => [3, 2], 0 => [2, 0], 1 => [1, 1]], [9, 7], Producer::GapSearch);
+        $sortedBefore = new Candidate($unsorted->positions, [9, 7], Producer::Planned);
+        $sortedAfter = new Candidate($before->positions, [7, 9], Producer::GapSearch);
+
+        // The same schedule however either lists it: nothing is turned down
+        expect($chooser->afterSearch($before, $unsorted))->toBe([$before, null])
+            ->and($chooser->afterSearch($sortedBefore, $sortedAfter))->toBe([$sortedBefore, null])
+            // Another position, or another event left out, is another schedule
+            ->and($chooser->afterSearch($before, new Candidate([2 => [3, 2], 0 => [2, 0], 1 => [1, 2]], [9, 7], Producer::GapSearch))[1])->not->toBeNull()
+            ->and($chooser->afterSearch($before, new Candidate($unsorted->positions, [9, 8], Producer::GapSearch))[1])->not->toBeNull();
+    });
+
     it('keeps aside only the schedules that place every event, in the order they were turned down, by event', function (): void {
         $chooser = CandidateChooser::onRanking(chooserFigures());
         $first = new Candidate([2 => [0, 1], 0 => [0, 0]], [], Producer::GapSearch);
