@@ -7390,7 +7390,7 @@ that is the schedule returned. The two weights and the late starts still
 come last. The promise that the outcome then ranks no lower on the
 list's order than the repack with no objective is not kept everywhere
 even at the default budget: on the 1,237 such outcomes measured there
-for decision 101 of the design note, 16 ranked below it, 10 of them with
+for decision 102 of the design note, 16 ranked below it, 10 of them with
 events left out. Below the
 default budget the promise that the outcome ranks no lower on the list's
 order than the repack with no objective can fail (events placed still

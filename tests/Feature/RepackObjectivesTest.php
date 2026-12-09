@@ -1371,7 +1371,7 @@ describe('Objectives ranked ahead of gap slots', function (): void {
         // where they leave nothing to gain (decisions 96 and 97, #242),
         // and for 32 more that are better since the schedule the repack
         // with no objective takes on its late starts at the first choice is
-        // handed to the polish (decision 101, #277); none is worse
+        // handed to the polish (decision 102, #277); none is worse
         $lists = [
             [RepackObjective::FewestLoneParticipantSessions, RepackObjective::FewestGapSlots],
             [RepackObjective::FewestIdleSessions, RepackObjective::FewestGapSlots],

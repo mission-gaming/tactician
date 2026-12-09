@@ -64,8 +64,9 @@ namespace MissionGaming\Tactician\Repack\Internal;
  * so the step changes nothing it cannot improve.
  *
  * Each alternating-path node, each start of an augmenting path and each
- * exchange spends one step from the budget it is given; with no step
- * left the searches stop and only direct moves are made. The exchange
+ * exchange spends one step from the budget it is given (outside the pass
+ * of short paths, below); with no step left the searches stop and only
+ * direct moves are made. The exchange
  * limit is a limit of the search's own, like the depth, and does not
  * depend on the budget.
  *
@@ -92,6 +93,25 @@ namespace MissionGaming\Tactician\Repack\Internal;
  * an event left unplaced as NoSlotAvailable still has no position with
  * room and both participants free. On some requests it leaves an event
  * unplaced that a longer search would have placed.
+ *
+ * Short paths after (only where the caller asks for them, which the
+ * planned schedules do and the round layouts do not): where the four
+ * moves end with events still unplaced and fewer placed than the
+ * ceiling, they are made once more, from where they ended, with every
+ * search cut short once it has lifted SHORT_PATH_LIFTS events. A path
+ * that places an event is short on almost every request (a few events
+ * lifted); a search that fails lifts nearly every placed event, and the
+ * four moves spend almost all their work limit on those. Cut short, a
+ * failed search costs a few hundred checks at most, so the exchanges, which try a
+ * path for every event waiting after each exchange, get through
+ * dozens where they got through a handful. This pass has a work
+ * limit of its own, as large as the first (and below the default budget
+ * never less than WORK_PER_EVENT_AND_POSITION_SHORT_PATHS for every
+ * event and position, up to the first's limit at the default), and
+ * spends no step, so the schedules made after it have the steps they
+ * had without it. It starts from what the four moves placed and keeps
+ * only what places one more event, so it never places fewer.
+ *
  * A lifted event
  * tries the positions of its own session first, in slot order, and then
  * the rest of the grid in grid order, so the session loads the planner
@@ -167,7 +187,33 @@ final class LeftoverRecolourer
      */
     public const int WORK_LIMIT_AT_MOST = 3_000_000;
 
+    /**
+     * How many events one search of the pass of short paths may lift,
+     * the event it places included, before it is given up. On #162's
+     * round robins with scattered pins half the paths that placed an
+     * event lifted 6 to 8 events and nine in ten fewer than 50, where a
+     * search that failed lifted nearly every placed event. With 32, the
+     * corpus placed 53,530 events at the default budget; with 16, 53,552.
+     */
+    public const int SHORT_PATH_LIFTS = 16;
+
+    /**
+     * How many position checks the pass of short paths may make for
+     * every event and position however small the step budget is. It
+     * spends no step, so this is all that bounds it below the default.
+     * At one, as the moves before it have, a budget of 2,000 steps
+     * placed fewer events on #162's corpus than release 0.2.3 at that
+     * budget; at three it placed more, in about the same time.
+     */
+    public const int WORK_PER_EVENT_AND_POSITION_SHORT_PATHS = 3;
+
     private int $exchangeNodes = 0;
+
+    /** How many events a search may lift before it is given up (SHORT_PATH_LIFTS in that pass) */
+    private int $liftLimit = PHP_INT_MAX;
+
+    /** Whether a search spends steps from the budget: not in the pass of short paths */
+    private bool $spendsSteps = true;
 
     /** Position checks made so far, against the work limit */
     private int $work = 0;
@@ -229,8 +275,14 @@ final class LeftoverRecolourer
      *                           request it is given (workLimitFor(), workLimitAtLeast()) and the
      *                           caller's budget (StepBudget::workLimit()), or the meter's own (a
      *                           unit test's, to see the step stop at it)
+     * @param bool $shortPathsAfter Whether the moves are made once more with short paths only
+     *                              where they leave events unplaced below the ceiling (see the
+     *                              class docblock)
      */
-    public function __construct(private readonly StepBudget $budget) {}
+    public function __construct(
+        private readonly StepBudget $budget,
+        private readonly bool $shortPathsAfter = false
+    ) {}
 
     /**
      * The position checks the step may make on a request of so many
@@ -293,6 +345,8 @@ final class LeftoverRecolourer
         $whole = self::workLimitFor(count($edges), $positionCount);
         $this->limit = $this->budget->workLimit($whole, self::workLimitAtLeast(count($edges), $positionCount));
         $this->limitIsShortened = $this->limit < $whole;
+        $this->liftLimit = PHP_INT_MAX;
+        $this->spendsSteps = true;
 
         $indexOf = $problem->indexOf;
         $this->unpinned = [];
@@ -315,23 +369,20 @@ final class LeftoverRecolourer
         $remaining = array_values($leftovers);
         sort($remaining);
         $this->placedCeiling = $this->ceiling($remaining, $leftOutAtLeast);
-        do {
-            $before = count($remaining);
-            $remaining = $this->placeEach($remaining);
-            if (
-                count($remaining) === $before
-                && $remaining !== []
-                && count($this->positionOf) < $this->placedCeiling
-                && $this->hasRoomAnywhere()
-            ) {
-                // Both moves below end at a free place, so neither is
-                // tried on a grid that has none. The cheap one comes first
-                $remaining = $this->rematchOne($remaining);
-                if (count($remaining) === $before) {
-                    $remaining = $this->exchangeOne($remaining);
-                }
-            }
-        } while (count($remaining) < $before && $remaining !== []);
+        $remaining = $this->rounds($remaining);
+
+        // The pass of short paths, from where the moves ended, on a work
+        // limit of its own and spending no step (see the class docblock)
+        if ($this->shortPathsAfter && $remaining !== [] && count($this->positionOf) < $this->placedCeiling) {
+            $this->work = 0;
+            $this->limit = max(
+                $this->limit,
+                min($whole, self::WORK_PER_EVENT_AND_POSITION_SHORT_PATHS * count($edges) * $positionCount)
+            );
+            $this->liftLimit = self::SHORT_PATH_LIFTS;
+            $this->spendsSteps = false;
+            $remaining = $this->rounds($remaining);
+        }
 
         // An exchange takes an event out of the schedule, so the positions
         // are written afresh
@@ -440,6 +491,39 @@ final class LeftoverRecolourer
     }
 
     /**
+     * The moves in rounds, while a round places at least one event: direct
+     * moves and alternating paths, and where they place nothing, below the
+     * ceiling and with a free place somewhere, a rematch or else an
+     * exchange.
+     *
+     * @param list<int> $remaining Ascending
+     *
+     * @return list<int> The events still unplaced, ascending
+     */
+    private function rounds(array $remaining): array
+    {
+        do {
+            $before = count($remaining);
+            $remaining = $this->placeEach($remaining);
+            if (
+                count($remaining) === $before
+                && $remaining !== []
+                && count($this->positionOf) < $this->placedCeiling
+                && $this->hasRoomAnywhere()
+            ) {
+                // Both moves below end at a free place, so neither is
+                // tried on a grid that has none. The cheap one comes first
+                $remaining = $this->rematchOne($remaining);
+                if (count($remaining) === $before) {
+                    $remaining = $this->exchangeOne($remaining);
+                }
+            }
+        } while (count($remaining) < $before && $remaining !== []);
+
+        return $remaining;
+    }
+
+    /**
      * One round of direct moves and alternating paths over the unplaced
      * events, in index order.
      *
@@ -543,7 +627,7 @@ final class LeftoverRecolourer
                     if (
                         ++$this->exchangeNodes > self::EXCHANGE_NODE_LIMIT
                         || $this->isPastWorkLimit()
-                        || !$this->budget->consume()
+                        || !$this->spend()
                     ) {
                         return null;
                     }
@@ -616,7 +700,7 @@ final class LeftoverRecolourer
                 if (
                     ++$this->exchangeNodes > self::EXCHANGE_NODE_LIMIT
                     || $this->isPastWorkLimit()
-                    || !$this->budget->consume()
+                    || !$this->spend()
                 ) {
                     return null;
                 }
@@ -695,7 +779,7 @@ final class LeftoverRecolourer
                 if (isset($this->occupant[$index][$start])) {
                     continue;
                 }
-                if ($this->isPastWorkLimit() || !$this->budget->consume()) {
+                if ($this->isPastWorkLimit() || !$this->spend()) {
                     return $remaining;
                 }
 
@@ -838,7 +922,11 @@ final class LeftoverRecolourer
             // as having stopped a search that was never going to be made
             return false;
         }
-        if ($this->isPastWorkLimit() || !$this->budget->consume()) {
+        if (count($this->lifted) > $this->liftLimit) {
+            // The pass of short paths gives a search up here (SHORT_PATH_LIFTS)
+            return false;
+        }
+        if ($this->isPastWorkLimit() || !$this->spend()) {
             return false;
         }
 
@@ -1037,6 +1125,15 @@ final class LeftoverRecolourer
         }
 
         return $blocking;
+    }
+
+    /**
+     * Spend one step of a search from the budget, and whether there was
+     * one; the pass of short paths spends none.
+     */
+    private function spend(): bool
+    {
+        return !$this->spendsSteps || $this->budget->consume();
     }
 
     /**

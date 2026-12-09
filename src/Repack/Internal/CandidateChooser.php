@@ -143,7 +143,7 @@ final class CandidateChooser
      * chosen by late starts, it can leave the repack with no objective
      * with more gap slots than the planned one would have, and a list
      * with objectives after gap slots, which does not decide on late
-     * starts, with more than it (decision 101 of the design note). Between
+     * starts, with more than it (decision 102 of the design note). Between
      * two schedules with no gap the search does nothing, and the whole key
      * decides.
      */
