@@ -54,6 +54,16 @@ heading **Output change (fix)**.
   (`Repack\Internal\Producers`). The design note on schedule repacking
   (decisions 84 to 89) says what moved and what stayed. Internal
   restructuring only. No output and no public signature changes.
+- The repacker's step budget is spent through one object per repack
+  (#264). `Repack\Internal\RepackEffort` holds the two pools of steps and
+  which phase spends which, the round layout's allowance, the extra
+  schedules made apart below the default budget with the searches they
+  stop recorded, and the one answer to whether the budget stopped a
+  search; it is unit-tested on its own. `Repack\Internal\StepBudget` is the
+  meter a search spends, and carries the search's work limit. The design
+  note on schedule repacking (decisions 90 to 95) says what moved and what
+  stayed. Internal restructuring only. No output and no public signature
+  changes.
 
 ## [0.4.0] - 2026-11-30
 

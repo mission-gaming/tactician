@@ -439,7 +439,9 @@ returned; the changelog lists what changed for the others.
     repack can spend up to twice `stepBudget`, which the usage guide, the
     `RepackOptions` docblock and the `StepBudget` docblock state. An
     option to switch the step off, or to size its budget, was not added:
-    a patch release adds nothing to the public signature.
+    a patch release adds nothing to the public signature. (Since decision
+    90 the two budgets are the two pools of `Internal\RepackEffort`, and
+    its docblock, not `StepBudget`'s, states the bound.)
 
 ## Grid correctness (0.3.0)
 
@@ -2291,12 +2293,18 @@ with scattered pins were brought closer to the events 0.2.3 placed
     of gap slots, the two are kept only where they place more events. At
     the default budget and above nothing changes: they spend from the two
     budgets and are kept on the ranking, as decisions 74 and 75 say.
+    (Since decision 93 the copies, the layout's allowance of their own and
+    the record of their stops are `RepackEffort::trial()`, which replaced
+    `StepBudget::recordStopsOf()`; the rule that what their searches
+    turned down counts only where one of them is kept is
+    `RepackEffort::turnedDownCounts()`.)
     Below it a repack can now do up to twice the steps of either budget,
     the second time on work whose result is kept only where it is better;
     each copy is bounded by what its budget had left. That is up to four
     times `stepBudget` in all, where decision 36 put the bound at twice:
     the usage guide, the `RepackOptions` docblock and the `StepBudget`
-    docblock state the bound of each side of the default. Keeping the
+    docblock state the bound of each side of the default (the
+    `RepackEffort` docblock since decision 90). Keeping the
     bound at twice would mean taking the copies' steps from the two
     budgets, which is what left the steps after them short.
 
@@ -2478,7 +2486,8 @@ figure or flag changed, and the golden fixtures are untouched.
     copies of the budgets turned down counts only where one of them is
     kept stays beside the copies in the repacker: it is part of the
     budgets' protocol, which #264 moves behind one object, and keeping it
-    out of the chooser keeps the chooser free of budgets.
+    out of the chooser keeps the chooser free of budgets. (#264 moved it
+    to `RepackEffort::turnedDownCounts()`, decision 93.)
 86. **The figures are counted by the caller, in its own indexes.** The
     steps of one schedule work on the events in the order of the rounds;
     the score and the ranking count on the events of the request. The
@@ -2530,6 +2539,101 @@ figure or flag changed, and the golden fixtures are untouched.
     budgets from one step to the default, objectives in an order at
     random or none) gave the same fingerprint and budget flag as with
     the source before this change.
+
+## One effort per repack (0.5.0)
+
+Decisions made when the step budget's protocol was put behind one object
+(#264). A change of structure only: no outcome, figure or flag changed,
+the steps are charged where and as often as before, and the golden
+fixtures are untouched.
+
+90. **One effort per repack holds the budget's protocol.** What a caller
+    had to know to spend the budget correctly was spread over the
+    repacker and its searches: which of two budgets a phase spends and
+    that the round layout gets an allowance of its own; that a schedule
+    made apart is made on `share(1)` copies whose stops are then taken
+    on with `recordStopsOf()`; that `returnShare()` needs the size the
+    share was made with; and that "stopped?" is the OR of the two
+    budgets and a flag passed by reference through `solve()`,
+    `reshaped()` and `keepingCurrentPositions()`. Fixes to the budget
+    had each to edit both `StepBudget` and `ScheduleRepacker`.
+    `Internal\RepackEffort` is made once per repack from
+    `RepackOptions::$stepBudget` and holds all of it: the planning pool
+    (`planning()`: the load planning, the packing, and the planner's
+    search for shared events, also when the reasons are given again),
+    the pool of the steps after the packing (`afterPacking()`: the last
+    placement step, the search for fewer gap slots, the polish), the
+    layout's allowance (`layout()`), the trials (decision 93), and one
+    answer to whether anything stopped a search (`stopped()`), which is
+    what `RepackOutcome::isBudgetExhausted()` reports. The repacker
+    passes the effort where it passed two budgets and a flag, and hands
+    each search the meter of its phase. The by-reference flag is gone.
+    The effort is unit-tested on its own: the pools and their
+    independence, the allowance, the trials at and below the default,
+    the record of a trial's stops, the work limits of every meter, and
+    the one answer.
+91. **`StepBudget` is the meter a search spends, and it carries the
+    search's work limit.** A search is handed one meter and reads from it
+    both its steps and its work limit (`workLimit()`), as before; the
+    meter knows nothing of phases. `GapSearch` and `LeftoverRecolourer`
+    each took a `?int $workLimit` beside the meter, which only the unit
+    tests passed; the meter now takes it (`new StepBudget($steps,
+    workLimit: 3)`), so a search has one source for its limit and the
+    tests that stop a search at a small limit hand it a meter that says
+    so. The last placement step's floor (`workLimitAtLeast()`) became an
+    argument of `workLimit()`, which takes the larger of the share and
+    the floor below the default, exactly as the step did. A share the
+    packer gives one session's exact search remembers how many steps it
+    was made with, so `returnShare()` no longer needs the caller to read
+    `stepsLeft()` before the search and pass it back. The two questions a
+    search asks of a meter stay apart: `isExhausted()` records a stop and
+    `hasStepsLeft()` does not (decision 27), because they are two
+    questions and one caller needs the second.
+92. **`GapLowerBound` keeps its own limit.** Its limit is not the
+    budget's: it spends no step, records no stop, and the search for
+    fewer gap slots asks it for its whole limit at every budget. A meter
+    would carry nothing it reads but a number, and its unit tests pass
+    that number inside their assertions, which a pure restructuring does
+    not edit.
+93. **A trial runs apart below the default budget, and its stops count
+    here.** `RepackEffort::trial()` is the effort the fourth and the
+    fifth schedule are made on (decision 77). At the default budget and
+    above it is the effort itself, so they spend from the two pools. Below
+    it, it is a new effort on copies of what the two pools have left and
+    with a layout allowance of its own, made where `solve()` made the
+    copies, so its steps are not spent from the pools; the effort keeps
+    every trial it made and `stopped()` answers for them too, whether or
+    not their schedule is kept. The rule #263 left beside the copies,
+    that what the searches of a trial apart turned down counts only where
+    one of its schedules is kept, is the trial's
+    (`turnedDownCounts()`). Whether the trial runs apart
+    (`runsApart()`) is what the chooser's rule of decision 77 is given;
+    the rule itself stays in `CandidateChooser::takes()`, which needs no
+    budget to apply it. A closure that runs work apart
+    (`$effort->apart(fn () => ...)`) was considered: the two schedules
+    interleave with the chooser and the schedule in hand over most of
+    `solve()`, and the closure would have captured most of its state.
+94. **One layout allowance per effort.** `solve()` made a fresh allowance
+    on every call, and the repacker ORed their records into the flag
+    passed by reference. The effort holds one for all of them. Its steps
+    never run out (`PHP_INT_MAX`; a repack spends a tiny part of them), so
+    no search on it sees a different answer, and its record, like every
+    meter's, is read only once the repack is done, so one record of all
+    the calls says what the ORed records said.
+95. **Checked against the code before the change.** Beside the golden
+    fixtures and the suite, 6,000 requests (seasons of 3 to 16
+    participants over one or two legs; 2,977 with whole first rounds
+    pinned in order, 1,163 with pins scattered, 1,860 with none; current
+    positions for most events of four requests in five; no objective,
+    eight fixed orders, among them `FewestGapSlots` after others, or an
+    order at random; budgets from 50 steps to the default, 3,256 of them
+    stopped by the budget), and the shortest grid of one in eight of them
+    (750 searches), gave the same `RepackOutcome::toArray()`, budget flag
+    and `ShortestGridFinder` result with the source before this change,
+    each run in a process of its own. Two deliberate faults showed the
+    comparison could see a difference: a trial that never ran apart
+    changed 13 of the first 1,350 results, and an effort that forgot its
+    trials' stops changed 4 of all 6,750.
 
 ## Testing
 
