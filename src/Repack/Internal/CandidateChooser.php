@@ -48,13 +48,10 @@ final class CandidateChooser
      *        the number of events it leaves out, most important first
      * @param (\Closure(array<int, array{int, int}>): int)|null $gapSlots With gap slots first, a
      *        schedule's gap slots; null on a ranking
-     * @param (\Closure(array<int, array{int, int}>): list<int>)|null $tieBreaks With gap slots first,
-     *        the objectives after them; null where there are none, and on a ranking
      */
     private function __construct(
         private readonly \Closure $figures,
         private readonly ?\Closure $gapSlots,
-        private readonly ?\Closure $tieBreaks,
         private readonly bool $lateStartsBreakTies,
         private readonly bool $searchMustWin
     ) {}
@@ -70,7 +67,7 @@ final class CandidateChooser
      */
     public static function onRanking(\Closure $figures, bool $searchMustWin = true): self
     {
-        return new self($figures, null, null, false, $searchMustWin);
+        return new self($figures, null, false, $searchMustWin);
     }
 
     /**
@@ -93,7 +90,6 @@ final class CandidateChooser
                 ...($lateStarts instanceof \Closure ? [$lateStarts($positions)] : []),
             ],
             $gapSlots,
-            $tieBreaks,
             $lateStarts instanceof \Closure,
             false
         );
