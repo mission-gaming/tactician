@@ -41,6 +41,10 @@ heading **Output change (fix)**.
   generated requests (decision 83 of the design note on schedule
   repacking). Internal restructuring only. No output and no public
   signature changes.
+- `SchedulingContext::getEventsForLeg()` no longer checks for leg 1 a second
+  time on a plan with one leg: the range check before it already leaves leg
+  1 as the only leg that gets there. PHPStan 2.4 reports the second check as
+  always true. No output and no public signature changes.
 - The repacker chooses between the schedules it makes in one place
   (#263). Each step that makes a schedule hands it as a
   `Repack\Internal\Candidate` to one `Repack\Internal\CandidateChooser`,
