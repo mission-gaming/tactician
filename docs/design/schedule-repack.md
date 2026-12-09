@@ -2431,6 +2431,106 @@ and the golden fixtures are untouched.
     `GapLowerBound`, which counts placements of a group on slots of its
     own.
 
+## One chooser between candidate schedules (0.5.0)
+
+Decisions made when the choices between the schedules a repack makes
+were put in one place (#263). A change of structure only: no outcome,
+figure or flag changed, and the golden fixtures are untouched.
+
+84. **A schedule a step makes is a candidate, and one chooser ranks
+    candidates.** Before, `ScheduleRepacker` decided which schedule wins
+    in five places (the planned schedule against the rounds as laid out,
+    the search for fewer gap slots, the third to fifth schedules, the
+    reshaped layouts, the schedules around the events held in place) and
+    in the polish, each in a form of its own, with six flags, two
+    closures and a list of schedules turned down passed back by
+    reference. `Internal\Candidate` is a schedule as a step made it: its
+    positions, the events it leaves out, and which step made it
+    (`Internal\Producer`). `Internal\CandidateChooser` ranks two
+    candidates by a key, the events left out and then the figures,
+    compared as PHP compares two lists of equal length, and a challenger
+    wins only on a lower key: the schedule in hand stays on a tie. The
+    chooser has two kinds, which are the two kinds of choice the
+    repacker made: on a ranking (`onRanking()`), where an objective ranks
+    ahead of gap slots and for every choice after the schedule of the
+    request; and with gap slots first (`gapSlotsFirst()`), with the
+    objectives after them and late starts as tie-breaks where the
+    repacker said so (decision 76). The chooser is unit-tested with
+    hand-made candidates; before, these rules could be tested only
+    through `repack()`, on requests found by search.
+85. **The chooser holds every rule of a choice; a step holds when it runs.**
+    The chooser holds: the first choice, between the planned schedule
+    and the rounds as laid out, which with gap slots first is made on
+    events placed and gap slots, the objectives deciding only between
+    two schedules with no gap (`opening()`); whether the search for
+    fewer gap slots is taken as found or has to win, and which of the two
+    it turns down (`afterSearch()`); the rule that a schedule made on a
+    work limit of its own is kept below the default budget only where it
+    places more events, with an objective ahead of gap slots (decision
+    77, `takes()`); that a schedule made for late starts alone is kept
+    aside and not chosen where they decide nothing (`onlyLateStartsToGain()`);
+    which schedules turned down are kept aside, those that place every
+    event, in ascending event order (`setAside()`); and the polish of the
+    schedule chosen and of every one kept aside, each tried once
+    (`afterPolish()`). The repacker keeps what decides whether a step
+    runs (fewer events placed than the ceiling, a gap, a position full of
+    pins) and on which budget. The rule that what the schedules made on
+    copies of the budgets turned down counts only where one of them is
+    kept stays beside the copies in the repacker: it is part of the
+    budgets' protocol, which #264 moves behind one object, and keeping it
+    out of the chooser keeps the chooser free of budgets.
+86. **The figures are counted by the caller, in its own indexes.** The
+    steps of one schedule work on the events in the order of the rounds;
+    the score and the ranking count on the events of the request. The
+    chooser is given closures that count a schedule in the indexes of
+    the candidates it compares, made by the repacker from the same
+    `PlacementMetrics` calls and index conversions it made before, so a
+    choice counts exactly what it counted before. The figures of the
+    schedule in hand are counted afresh at each choice rather than
+    reused from the test that decided whether a step runs, which counts
+    the gap slots of that schedule once or twice more on the third and
+    fourth schedules; a count reads the schedule and changes nothing.
+    Converting
+    every candidate to the request's indexes before it reaches the
+    chooser was the alternative: one index space for every choice, but
+    another conversion and another count on every choice, in the
+    repacker's hottest loop after the searches.
+87. **The chooser does not hold the schedule in hand.** It compares two
+    candidates and keeps the list of schedules turned down; the step that
+    offers a candidate keeps the one in hand, with what goes with it
+    (its plan, its unplaced events and their reasons). The search for
+    fewer gap slots runs on a challenger before it is offered (the third
+    and fourth schedules), and a step that holds the plan of its schedule
+    beside it would otherwise have had to ask the chooser which one it
+    holds. `afterSearch()` returns the schedule it turns down, and the
+    caller keeps it aside on the chooser whose list the polish reads:
+    the schedules around the events held in place compare the search on
+    the figures ahead of the fewest moved events, and keep what it turns
+    down on the chooser of the whole ranking.
+88. **A step can be switched off in a test.** `Internal\Producers` says
+    which steps run; `repack()` runs them all through a private
+    `repackWith()`, which a test calls by reflection, as the tests of
+    `ShortestGridFinder` and of the pre-drawn Swiss schedule call private
+    methods. The planned schedule always runs, since every other is
+    offered against it. A test switches off the rounds laid on the
+    positions with room and finds that a season of six with its first
+    two rounds pinned in order then places every event but keeps two
+    late starts, which the rounds laid on the positions with room avoid,
+    and
+    another switches off every step but the planned schedule and finds
+    every event accounted for. A constructor parameter of
+    `ScheduleRepacker` was the alternative, and is a change of public
+    signature; moving the steps into an internal class was another, a
+    far larger move. An exact mode (#64) is one more `Producer` case
+    whose candidate is offered like any other.
+89. **Checked against the code before the change.** Beside the golden
+    fixtures and the suite, 3,000 requests made by the generator of
+    `tests/Feature/RepackFiguresAgreeWithTheAuditTest.php` (seasons of
+    3 to 12 participants, none, some or their first rounds pinned,
+    budgets from one step to the default, objectives in an order at
+    random or none) gave the same fingerprint and budget flag as with
+    the source before this change.
+
 ## Testing
 
 Per the brief: property tests over seeded random multigraphs (properness,
