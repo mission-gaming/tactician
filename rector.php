@@ -7,6 +7,9 @@ use Rector\DeadCode\Rector\Cast\RecastingRemovalRector;
 use Rector\DeadCode\Rector\Concat\RemoveConcatAutocastRector;
 use Rector\DeadCode\Rector\MethodCall\RemoveNullArgOnNullDefaultParamRector;
 use Rector\DeadCode\Rector\MethodCall\RemoveNullNamedArgOnNullDefaultParamRector;
+use Rector\EarlyReturn\Rector\If_\ChangeIfElseValueAssignToEarlyReturnRector;
+use Rector\EarlyReturn\Rector\If_\RemoveAlwaysElseRector;
+use Rector\EarlyReturn\Rector\Return_\PreparedValueToEarlyReturnRector;
 use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Rector\Php83\Rector\ClassConst\AddTypeToConstRector;
@@ -25,7 +28,16 @@ return RectorConfig::configure()
     // are not: the first rewrites null checks and loop bounds across the
     // generators for style alone, the second adds closure types taken from
     // PHPDoc, which turns a value that is tolerated today into a TypeError.
-    ->withPreparedSets(deadCode: true, earlyReturn: true)
+    ->withPreparedSets(deadCode: true)
+    // The early return rules, by name. Rector emptied its early return set
+    // (every rule left in it moved to the code quality set, the others were
+    // deprecated), so the set no longer applies anything; these are the
+    // three rules of the EarlyReturn namespace that still exist.
+    ->withRules([
+        ChangeIfElseValueAssignToEarlyReturnRector::class,
+        PreparedValueToEarlyReturnRector::class,
+        RemoveAlwaysElseRector::class,
+    ])
     // Parallel workers, as by default, but a batch of files may take ten
     // minutes, not two: on a busy CI runner the default limit of 120 seconds
     // was reached, and Rector then failed the gate without having found
