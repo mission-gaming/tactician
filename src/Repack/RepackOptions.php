@@ -83,8 +83,10 @@ use MissionGaming\Tactician\Serialization\PlainData;
  * most three more for the fewest moved events, and up to six laid out on
  * the sessions in other shapes for an objective about the shape of the
  * sessions ahead of gap slots) and moves single events afterwards, all of
- * it on what the two budgets have left, so the objectives add nothing to
- * the most a repack can spend; it takes longer, because the work that is not counted
+ * it on what the two budgets have left, so those schedules add nothing to
+ * the most a repack can spend (the repack with no objective that a list
+ * with an objective ahead of gap slots can make as well has budgets of its
+ * own, above); it takes longer, because the work that is not counted
  * in steps is done once for each schedule.
  *
  * The weights are bounded so that the objective stays an integer. The
@@ -122,7 +124,9 @@ final readonly class RepackOptions
      *                        shortens, in proportion, the searches that
      *                        count their own work, and two schedules may
      *                        spend as much again of each on copies of what
-     *                        it has left
+     *                        it has left; a list with an objective ahead of
+     *                        gap slots can spend all of that again on the
+     *                        repack with no objective
      * @param bool $throwOnViolations Throw RepackViolationsException instead of
      *                                returning an outcome carrying violations
      * @param list<RepackObjective> $objectives The figures to keep low after events

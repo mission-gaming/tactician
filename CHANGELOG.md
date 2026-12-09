@@ -169,6 +169,17 @@ heading **Output change (fix)**.
 
 ### Changed
 
+- **Breaking: a repack whose objectives rank one ahead of gap slots can
+  spend up to four times `stepBudget` at the default budget and above,
+  and up to eight times below it, where it spent at most twice and four
+  times** (#284, #291). Where the schedule such a list starts from could
+  differ from the repack with no objective, that repack is made as well,
+  on two budgets of its own (see the output change above). Repacks with
+  no objective, and lists with gap slots first, keep the bounds they had.
+  Who is affected: callers who size `stepBudget` to bound the work of a
+  repack under such a list. To migrate, halve such a budget to keep the
+  bound it set (the outcome can then differ). The usage guide ("The Step
+  Budget") and the `RepackOptions` docblock state the new bound.
 - The design note on backtracking generation ("Bounds") records why,
   under the default role assignment and a constraint of the caller's, the
   search of the first layout's later legs before round parity keeps its
