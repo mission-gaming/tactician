@@ -313,10 +313,14 @@ describe('Rector configuration', function () use ($root): void {
             ->toContain("->withPhpSets(php{$floor[1]}{$floor[2]}: true)");
     });
 
-    it('enables the dead code and early return sets, for src/ and tests/', function () use ($root): void {
+    it('enables the dead code set and the early return rules, for src/ and tests/', function () use ($root): void {
         $configuration = (string) file_get_contents($root . '/rector.php');
 
-        expect($configuration)->toContain('->withPreparedSets(deadCode: true, earlyReturn: true)')
+        // Rector's early return set is empty, and the argument that named it
+        // is no longer applied; the rules that remain are named one by one.
+        expect($configuration)->toContain('->withPreparedSets(deadCode: true)')
+            ->and($configuration)->not->toContain('earlyReturn:')
+            ->and($configuration)->toContain("->withRules([\n        ChangeIfElseValueAssignToEarlyReturnRector::class,\n        PreparedValueToEarlyReturnRector::class,\n        RemoveAlwaysElseRector::class,\n    ])")
             ->and($configuration)->toContain("->withPaths([\n        __DIR__ . '/src',\n        __DIR__ . '/tests',\n    ])");
     });
 
