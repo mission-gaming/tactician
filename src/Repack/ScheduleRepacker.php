@@ -19,6 +19,7 @@ use MissionGaming\Tactician\Repack\Internal\Producer;
 use MissionGaming\Tactician\Repack\Internal\Producers;
 use MissionGaming\Tactician\Repack\Internal\Ranking;
 use MissionGaming\Tactician\Repack\Internal\RepackAuditor;
+use MissionGaming\Tactician\Repack\Internal\RepackEffort;
 use MissionGaming\Tactician\Repack\Internal\RepackProblem;
 use MissionGaming\Tactician\Repack\Internal\RoundColouring;
 use MissionGaming\Tactician\Repack\Internal\SessionPacker;
@@ -242,12 +243,11 @@ final readonly class ScheduleRepacker
         $current = $problem->current;
         $ids = $indexed->eventIds;
 
-        // Two budgets: one for the planning and the packing, and one of the
-        // same size for the steps after them, so that a run whose earlier
-        // searches spent the first still gets its last placement step
-        $budget = new StepBudget($options->stepBudget, $options->stepBudget);
-        $recolourBudget = new StepBudget($options->stepBudget, $options->stepBudget);
-        $layoutStopped = false;
+        // What the repack may spend: a pool for the planning and the
+        // packing, one of the same size for the steps after them, so that a
+        // run whose earlier searches spent the first still gets its last
+        // placement step, and the round layout's allowance (RepackEffort)
+        $effort = RepackEffort::of($options->stepBudget);
 
         // What the outcome reports of a schedule, and the order in which
         // its figures rank it: gap slots first, then the objectives, unless
@@ -280,12 +280,10 @@ final readonly class ScheduleRepacker
             $problem,
             $indexed,
             $options,
-            $budget,
-            $recolourBudget,
+            $effort,
             $producers,
             $score,
             null,
-            $layoutStopped,
             true,
             true,
             $gapSlotsFirst,
@@ -329,10 +327,8 @@ final readonly class ScheduleRepacker
                     $ranking,
                     $indexed,
                     $options,
-                    $budget,
-                    $recolourBudget,
-                    $producers,
-                    $layoutStopped
+                    $effort,
+                    $producers
                 );
             }
 
@@ -351,10 +347,8 @@ final readonly class ScheduleRepacker
                     $ranking,
                     $indexed,
                     $options,
-                    $budget,
-                    $recolourBudget,
-                    $producers,
-                    $layoutStopped
+                    $effort,
+                    $producers
                 );
             }
 
@@ -365,7 +359,7 @@ final readonly class ScheduleRepacker
             // down was made before the polish
             if ($producers->runs(Producer::Polish)) {
                 $indexById = array_flip($ids);
-                $polish = new ObjectivePolish($ranking, $problem, $recolourBudget);
+                $polish = new ObjectivePolish($ranking, $problem, $effort->afterPacking());
                 [$polished, $fromAside] = $chooser->afterPolish(
                     new Candidate(
                         $positions,
@@ -457,7 +451,7 @@ final readonly class ScheduleRepacker
             $assignments,
             $unplaced,
             $violations,
-            $budget->stoppedASearch() || $recolourBudget->stoppedASearch() || $layoutStopped,
+            $effort->stopped(),
             $metrics->loneEventSessions($positions),
             $metrics->idleSessions($positions),
             $movedIds,
@@ -558,10 +552,8 @@ final readonly class ScheduleRepacker
         Ranking $ranking,
         IndexedRequest $indexed,
         RepackOptions $options,
-        StepBudget $budget,
-        StepBudget $recolourBudget,
-        Producers $producers,
-        bool &$layoutStopped
+        RepackEffort $effort,
+        Producers $producers
     ): array {
         $problem = $indexed->problem;
         $pairs = $problem->pairwise();
@@ -633,12 +625,10 @@ final readonly class ScheduleRepacker
                 $problem->holding($kept),
                 $indexed,
                 $options,
-                $budget,
-                $recolourBudget,
+                $effort,
                 $producers,
                 $gapSlotsFirst ? static fn(array $around): array => $metrics->score($around + $kept, $objectives) : null,
-                $gapSlotsFirst ? null : static fn(array $around): array => $ranking->key($around + $kept),
-                $layoutStopped
+                $gapSlotsFirst ? null : static fn(array $around): array => $ranking->key($around + $kept)
             );
             $placed += $kept;
             ksort($placed);
@@ -654,7 +644,7 @@ final readonly class ScheduleRepacker
             // events may move again to let them in, along as short a path
             // as the last placement step finds
             if (count($leftOut) > count($given->left)) {
-                $leftOut = new LeftoverRecolourer($recolourBudget)->place($problem, $placed, $leftOut, count($given->left));
+                $leftOut = new LeftoverRecolourer($effort->afterPacking())->place($problem, $placed, $leftOut, count($given->left));
                 ksort($placed);
             }
             $made = new Candidate($placed, $leftOut, Producer::HeldInPlace);
@@ -670,7 +660,7 @@ final readonly class ScheduleRepacker
                 && $onAhead->prefers($given, $made)
             ) {
                 $trial = $placed;
-                $trialLeft = new GapSearch($recolourBudget)->improve($problem, $trial, $leftOut);
+                $trialLeft = new GapSearch($effort->afterPacking())->improve($problem, $trial, $leftOut);
                 ksort($trial);
                 [$made, $turnedDown] = $onAhead->afterSearch(
                     $made,
@@ -684,7 +674,7 @@ final readonly class ScheduleRepacker
             if ($leftOut !== $leftBefore) {
                 // Other events are unplaced now, so their reasons are given
                 // again
-                $left = $this->label($leftOut, [], $shortfalls, $problem, $ids, $indexed->participants, $budget, true);
+                $left = $this->label($leftOut, [], $shortfalls, $problem, $ids, $indexed->participants, $effort->planning(), true);
             }
 
             if ($chooser->prefers($made, $held)) {
@@ -824,10 +814,8 @@ final readonly class ScheduleRepacker
         Ranking $ranking,
         IndexedRequest $indexed,
         RepackOptions $options,
-        StepBudget $budget,
-        StepBudget $recolourBudget,
-        Producers $producers,
-        bool &$layoutStopped
+        RepackEffort $effort,
+        Producers $producers
     ): array {
         $problem = $indexed->problem;
         $pairs = $problem->pairwise();
@@ -878,12 +866,10 @@ final readonly class ScheduleRepacker
                     $onShape,
                     $indexed,
                     $options,
-                    $budget,
-                    $recolourBudget,
+                    $effort,
                     $producers,
                     null,
                     static fn(array $schedule): array => $ranking->key($schedule),
-                    $layoutStopped,
                     false
                 );
                 if ($left !== [] || $violations !== []) {
@@ -915,7 +901,7 @@ final readonly class ScheduleRepacker
             && $producers->runs(Producer::GapSearch)
             && $ranking->metrics()->gapSlots($positions) > 0
         ) {
-            [$held, $turnedDown] = $this->fewerGapSlots($bestShape, $held, $recolourBudget, $chooser);
+            [$held, $turnedDown] = $this->fewerGapSlots($bestShape, $held, $effort, $chooser);
             $chooser->setAside($turnedDown);
             $positions = $held->positions;
             ksort($positions);
@@ -1012,8 +998,7 @@ final readonly class ScheduleRepacker
      *                               two participants, then by id), on the grid to place them on,
      *                               with what is held in place as its pins
      * @param IndexedRequest $indexed The request, for the ids and the participants
-     * @param StepBudget $budget For the planning and the packing
-     * @param StepBudget $recolourBudget For the steps after the packing
+     * @param RepackEffort $effort What the repack may spend, and the record of what stopped a search
      * @param Producers $producers The producers run: every one, but in a test
      * @param (\Closure(array<int, array{int, int}>): list<int>)|null $score What the objectives make
      *        of a schedule of the subset, given as positions by event index, to break the ties of
@@ -1022,7 +1007,6 @@ final readonly class ScheduleRepacker
      *        schedule of the subset, given as above, in the order of the ranking, for a ranking with
      *        an objective ahead of gap slots: every choice is then made on events placed and then on
      *        these; null otherwise
-     * @param bool $layoutStopped Set when the caller's budget cut the laying out of the rounds short
      * @param bool $searchGaps Whether the search for fewer gap slots is run on the schedules made
      *                         here; the reshaped layouts run it once, on the one chosen
      * @param bool $floor Whether this is the schedule of the whole request that every outcome is
@@ -1052,12 +1036,10 @@ final readonly class ScheduleRepacker
         RepackProblem $problem,
         IndexedRequest $indexed,
         RepackOptions $options,
-        StepBudget $budget,
-        StepBudget $recolourBudget,
+        RepackEffort $effort,
         Producers $producers,
         ?\Closure $score,
         ?\Closure $ranked,
-        bool &$layoutStopped,
         bool $searchGaps = true,
         bool $floor = false,
         bool $gapSlotsFirst = true,
@@ -1079,11 +1061,10 @@ final readonly class ScheduleRepacker
             $firstPlaceOf[$session] = $positionCount;
             $positionCount += $slotCount;
         }
-        // The layout's search spends no step of the two budgets below. It
+        // The layout's search spends no step of the two pools below. It
         // has a work limit of its own, and the caller's budget decides how
         // much of that limit it gets: all of it at the default and above
-        $layoutBudget = new StepBudget(PHP_INT_MAX, $options->stepBudget);
-        $roundPositions = RoundColouring::of($ofSubset, $layoutBudget);
+        $roundPositions = RoundColouring::of($ofSubset, $effort->layout());
         $roundOf = [];
         foreach (array_keys($ofSubset->events) as $at) {
             $roundOf[$at] = isset($roundPositions[$at])
@@ -1150,8 +1131,7 @@ final readonly class ScheduleRepacker
             $eventIds,
             $participants,
             $options,
-            $budget,
-            $recolourBudget
+            $effort
         );
         $held = new Candidate($plannedPositions, $plannedLeft, Producer::Planned);
 
@@ -1170,11 +1150,11 @@ final readonly class ScheduleRepacker
 
         // And where the schedule still has a gap, look for a placement of
         // as many events that has fewer gap slots. It spends from the
-        // second budget, and a schedule with no gap never reaches it. Where
+        // second pool, and a schedule with no gap never reaches it. Where
         // something ranks ahead of gap slots, what it finds is kept only
         // when it is better by the ranking
         if ($searchesGaps) {
-            [$held, $turnedDown] = $this->fewerGapSlots($inRounds, $held, $recolourBudget, $chooser);
+            [$held, $turnedDown] = $this->fewerGapSlots($inRounds, $held, $effort, $chooser);
             $chooser->setAside($turnedDown);
         }
 
@@ -1205,13 +1185,12 @@ final readonly class ScheduleRepacker
                 $eventIds,
                 $participants,
                 $options,
-                $budget,
-                $recolourBudget
+                $effort
             );
             $third = new Candidate($otherPositions, $otherLeft, Producer::ParticipantOrder);
 
             if ($searchesGaps && count($otherLeft) <= count($held->left)) {
-                [$third, $turnedDown] = $this->fewerGapSlots($inRounds, $third, $recolourBudget, $chooser);
+                [$third, $turnedDown] = $this->fewerGapSlots($inRounds, $third, $effort, $chooser);
                 $chooser->setAside($turnedDown);
             }
             if ($chooser->takes($third, $held)) {
@@ -1231,30 +1210,23 @@ final readonly class ScheduleRepacker
         // same; a late start counts since the exact search packs the
         // planned schedule without a gap where the greedy packing did not,
         // and the rounds laid here have fewer late starts), on the layout's
-        // work limit and on what the second budget has left. The search for
+        // work limit and on what the second pool has left. The search for
         // fewer gap slots runs on it only where it is already better before
         // the search, and it is returned only where the chooser takes it
         //
-        // Below the default budget the steps after these two schedules
-        // run on what the two budgets have left, and a schedule made and
-        // not kept would leave them fewer (#244). So there the two are
-        // made on copies of what is left, a work limit of their own as the
-        // layout has, and the steps they spend are not spent from the two
-        // budgets: a schedule not kept leaves everything after it as it
-        // would be without them. And where an objective ranks ahead of
+        // The two are made on a trial of the effort (RepackEffort::trial()):
+        // below the default budget it runs apart from the pools, so that a
+        // schedule made and not kept leaves the steps after it as they
+        // would be without it (#244). And where an objective ranks ahead of
         // gap slots, there they are kept only where they place more
         // events: one kept for fewer gap slots with as many placed hands
         // the objectives' steps (the reshaped layouts, the polish) another
         // schedule to start from, and on shortened work limits they can
         // get it less far than the one in hand (decision 77 of the design
-        // note). At the default budget and
-        // above they spend from the two budgets and are kept on the
-        // ranking, as before
-        $apart = !$budget->limitsAreWhole();
-        $extraBudget = $apart ? $budget->share(1) : $budget;
-        $extraRecolourBudget = $apart ? $recolourBudget->share(1) : $recolourBudget;
-        $extraLayoutBudget = $apart ? new StepBudget(PHP_INT_MAX, $options->stepBudget) : $layoutBudget;
-        $onlyMorePlaced = $apart && !$gapSlotsFirst;
+        // note). At the default budget and above the trial is the effort
+        // itself, and they are kept on the ranking, as before
+        $trial = $effort->trial();
+        $onlyMorePlaced = $trial->runsApart() && !$gapSlotsFirst;
         $extraTurnedDown = null;
         $extraKept = false;
         $free = null;
@@ -1270,7 +1242,7 @@ final readonly class ScheduleRepacker
         ) {
             $localIndexOf = array_flip($byRound);
             $freeLayout = [];
-            foreach (RoundColouring::of($ofSubset, $extraLayoutBudget, true) as $at => $position) {
+            foreach (RoundColouring::of($ofSubset, $trial->layout(), true) as $at => $position) {
                 $freeLayout[$localIndexOf[$at]] = $position;
             }
             ksort($freeLayout);
@@ -1289,7 +1261,7 @@ final readonly class ScheduleRepacker
             $chooser->setAside($free);
         } elseif ($free !== null) {
             if ($searchesGaps && $chooser->prefers($free, $held)) {
-                [$free, $extraTurnedDown] = $this->fewerGapSlots($inRounds, $free, $extraRecolourBudget, $chooser);
+                [$free, $extraTurnedDown] = $this->fewerGapSlots($inRounds, $free, $trial, $chooser);
             }
             if ($chooser->takes($free, $held, $onlyMorePlaced)) {
                 $held = $free;
@@ -1303,7 +1275,7 @@ final readonly class ScheduleRepacker
         // their place in it, times a large odd number, modulo a prime):
         // the last placement step, which places what the planner and the
         // packer left over, finds room from another start. It is the
-        // fifth schedule, made on what the two budgets have left, and it
+        // fifth schedule, made on the same trial as the fourth, and it
         // is returned on the same terms as the fourth. The order is made
         // from the order of the rounds, so it depends on the ids no more
         // than they do (#162)
@@ -1325,8 +1297,7 @@ final readonly class ScheduleRepacker
                 $eventIds,
                 $participants,
                 $options,
-                $extraBudget,
-                $extraRecolourBudget
+                $trial
             );
             $fifth = new Candidate($otherPositions, $otherLeft, Producer::ScrambledOrder);
             if ($chooser->takes($fifth, $held, $onlyMorePlaced)) {
@@ -1337,24 +1308,16 @@ final readonly class ScheduleRepacker
             }
         }
 
-        // What the two schedules made on copies found counts only where one
-        // of them is kept. A search they stopped is one the budget stopped
-        // either way, though their steps are still not spent: a schedule
-        // not kept because its search was cut short can be kept at a
-        // larger budget, and the outcome is then another
-        if (!$apart || $extraKept) {
+        // What the two schedules of a trial apart turned down counts only
+        // where one of them is kept; a search they stopped is one the
+        // effort stopped either way (RepackEffort)
+        if ($trial->turnedDownCounts($extraKept)) {
             $chooser->setAside($extraTurnedDown);
         }
-        if ($apart) {
-            $budget->recordStopsOf($extraBudget);
-            $recolourBudget->recordStopsOf($extraRecolourBudget);
-            $layoutStopped = $layoutStopped || $extraLayoutBudget->stoppedASearch();
-        }
-        $layoutStopped = $layoutStopped || $layoutBudget->stoppedASearch();
 
         return [
             $asGiven($held->positions),
-            $this->label($held->left, $dropped, $plan->shortfalls, $inRounds, $eventIds, $participants, $budget),
+            $this->label($held->left, $dropped, $plan->shortfalls, $inRounds, $eventIds, $participants, $effort->planning()),
             $plan->violations,
             $plan->shortfalls,
             array_map(
@@ -1380,11 +1343,11 @@ final readonly class ScheduleRepacker
     private function fewerGapSlots(
         RepackProblem $problem,
         Candidate $candidate,
-        StepBudget $recolourBudget,
+        RepackEffort $effort,
         CandidateChooser $chooser
     ): array {
         $positions = $candidate->positions;
-        $left = new GapSearch($recolourBudget)->improve($problem, $positions, $candidate->left);
+        $left = new GapSearch($effort->afterPacking())->improve($problem, $positions, $candidate->left);
 
         return $chooser->afterSearch($candidate, new Candidate($positions, $left, Producer::GapSearch));
     }
@@ -1411,8 +1374,7 @@ final readonly class ScheduleRepacker
         array $eventIds,
         array $participants,
         RepackOptions $options,
-        StepBudget $budget,
-        StepBudget $recolourBudget
+        RepackEffort $effort
     ): array {
         [$inOrder, $order] = $problem->withEvents($order);
         $otherIds = [];
@@ -1424,8 +1386,7 @@ final readonly class ScheduleRepacker
             $otherIds,
             $participants,
             $options,
-            $budget,
-            $recolourBudget
+            $effort
         );
 
         // Back to the indexes everything else is written in
@@ -1457,8 +1418,8 @@ final readonly class ScheduleRepacker
      * @param RepackProblem $problem The events in the order to take them in
      * @param array<string> $eventIds Event index => caller event id
      * @param array<Participant> $participants
-     * @param StepBudget $budget For the planning and the packing
-     * @param StepBudget $recolourBudget For the last placement step
+     * @param RepackEffort $effort Its planning pool for the planning and the packing, the other
+     *                            for the last placement step
      *
      * @return array{array<int, array{int, int}>, list<int>, array<int, UnplacedEvent>, LoadPlan, int|null}
      *         The positions by event index, the events with none (ascending), the planner's
@@ -1471,8 +1432,7 @@ final readonly class ScheduleRepacker
         array $eventIds,
         array $participants,
         RepackOptions $options,
-        StepBudget $budget,
-        StepBudget $recolourBudget
+        RepackEffort $effort
     ): array {
         $edges = $problem->pairwise();
         $pinSlots = $problem->pinSlots;
@@ -1480,7 +1440,7 @@ final readonly class ScheduleRepacker
         $capacityPerSlot = $problem->capacityPerSlot;
 
         // Phase A: which session does every event play in?
-        $plan = new LoadPlanner($options, $budget)->plan(
+        $plan = new LoadPlanner($options, $effort->planning())->plan(
             $edges,
             $pinSlots,
             $pinCounts,
@@ -1494,7 +1454,7 @@ final readonly class ScheduleRepacker
         /** @var array<int, array{int, int}> $positions */
         $positions = [];
         $leftovers = [];
-        $packer = new SessionPacker($budget);
+        $packer = new SessionPacker($effort->planning());
         // The plan lists events in ascending index order, so each session's
         // events come out in that order too.
         /** @var array<int, array<int, array{int, int}>> $edgesBySession */
@@ -1543,7 +1503,7 @@ final readonly class ScheduleRepacker
         // changes which of its events is the one that does not fit.
         $ceiling = null;
         if ($stillLeft !== [] || $dropped !== []) {
-            $recolourer = new LeftoverRecolourer($recolourBudget);
+            $recolourer = new LeftoverRecolourer($effort->afterPacking());
             $stillLeft = $recolourer->place(
                 $problem,
                 $positions,
@@ -1577,7 +1537,7 @@ final readonly class ScheduleRepacker
      * @param RepackProblem $problem The events $stillLeft indexes into
      * @param array<string> $eventIds
      * @param array<Participant> $participants
-     * @param StepBudget $budget The budget the planner's search for shared events follows here too
+     * @param StepBudget $budget The meter the planner's search for shared events follows here too
      * @param bool $again Give the reasons again by the planner's rule whatever the drops were:
      *                    for a schedule whose unplaced events are no longer the ones a plan left
      *
