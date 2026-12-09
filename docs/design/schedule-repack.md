@@ -2877,6 +2877,95 @@ made to stop spending their budget on schedules that could gain nothing
     steps 1 (none before); the second review found one at 20,000 steps,
     which came out the same before. Revisiting decision 77 is #284.
 
+## The first choice's tie-breaks (0.5.0)
+
+101. **The first choice breaks ties as the later ones do, except that
+    the objectives still decide it only between two schedules with no
+    gap.** (#277) With gap slots first, the choice between the planned
+    schedule and the rounds as laid out (`CandidateChooser::opening()`)
+    was made on events placed and gap slots alone. The objectives broke
+    its tie only where neither schedule had a gap (decision 59), and late
+    starts never broke it (decision 41). Every later choice is made on the
+    whole key: the objectives break any tie of gap slots, and late starts
+    break the ties of everything else where no objective acts after the
+    schedule of the request. Now the first choice is made on the whole
+    key too, with one exception: where objectives follow gap slots, two
+    schedules that place as many events with as many gap slots above zero
+    still tie, and the planned one stays.
+
+    The exception is decision 59's reason, now measured. The search for
+    fewer gap slots starts from the schedule chosen here. One chosen on
+    the objectives' score can, on a budget that runs out, lead the search
+    to more gap slots than the repack with no objective, which keeps the
+    other schedule. The usage guide rules that out at every budget
+    ("Where objectives rank"). With the objectives breaking that tie as
+    well, the oracle below found three such outcomes, all below the
+    default budget: one request under `[LeastChurn,
+    FewestLoneEventSessions]` at 20,000 and at 2,000 steps, and another at
+    300. Late starts carry no such risk where gap slots rank first. They
+    break ties only where no objective acts after the schedule, so the
+    repack with an objective after gap slots makes the same first choice
+    as before.
+
+    Where an objective ranks ahead of gap slots, the schedule of the
+    request is made as with no objective but for the late starts, which
+    do not break its ties there, since the objectives' steps start from
+    it (decision 76). Their outcome must not be worse by its own ranking
+    than the repack with no objective, and that repack now takes the
+    other schedule where it has fewer late starts. Five datasets of the
+    tests of objectives ranked ahead of gap slots failed that rule, three
+    of them at the default budget. Where the repack with no objective
+    would take the other schedule on its late starts, that schedule is
+    now kept aside for the polish (decision 73), which takes it where it
+    then ranks better, as decision 96 does for the rounds laid on the
+    positions with room. Of the 3,200 outcomes the polish's digest pins,
+    32 are better by their own ranking for it, and none is worse.
+
+    Measured against the code before the change with an oracle that ran
+    both copies of `src/` in separate processes through the public API.
+    The corpus was 3,000 requests at each of four budgets:
+
+    - 1,642 seasons of 4 to 24 participants in one or two legs with whole
+      first rounds pinned in order, on grids that are exactly full, have
+      a place or a session to spare, are roomy, or are a session short
+    - 734 with scattered pins
+    - 316 seasons in progress, with a round postponed or the last session
+      taken away
+    - 308 with no pins
+
+    Four requests in five had current positions. The objectives were no
+    objective, twelve fixed lists (`FewestGapSlots` after others among
+    them) or a list at random. One block of 1,000 named `FewestGapSlots`
+    after other objectives only. An outcome was compared on events placed,
+    then the objectives in order (gap slots first unless the list names
+    them later), then late starts where no objective acts.
+
+    | Budget | Same outcome | Other schedule, same figures | Better | Worse |
+    |---|---|---|---|---|
+    | Default | 2,971 | 4 | 25 | 0 |
+    | 20,000 | 2,975 | 3 | 22 | 0 |
+    | 2,000 | 2,975 | 3 | 21 | 1 |
+    | 300 | 2,974 | 4 | 22 | 0 |
+
+    No outcome places an event fewer. No outcome under an objective after
+    gap slots has more gap slots than the same request with none. Of the
+    better outcomes, 36 have no objective and fewer late starts or gap
+    slots, one is under `[LeastChurn]` with two gap slots fewer (its steps
+    start from the schedule made with no objective), and 53 rank an
+    objective ahead of gap slots and gain on it through the polish. The
+    one worse outcome is a season with no objective at 2,000 steps: the
+    search started from the schedule with fewer late starts and ended
+    with one gap slot more. The budget flag turned true on one request
+    with an objective ahead of gap slots at each budget below the
+    default, where the polish has one schedule more to start from. It
+    changed nowhere else. Of 604 `ShortestGridFinder` searches, one
+    returns another schedule on the same number of sessions. The golden
+    fixtures do not change.
+
+    The rule without the exception, with no schedule kept aside, was
+    better on 12 outcomes at the default budget and worse on none, but
+    worse on 7 below it, 3 of them for the reason above.
+
 ## Testing
 
 Per the brief: property tests over seeded random multigraphs (properness,

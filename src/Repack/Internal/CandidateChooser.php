@@ -23,9 +23,9 @@ namespace MissionGaming\Tactician\Repack\Internal;
  *   repacker says they decide). The search for fewer gap slots is then
  *   always taken, since it finds as many events placed with as few gap
  *   slots or fewer; and the first choice, between the planned schedule
- *   and the rounds as they were laid out, is made on events placed and
- *   gap slots, with the objectives deciding between two schedules with
- *   no gap only, and late starts never.
+ *   and the rounds as they were laid out, is made like every other but
+ *   that the objectives decide it only between two schedules with no gap
+ *   ({@see self::opening()}).
  *
  * The figures are counted by closures the repacker gives, on a schedule
  * in the indexes of the candidates, so that the chooser reads no id and
@@ -136,32 +136,26 @@ final class CandidateChooser
      * The first choice of a schedule: between the planned schedule and the
      * rounds as they were laid out, the planned one on a tie.
      *
-     * On a ranking, as every other choice. With gap slots first, on events
-     * placed and gap slots; the objectives after gap slots decide only
-     * between two schedules that place as many events with no gap, and
-     * late starts do not decide here.
+     * As every other choice, on the key, with one exception: with gap
+     * slots first and objectives after them, two schedules that place as
+     * many events with as many gap slots above zero tie, and the planned
+     * one stays. The search for fewer gap slots starts from the schedule
+     * chosen here, and one chosen by the objectives can end it with more
+     * gap slots than the repack with no objective, which no objective may
+     * cost (decision 101 of the design note). Late starts, where they
+     * break ties, break this one too: they act only where no objective
+     * does.
      */
     public function opening(Candidate $planned, Candidate $rounds): Candidate
     {
-        if (!$this->gapSlots instanceof \Closure) {
-            return $this->prefers($rounds, $planned) ? $rounds : $planned;
+        if ($this->gapSlots instanceof \Closure && $this->tieBreaks instanceof \Closure) {
+            $ofRounds = [count($rounds->left), ($this->gapSlots)($rounds->positions)];
+            if ($ofRounds[1] > 0 && $ofRounds === [count($planned->left), ($this->gapSlots)($planned->positions)]) {
+                return $planned;
+            }
         }
 
-        $ofRounds = [count($rounds->left), ($this->gapSlots)($rounds->positions)];
-        $ofPlanned = [count($planned->left), ($this->gapSlots)($planned->positions)];
-        if (
-            $ofRounds < $ofPlanned
-            || (
-                $this->tieBreaks instanceof \Closure
-                && $ofRounds === $ofPlanned
-                && $ofRounds[1] === 0
-                && ($this->tieBreaks)($rounds->positions) < ($this->tieBreaks)($planned->positions)
-            )
-        ) {
-            return $rounds;
-        }
-
-        return $planned;
+        return $this->prefers($rounds, $planned) ? $rounds : $planned;
     }
 
     /**

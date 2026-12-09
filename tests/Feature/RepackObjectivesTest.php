@@ -1310,8 +1310,10 @@ describe('Objectives ranked ahead of gap slots', function (): void {
         // alone (decision 76, #246), and for 16 more that are better since
         // a position no event can take is closed whether or not it has
         // room, and the rounds laid on the others are handed to the polish
-        // where they leave nothing to gain (decisions 96 and 97, #242);
-        // none is worse
+        // where they leave nothing to gain (decisions 96 and 97, #242),
+        // and for 32 more that are better since the schedule the repack
+        // with no objective takes on its late starts at the first choice is
+        // handed to the polish (decision 101, #277); none is worse
         $lists = [
             [RepackObjective::FewestLoneParticipantSessions, RepackObjective::FewestGapSlots],
             [RepackObjective::FewestIdleSessions, RepackObjective::FewestGapSlots],
@@ -1330,7 +1332,7 @@ describe('Objectives ranked ahead of gap slots', function (): void {
             }
         }
 
-        expect(hash('sha256', implode("\n", $fingerprints)))->toBe('a6489b90de07728af80351eef34db184bf076acdc643e3e6539f42ac2d4a9c37');
+        expect(hash('sha256', implode("\n", $fingerprints)))->toBe('7734246dfb5bbd5834876ce8b6d55aa2cd4d79e9a4cce532884efb37a7a6017c');
     });
 
     it('take the polished schedule the search for fewer gap slots found where the one it kept polishes worse', function (): void {

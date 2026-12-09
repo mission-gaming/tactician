@@ -99,7 +99,7 @@ describe('CandidateChooser', function (): void {
             ->and($withoutLate->prefers(chooserCandidate([1, 1, 0]), chooserCandidate([1, 1, 1])))->toBeFalse();
     });
 
-    it('makes the first choice with gap slots first on events placed and gap slots, the objectives only between two schedules with no gap', function (): void {
+    it('makes the first choice with gap slots first as every later choice, but the objectives decide it only between two schedules with no gap', function (): void {
         $chooser = gapSlotsFirstChooser(lateStarts: true);
 
         // More events placed, then fewer gap slots
@@ -108,13 +108,21 @@ describe('CandidateChooser', function (): void {
             ->and($chooser->opening(chooserCandidate([2, 0, 0]), chooserCandidate([1, 5, 5], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::RoundLayout)
             // With no gap in either, the objectives decide
             ->and($chooser->opening(chooserCandidate([0, 2, 0]), chooserCandidate([0, 1, 5], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::RoundLayout)
-            // With as many gap slots above zero, they do not
+            // With as many gap slots above zero, they do not, though they break that tie in the later choices
             ->and($chooser->opening(chooserCandidate([1, 2, 0]), chooserCandidate([1, 1, 0], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned)
-            // Late starts never decide it, though they break the ties of the later choices
-            ->and($chooser->opening(chooserCandidate([0, 1, 5]), chooserCandidate([0, 1, 0], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned)
-            ->and($chooser->takes(chooserCandidate([0, 1, 0], madeBy: Producer::RoundLayout), chooserCandidate([0, 1, 5])))->toBeTrue()
-            // Without objectives, two gapless schedules that place as many tie, and the planned one stays
-            ->and(gapSlotsFirstChooser(tieBreaks: false)->opening(chooserCandidate([0, 2, 0]), chooserCandidate([0, 1, 0], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned);
+            ->and($chooser->takes(chooserCandidate([1, 1, 0], madeBy: Producer::RoundLayout), chooserCandidate([1, 2, 0])))->toBeTrue()
+            // Then late starts, where they break ties
+            ->and($chooser->opening(chooserCandidate([0, 1, 5]), chooserCandidate([0, 1, 0], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::RoundLayout)
+            ->and(gapSlotsFirstChooser()->opening(chooserCandidate([0, 1, 5]), chooserCandidate([0, 1, 0], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned);
+
+        // With no objective, late starts break the tie of gap slots, above zero too
+        $withoutObjectives = gapSlotsFirstChooser(tieBreaks: false, lateStarts: true);
+        expect($withoutObjectives->opening(chooserCandidate([0, 9, 2]), chooserCandidate([0, 9, 1], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::RoundLayout)
+            ->and($withoutObjectives->opening(chooserCandidate([2, 9, 2]), chooserCandidate([2, 9, 1], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::RoundLayout)
+            ->and($withoutObjectives->opening(chooserCandidate([2, 9, 1]), chooserCandidate([2, 9, 1], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned)
+            // And where they do not break ties, two schedules that place as many with as many gap slots tie, and the planned one stays
+            ->and(gapSlotsFirstChooser(tieBreaks: false)->opening(chooserCandidate([0, 2, 0]), chooserCandidate([0, 1, 0], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned)
+            ->and(gapSlotsFirstChooser(tieBreaks: false)->opening(chooserCandidate([1, 2, 2]), chooserCandidate([1, 1, 0], madeBy: Producer::RoundLayout))->madeBy)->toBe(Producer::Planned);
     });
 
     it('makes the first choice on a ranking as every other choice', function (): void {
