@@ -213,6 +213,16 @@ heading **Output change (fix)**.
   note on schedule repacking (decisions 90 to 95) says what moved and what
   stayed. Internal restructuring only. No output and no public signature
   changes.
+- The repacker's check that the search for fewer gap slots found the same
+  schedule it was given puts both schedules in ascending event order before
+  it compares them (#278). It compared them as listed, so a schedule listed
+  in another order would have been taken for another one and kept aside for
+  the polish; every schedule that reaches the check is listed in ascending
+  order today, so nothing it decides changes. A unit test of
+  `Repack\Internal\CandidateChooser` now gives it the same schedule in
+  another order. The design note on schedule repacking (decision 85) says
+  why it puts them in order rather than asserting it. No output and no
+  public signature changes.
 
 ## [0.4.0] - 2026-11-30
 

@@ -2487,7 +2487,12 @@ figure or flag changed, and the golden fixtures are untouched.
     kept stays beside the copies in the repacker: it is part of the
     budgets' protocol, which #264 moves behind one object, and keeping it
     out of the chooser keeps the chooser free of budgets. (#264 moved it
-    to `RepackEffort::turnedDownCounts()`, decision 93.)
+    to `RepackEffort::turnedDownCounts()`, decision 93.) Where the search
+    found the schedule it was given, `afterSearch()` turns nothing down;
+    it puts both schedules' positions and events left out in ascending
+    event order before it compares them (#278), since a candidate's lists
+    promise no order. Asserting the order was the alternative: it would
+    fail loudly, but on a property no type states.
 86. **The figures are counted by the caller, in its own indexes.** The
     steps of one schedule work on the events in the order of the rounds;
     the score and the ranking count on the events of the request. The

@@ -173,7 +173,9 @@ final class CandidateChooser
      * only where it ranks better; the other one is then returned as turned
      * down where the two differ, for the caller to keep aside
      * ({@see self::setAside()}) wherever its list of schedules for the
-     * polish is.
+     * polish is. Where the search found the same schedule (the same
+     * positions and events left out, in any order), the one in hand is
+     * kept and nothing is turned down.
      *
      * @return array{Candidate, Candidate|null} The schedule kept, and the one turned down or null
      */
@@ -182,11 +184,33 @@ final class CandidateChooser
         if (!$this->searchMustWin) {
             return [$after, null];
         }
-        if ($after->positions === $before->positions && $after->left === $before->left) {
+        if (self::sameSchedule($before, $after)) {
             return [$before, null];
         }
 
         return $this->prefers($after, $before) ? [$after, $before] : [$before, $after];
+    }
+
+    /**
+     * Whether two candidates are the same schedule: the same position for
+     * every event and the same events left out, in whatever order either
+     * lists them. Both are put in ascending event order before they are
+     * compared, as setAside() and afterPolish() do, so that a step that
+     * lists its positions or its events left out in another order is not
+     * taken for one that made another schedule.
+     */
+    private static function sameSchedule(Candidate $one, Candidate $other): bool
+    {
+        $onePositions = $one->positions;
+        $otherPositions = $other->positions;
+        ksort($onePositions);
+        ksort($otherPositions);
+        $oneLeft = $one->left;
+        $otherLeft = $other->left;
+        sort($oneLeft);
+        sort($otherLeft);
+
+        return $onePositions === $otherPositions && $oneLeft === $otherLeft;
     }
 
     /**

@@ -148,6 +148,62 @@ describe('CandidateChooser', function (): void {
             ->and($chooser->afterSearch($before, $same))->toBe([$before, null]);
     });
 
+    it('takes the search for the schedule in hand where it lists the same positions and events left out in another order', function (): void {
+        $chooser = CandidateChooser::onRanking(chooserFigures());
+        $before = new Candidate([0 => [2, 0], 1 => [1, 1], 2 => [3, 2]], [7, 9], Producer::Planned);
+        $unsorted = new Candidate([2 => [3, 2], 0 => [2, 0], 1 => [1, 1]], [9, 7], Producer::GapSearch);
+        $unsortedBefore = new Candidate($unsorted->positions, [9, 7], Producer::Planned);
+        $sortedAfter = new Candidate($before->positions, [7, 9], Producer::GapSearch);
+
+        // The same schedule however either lists it: nothing is turned down
+        expect($chooser->afterSearch($before, $unsorted))->toBe([$before, null])
+            ->and($chooser->afterSearch($unsortedBefore, $sortedAfter))->toBe([$unsortedBefore, null])
+            // Another position, or another event left out, is another schedule
+            ->and($chooser->afterSearch($before, new Candidate([2 => [3, 2], 0 => [2, 0], 1 => [1, 2]], [9, 7], Producer::GapSearch))[1])->not->toBeNull()
+            ->and($chooser->afterSearch($before, new Candidate($unsorted->positions, [9, 8], Producer::GapSearch))[1])->not->toBeNull();
+    });
+
+    it('tells the same schedule from another on each of its two lists alone, and on what each position holds', function (): void {
+        $chooser = CandidateChooser::onRanking(chooserFigures());
+        // Sessions all 1, so that a listing order changes none of the figures
+        $before = new Candidate([0 => [1, 0], 1 => [1, 1]], [2, 3], Producer::Planned);
+        $nothingPlaced = new Candidate([], [3, 1, 2], Producer::Planned);
+
+        // Only the events left out in another order, only the positions in
+        // another order, and nothing placed at all: the same schedule
+        expect($chooser->afterSearch($before, new Candidate($before->positions, [3, 2], Producer::GapSearch)))->toBe([$before, null])
+            ->and($chooser->afterSearch($before, new Candidate([1 => [1, 1], 0 => [1, 0]], [2, 3], Producer::GapSearch)))->toBe([$before, null])
+            ->and($chooser->afterSearch($nothingPlaced, new Candidate([], [1, 2, 3], Producer::GapSearch)))->toBe([$nothingPlaced, null]);
+
+        // Two events that trade positions, a position with its session and
+        // slot the other way round, and an event placed in one and left out
+        // in the other: another schedule, turned down where it ties and taken
+        // where it ranks better
+        $traded = new Candidate([0 => [1, 1], 1 => [1, 0]], [2, 3], Producer::GapSearch);
+        $turned = new Candidate([0 => [0, 1], 1 => [1, 1]], [2, 3], Producer::GapSearch);
+        $swappedOut = new Candidate([0 => [1, 0], 2 => [1, 1]], [1, 3], Producer::GapSearch);
+        expect($chooser->afterSearch($before, $traded))->toBe([$before, $traded])
+            ->and($chooser->afterSearch($before, $turned))->toBe([$turned, $before])
+            ->and($chooser->afterSearch($before, $swappedOut))->toBe([$before, $swappedOut]);
+    });
+
+    it('keeps nothing aside where the search found the schedule in hand listed in another order', function (): void {
+        $chooser = CandidateChooser::onRanking(chooserFigures());
+        $before = new Candidate([0 => [1, 0], 1 => [1, 1]], [], Producer::Planned);
+
+        [$kept, $turnedDown] = $chooser->afterSearch($before, new Candidate([1 => [1, 1], 0 => [1, 0]], [], Producer::GapSearch));
+        $chooser->setAside($turnedDown);
+
+        expect($kept)->toBe($before)
+            ->and($chooser->turnedDown())->toBe([]);
+
+        // Another schedule that ties is kept aside, in ascending event order
+        [, $turnedDown] = $chooser->afterSearch($before, new Candidate([1 => [1, 0], 0 => [1, 1]], [], Producer::GapSearch));
+        $chooser->setAside($turnedDown);
+
+        expect($chooser->turnedDown())->toEqual([new Candidate([0 => [1, 1], 1 => [1, 0]], [], Producer::GapSearch)]);
+    });
+
     it('keeps aside only the schedules that place every event, in the order they were turned down, by event', function (): void {
         $chooser = CandidateChooser::onRanking(chooserFigures());
         $first = new Candidate([2 => [0, 1], 0 => [0, 0]], [], Producer::GapSearch);
