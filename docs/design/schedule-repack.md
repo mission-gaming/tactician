@@ -2951,7 +2951,8 @@ made to stop spending their budget on schedules that could gain nothing
     below the repack with no objective where they did not before. The
     promise of the usage guide's "What stays" already failed on that
     corpus before this change, at the default budget too (13 runs there,
-    6 of them with every event placed).
+    6 of them with every event placed; 16 with it). Why it fails where
+    every event is placed is not yet known.
 
     *Measured* with an oracle that shares no code with `src/` or the
     tests, against the code before this change: 2,981 requests at each
