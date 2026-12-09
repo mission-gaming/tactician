@@ -209,8 +209,9 @@ final readonly class ScheduleRepacker
      * event can take only (the first layout counts the closed ones among
      * its rounds, which leaves a season with its first rounds pinned in
      * order too few), searched for fewer gap slots where they are already
-     * better or, where the result has a gap, as good on events placed and
-     * gap slots, and take its place on the same terms. Where the result then still places fewer events than
+     * better or, where the result has a gap and gap slots rank ahead of
+     * every objective, as good on events placed and gap slots, and take its
+     * place on the same terms. Where the result then still places fewer events than
      * that bound, the events are planned once more in a fixed order
      * scrambled from the order of the rounds, and that takes its place on
      * the same terms.
@@ -1272,13 +1273,16 @@ final readonly class ScheduleRepacker
         // and the rounds laid here have fewer late starts), on the layout's
         // work limit (laid already, where it was tried first above) and on
         // what the second pool has left. The search for fewer gap slots
-        // runs on it where it is already better before the search, or where
-        // the schedule in hand has a gap and it is as good on events placed
-        // and gap slots: what breaks that tie (late starts with no
-        // objective, the objectives' score with one) must not decide
-        // whether the gap is searched, or a repack with an objective can
-        // keep a gap slot the repack without one closes (decision 100 of
-        // the design note). It is returned only where the chooser takes it
+        // runs on it where it is already better before the search, or,
+        // where gap slots rank ahead of every objective, where the schedule
+        // in hand has a gap and it is as good on events placed and gap
+        // slots: what breaks that tie (late starts with no objective, the
+        // objectives' score with one) must not decide whether the gap is
+        // searched, or a repack with an objective can keep a gap slot the
+        // repack without one closes (decision 100 of the design note). An
+        // objective ranked ahead of gap slots is not promised that, so it
+        // does not pay for the search. It is returned only where the
+        // chooser takes it
         //
         // The two are made on a trial of the effort (RepackEffort::trial()):
         // below the default budget it runs apart from the pools, so that a
@@ -1332,7 +1336,8 @@ final readonly class ScheduleRepacker
                 && (
                     $chooser->prefers($free, $held)
                     || (
-                        $heldGapSlots > 0
+                        $gapSlotsFirst
+                        && $heldGapSlots > 0
                         && count($free->left) <= count($held->left)
                         && $figures->gapSlots($free->positions) <= $heldGapSlots
                     )
