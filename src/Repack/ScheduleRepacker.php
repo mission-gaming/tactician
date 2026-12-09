@@ -1222,7 +1222,7 @@ final readonly class ScheduleRepacker
             // the polish, where it places every event, which takes it
             // where it then ranks better, so that the outcome is not worse
             // by its own ranking than the repack with no objective
-            // (decision 101 of the design note)
+            // (decision 102 of the design note)
             if ($floor && !$gapSlotsFirst) {
                 $onLateStarts = CandidateChooser::gapSlotsFirst(
                     static fn(array $schedule): int => $figures->gapSlots($schedule),
@@ -1614,7 +1614,7 @@ final readonly class ScheduleRepacker
         // changes which of its events is the one that does not fit.
         $ceiling = null;
         if ($stillLeft !== [] || $dropped !== []) {
-            $recolourer = new LeftoverRecolourer($effort->afterPacking());
+            $recolourer = new LeftoverRecolourer($effort->afterPacking(), shortPathsAfter: true);
             $stillLeft = $recolourer->place(
                 $problem,
                 $positions,

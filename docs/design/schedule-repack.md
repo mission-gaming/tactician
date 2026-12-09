@@ -2877,9 +2877,127 @@ made to stop spending their budget on schedules that could gain nothing
     steps 1 (none before); the second review found one at 20,000 steps,
     which came out the same before. Revisiting decision 77 is #284.
 
+## Short paths (0.5.0)
+
+Decisions made when the last four requests of #162's corpus that placed
+fewer events than 0.2.3 were brought up to it. They follow decision 75.
+
+101. **The last placement step of a planned schedule makes its moves once
+    more with short paths only.** On #162's 200 round robins with
+    scattered pins, the last placement step (`LeftoverRecolourer`) ran to
+    its work limit in every planned schedule of the requests still short
+    of 0.2.3 (seeds 47, 64, 77 and 161), and on them nine tenths of that
+    work and more went to alternating paths that failed: a path that
+    placed an event lifted 6 to 8 events at the median and fewer than 50
+    in nine of ten, while one that failed lifted nearly every placed
+    event, some 400 on a request of 431 events, at 25,000 to 35,000
+    position checks each. The exchanges, which try a path for every event
+    waiting after each exchange, got through one to five exchanges before
+    the limit. 0.2.3 reached more from its own start by luck of the order
+    of the ids, and no further order of the events reached it (decision
+    75).
+
+    So where the moves end with events unplaced and fewer placed than the
+    ceiling, `ScheduleRepacker::planned()` has them made once more, from
+    where they ended, with every search given up once it has lifted
+    `SHORT_PATH_LIFTS` (16) events. A failed search then costs a few
+    hundred checks at most, and the exchanges get through dozens per call
+    where they got through a handful. The pass has a
+    work limit of its own, as large as the first pass's, and below the
+    default budget the same share of it as the budget is of the default,
+    and never less than three checks for every event and position
+    (`WORK_PER_EVENT_AND_POSITION_SHORT_PATHS`). It spends no step:
+    spending from the pool after the packing would leave the third, fourth
+    and fifth schedules and the search for fewer gap slots fewer steps
+    than before, and they could then place fewer events. Like
+    `GapLowerBound` (decision 92) it is bounded by its own limit, which
+    the budget scales. It starts from what the first pass placed and keeps
+    only moves that place one more event, so a planned schedule never
+    places fewer than before, and the chooser takes it on the same terms
+    as before. The round layouts (`RoundColouring`) and the schedule
+    around the events held in place do not ask for it: they are left as
+    they were, and on the seasons pinned in order the pass never runs at
+    the default budget, since their planned schedules place every event
+    or are never made (decision 96).
+
+    Considered and not taken. Short paths first and the whole search
+    after (instead of after): 53,514 placed at the default budget against
+    53,552, and 9 requests placing fewer than before, since the first pass
+    then starts elsewhere (that was with a limit of 32). A limit of 32
+    lifted events for this pass placed 53,530. Half the first pass's work limit for this pass left seed 64 one
+    event short of 0.2.3. Without the fifth schedule, now that this pass
+    places more, 23 requests placed fewer: the fifth stays. At one check
+    for every event and position below the default (the floor of the
+    first pass), 2,000 steps placed 52,599 events against 0.2.3's 52,637;
+    at three, 52,971 in about the same time; at ten, 53,256 with the 90th
+    percentile doubled. Remembering the searches that failed on an
+    unchanged schedule, to make the first pass cheaper with the same
+    outcome, would have saved 1% to 12% of its work.
+
+    *Measured*, main before this change against after, each chunk of the
+    corpus run on both in turn on a machine doing other work (times as
+    proportions); 0.2.3 from the same corpora run on its own. "Seasons"
+    and "round robins" are those of decision 99.
+
+    | Requests | Budget | Version | Placed | Gap slots | Late starts | Median / 90th percentile / slowest, ms |
+    |---|---|---|---|---|---|---|
+    | Scattered | default | 0.2.3 | 53,002 of 53,744 | 888 | 1,115 | 45 / 231 / 324 |
+    | Scattered | default | before | 53,368 | 414 | 912 | 209 / 939 / 1,866 |
+    | Scattered | default | after | 53,552 | 346 | 800 | 211 / 1,518 / 2,794 |
+    | Scattered | 20,000 | 0.2.3 | 53,001 | 894 | 1,102 | 35 / 148 / 243 |
+    | Scattered | 20,000 | before | 52,816 | 733 | 1,293 | 51 / 137 / 247 |
+    | Scattered | 20,000 | after | 53,317 | 508 | 998 | 56 / 205 / 556 |
+    | Scattered | 2,000 | 0.2.3 | 52,637 | 1,048 | 1,330 | 24 / 53 / 124 |
+    | Scattered | 2,000 | before | 52,027 | 1,137 | 1,673 | 25 / 48 / 81 |
+    | Scattered | 2,000 | after | 52,971 | 757 | 1,182 | 29 / 69 / 112 |
+    | Seasons | default | before and after | 75,936 of 75,936 | 0 | 6 | 25 / 139 / 902 and 27 / 149 / 811 |
+    | Seasons | 20,000 | before | 75,887 | 89 | 251 | 27 / 219 / 805 |
+    | Seasons | 20,000 | after | 75,934 | 89 | 234 | 28 / 181 / 905 |
+    | Seasons | 2,000 | before | 75,543 | 398 | 701 | 33 / 110 / 226 |
+    | Seasons | 2,000 | after | 75,929 | 368 | 572 | 29 / 124 / 444 |
+    | Round robins | each | before and after | 13,776 of 13,776 | 20, 34 and 57 | 344, 349 and 352 | the same |
+
+    No request of these places an event fewer than before at any of the
+    three budgets, and none has more gap slots with as many placed. At the
+    default budget 54 scattered requests place more, and no request of the
+    corpus places fewer than 0.2.3, where four did; the seasons, the
+    seasons with a place to spare and the round robins come back the same
+    in every assignment. At 20,000 and 2,000 steps the corpus places more
+    than 0.2.3 in total (11 and 25 requests place fewer than 0.2.3 did at
+    that budget), and at 5,000, 10,000, 50,000 and 100,000 steps too
+    (53,028, 53,133, 53,457 and 53,520 against 52,867, 52,986, 52,999 and
+    53,002). The budget flag changes on no request of these at the three budgets.
+
+    *Below the default, a gap slot more* (found in review). On another
+    corpus, of 140 round robins of 10 to 40 with an eighth to a half of
+    their events pinned at random on sessions of two to four slots, a
+    round to a slot, at 300, 2,000, 5,000, 10,000, 20,000, 50,000 and
+    100,000 steps and the default, no request places an event fewer, and
+    three of the 980 below the default place as many with more gap slots,
+    each with the budget reported stopped both times: one at 20,000 steps
+    (4 against 3) and two at 10,000 (22 against 17, 5 against 4). Against
+    them, 415 of the 980 rank better, and the corpus has fewer gap slots
+    at every budget. The pass is the cause only at one remove: the planned
+    schedule, or the third, now places every event, so it is the one the
+    search for fewer gap slots starts from, or the fifth schedule, which
+    is made only below the ceiling, is not made, and the schedule it
+    would have given had fewer gap slots. Making the fifth schedule also
+    where the schedule in hand has a gap brought back one of the three and
+    not the other two, so it was not taken. The repack before this change
+    was not monotone in the budget either (the request at 20,000 steps has
+    4 gap slots at 25,000 steps and 6 at the default, before and after).
+
+    *Still short* (#162). Time: the scattered requests below the ceiling
+    now spend a second work limit, so their 90th percentile and slowest
+    repack at the default budget are about half as long again as before,
+    and several times 0.2.3's. The first pass's work on paths that fail
+    is the cause, and cutting it short changes where the first pass ends,
+    which placed fewer events on 9 requests; a search that finds the same
+    paths for less work is what is left to do.
+
 ## The first choice's tie-breaks (0.5.0)
 
-101. **The first choice breaks ties as the later ones do, except that
+102. **The first choice breaks ties as the later ones do, except that
     nothing ranked after gap slots decides it between two schedules with
     a gap.** (#277) With gap slots first, the choice between the planned
     schedule and the rounds as laid out (`CandidateChooser::opening()`)
