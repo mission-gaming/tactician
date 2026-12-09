@@ -365,7 +365,11 @@ nothing of the run is kept but the violations it recorded, which
   constraint rejects whatever the roles is read by the failure of the
   search of first-leg roles only, and is not taken once that failure is
   described, although a backtracking search after it searches roles
-  within the rule as well. The failure of the backtracking search ends
+  within the rule as well. Everything else is still taken after that
+  failure: what the backtracking search after it records, and the
+  cut-short flag where the allowance keeps that search from running,
+  which `fallbackReason()` reads: it makes the reason
+  `balanced_roles_rejected`. The failure of the backtracking search ends
   the attempt, and the ledger takes nothing after it. What the search of
   first-leg roles spent is counted from the events it was handed
   (`roleSearchAttempts()`), not as the allowance less what it left, which
