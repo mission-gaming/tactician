@@ -69,6 +69,11 @@ use MissionGaming\Tactician\LegStrategies\LegStrategyInterface;
  * states a rule is asked again whenever the search comes forward to the
  * event, because the first-leg event it derives from may have changed.
  *
+ * The context each event is put to the constraints with comes from
+ * LegRoleSearchContexts, which keeps a bounded number of them and builds
+ * the others again when the search goes back to them, so that the memory of
+ * a search grows with its events and not with their square.
+ *
  * Two bounds stop a search, and a search that a bound stopped says so
  * (wasStoppedByABound()): it has not shown that no roles exist.
  *
@@ -204,7 +209,7 @@ final class LegRoleSearch
             }
         }
 
-        $contexts = [$context];
+        $contexts = new LegRoleSearchContexts($context, $slots, $this->contextHoldsOwnRound);
         /** @var array<int, list<Event>> $candidates */
         $candidates = [];
         /** @var array<int, int> $tried */
@@ -221,7 +226,7 @@ final class LegRoleSearch
 
         while ($index < $slotCount) {
             $slot = $slots[$index];
-            $slotContext = $contexts[$index];
+            $slotContext = $contexts->at($index, $placed);
 
             if (!isset($candidates[$index])) {
                 $slotCandidates = $this->candidates($slot, $slotContext, $placed);
@@ -281,9 +286,6 @@ final class LegRoleSearch
             if ($accepted instanceof Event) {
                 $placed[$index] = $accepted;
                 ++$index;
-                if ($index < $slotCount) {
-                    $contexts[$index] = $this->contextAfter($slots, $index, $slotContext, $placed);
-                }
 
                 continue;
             }
@@ -343,6 +345,8 @@ final class LegRoleSearch
             if ($index < 0) {
                 return null;
             }
+
+            $contexts->goBackTo($index);
         }
 
         return array_slice($placed, 0, $slotCount);
@@ -558,30 +562,5 @@ final class LegRoleSearch
         }
 
         return $byParticipant;
-    }
-
-    /**
-     * The context of the slot at $index, once the slot before it is placed.
-     *
-     * @param list<array{leg: int, round: int, pairing: array<Participant>, event?: Event, source?: int, fixed?: bool}> $slots
-     * @param SchedulingContext $previousContext The context of the slot before
-     * @param array<int, Event> $placed
-     */
-    private function contextAfter(array $slots, int $index, SchedulingContext $previousContext, array $placed): SchedulingContext
-    {
-        $previous = $slots[$index - 1];
-        $context = $previousContext;
-
-        if ($this->contextHoldsOwnRound) {
-            $context = $context->withEvents([$placed[$index - 1]]);
-        } elseif ($slots[$index]['round'] !== $previous['round']) {
-            $roundEvents = [];
-            for ($earlier = $index - 1; $earlier >= 0 && $slots[$earlier]['round'] === $previous['round']; --$earlier) {
-                $roundEvents[] = $placed[$earlier];
-            }
-            $context = $context->withEvents(array_reverse($roundEvents));
-        }
-
-        return $slots[$index]['leg'] === $previous['leg'] ? $context : $context->withNextLeg();
     }
 }

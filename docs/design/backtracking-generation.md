@@ -255,19 +255,10 @@ that satisfies them without a search. The role search starts from the roles
 it is handed and changes as few as it must, from the last event back, which
 is a poor way to reach a leg whose roles differ in most places.
 
-**Memory.** A role search keeps the context of every event it has placed,
-to go back to: one for each round without backtracking, and one for each
-event with it, each holding the events before it. Memory therefore grows
-with the square of the number of events, where generation without a role
-search keeps one context. Measured as PHP's peak allocation for a schedule
-that was found: four shuffled legs under a limit of two in a row take 16 MB
-for 24 participants, 52 MB for 40 and 120 MB for 56 (6 MB for 40 with
-no constraints); four repeated legs under the same limit with
-backtracking take 32 MB for 24 participants and 84 MB for 32. Nothing
-bounds this but the size of the schedule, and PHP's memory limit ends a
-process that exceeds it with an error no caller can catch: a very large
-field with several legs and a role constraint needs a limit that allows
-for it.
+**Memory.** A role search keeps a bounded number of contexts, so its memory
+grows with the number of events: see [The contexts of a role
+search](#the-contexts-of-a-role-search). Until 0.5.0 it kept the context of
+every event it had placed and grew with their square.
 
 A search that a bound stopped says so in the exception message, and does
 not say that no roles exist. A backtracking search that spent its budget
@@ -374,3 +365,85 @@ nothing of the run is kept but the violations it recorded, which
   layouts, the violations and the analysis of a failure, and splitting
   them is a larger change than holding their state in one place, which
   is what the follow-ups (#156, #185) need.
+
+## The contexts of a role search
+
+Since 0.5.0 (#156) a role search keeps a bounded number of the contexts
+it puts events to the constraints with, and its memory grows with the
+number of events. Until then it kept the context of every slot on its path,
+to go back to: one for each round in the searches of the circle layout
+(whose context holds the earlier rounds), one for each event in the
+backtracking search (whose context holds the event's own round as well),
+each with its own list of the events before it and its own lookup maps.
+Memory grew with the square of the events, and nothing bounded it but the
+size of the schedule: PHP's memory limit ends a process that reaches it
+with an error no caller can catch, where every other bound of generation is
+a count that fails with `IncompleteScheduleException`.
+
+- **Keep a few, build the rest again.** The context of a slot is a
+  function of the slots and of the events placed before it: the start
+  context's events, then the first k placed events (k is the slot's index
+  where the context holds the slot's own round, and the index of the first
+  slot of its round where it holds the earlier rounds only), and the start
+  context's leg moved on once for every change of leg up to the slot.
+  `LegRoleSearchContexts` keeps one checkpoint for each quarter of the
+  placed events, the start context the first of them (`CHECKPOINTS`), and
+  the four contexts made last (`RECENT`); any other context is built again, in one step, from the
+  latest one kept before it: one copy of its event list with the events
+  between appended, whose lookup maps take over the kept context's and add
+  those events only. That costs about what one step forward costs, which
+  already copies the event list. Going back a few events finds its context
+  among the recent ones; going back further, to an event of the same
+  participants a round or more back, builds it again, most often from a
+  checkpoint. In sixty round robin requests of the kind compared below,
+  about two in five returns to an earlier event found its context kept,
+  and a rebuild appended 28 events on average. Memory is at most eight contexts. Two and
+  two, four and four, and eight and eight took the same time on the
+  measurements below; four shuffled legs of 56 took 18, 20 and 28 MB.
+- **The same context, so the same output.** A context built again holds
+  the same events, in the same order under the same keys, and the same leg
+  as the one it replaces, and its lookups answer the same; the search asks
+  the constraints and the leg strategy the same questions in the same order
+  and gets the same answers. No schedule, failure, message or draw changed:
+  the golden fixtures are unchanged, and the code before the change (main
+  at `79a0f25`) and the change were compared on 1,600 round robin requests that exercise every role search
+  (4 to 40 participants, one to four mirrored, repeated and shuffled legs,
+  limits on runs and on totals alone, together and beside closures, with
+  and without backtracking, under every role assignment, with and without
+  a seeded randomizer): the same schedule JSON, exception class and
+  message, metadata and next draw in every one.
+- **Measured** (PHP 8.5, no OPcache, PHP's peak allocation for a schedule
+  that was found; four legs under a limit of two in a row):
+
+  | Schedule | Before | After |
+  |----------|--------|-------|
+  | Shuffled legs, 24 participants | 14 MB, 0.06 s | 6 MB, 0.05 s |
+  | Shuffled legs, 40 participants | 50 MB, 0.24 s | 12 MB, 0.22 s |
+  | Shuffled legs, 56 participants | 120 MB, 0.77 s | 20 MB, 0.73 s |
+  | Repeated legs, backtracking, round-parity roles, 24 participants | 32 MB, 3.6 s | 6 MB, 3.7 s |
+  | Repeated legs, backtracking, round-parity roles, 32 participants | 82 MB, 7.1 s | 14 MB, 7.1 s |
+  | No constraint, 24, 40 and 56 participants | 4, 4 and 6 MB; 0.01 s | the same |
+
+  What is left grows with the events: the events themselves, the roles
+  tried for each slot, and the eight contexts.
+  `tests/Unit/Scheduling/LegRoleSearchContextsTest.php` holds a search of
+  twice the field (four times the events) to less than 1.5 times four times
+  the memory, in both kinds of context (3.6 to 3.9 times measured); with a
+  context for every slot it took 10.6 and 8.2 times.
+- **Rejected alternatives.** A bound on memory that fails with
+  `IncompleteScheduleException`: it would fail schedules that are found
+  today, and memory is not a count the library can hold steady across
+  machines and PHP versions. Building every context again from the start
+  context on going back: one copy of the event list as well, but the
+  lookup maps built again from every placed event, for every far jump; the
+  checkpoints bound that to a part of the events. Checkpoints spaced
+  geometrically behind the current slot, dense near it: fewer rebuilds,
+  but a number of contexts that grows with the logarithm of the slots, so
+  memory that is not linear. An undo log on one context changed in place:
+  `SchedulingContext` is an immutable public type that a constraint may
+  hold, the failure reports keep the context of the furthest rejection,
+  and a context that changes under a constraint would be a change of
+  contract. Sharing one event list between the contexts: a context hands
+  out its events as a PHP array, which cannot share a prefix with another,
+  so it would need a different `SchedulingContext`, for a cost that the
+  checkpoints already remove.
