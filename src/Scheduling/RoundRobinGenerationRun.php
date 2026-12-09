@@ -334,7 +334,7 @@ final class RoundRobinGenerationRun
                 }
             }
 
-            $ledger->recordBacktrackingSearchBegun();
+            $ledger->recordBacktrackingSearchBegun($stepBudget);
 
             return $this->generateWithBacktracking($strategy, $failure, $roleAssignment, $rule, $stepBudget);
         }
@@ -770,17 +770,13 @@ final class RoundRobinGenerationRun
         $layouts = min(count($participants), RoundRobinSearchLedger::MAX_GENERATION_ATTEMPTS);
         $roundsPerLeg = $plan->getRoundsPerLeg();
         $legs = $plan->getLegs();
-        $allowance = ['rejections' => LegRoleSearch::REJECTION_LIMIT, 'attempts' => RoundRobinSearchLedger::ROLE_SEARCH_ATTEMPTS];
-        $left = $ledger->left();
-        if ($left !== null) {
-            // A schedule is in hand: the search has what is left of the
-            // events that may still be put to the constraints
-            $allowance['attempts'] = min($allowance['attempts'], $left);
-            if ($allowance['attempts'] <= 0) {
-                $ledger->cutShort();
+        // Where a schedule is in hand, the search has what is left of the
+        // events that may still be put to the constraints, if that is less
+        $allowance = ['rejections' => LegRoleSearch::REJECTION_LIMIT, 'attempts' => $ledger->roleSearchAttempts()];
+        if ($allowance['attempts'] <= 0) {
+            $ledger->cutShort();
 
-                throw $greedyFailure;
-            }
+            throw $greedyFailure;
         }
         $stoppedAtABound = false;
 

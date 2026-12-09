@@ -160,6 +160,130 @@ describe('RoundRobinSearchLedger', function (): void {
         expect($cutShort->fallbackReason())->toBe(RoleFallback::BalancedRolesRejected);
     });
 
+    // A role search that ran out of the steps the generator gave it is a
+    // step budget spent, and the generator says so too: the ledger records
+    // it as one fact, when the role search ends
+    it('records a role search out of steps as the step budget spent', function (): void {
+        $outOfSteps = new RoundRobinSearchLedger();
+        $outOfSteps->recordLayoutRoleSearch(true, true);
+        expect($outOfSteps->backtrackingStoppedShort())->toBeTrue();
+        $outOfSteps->recordBacktrackingSearchEnd(true, 1);
+        $message = $outOfSteps->describeBacktrackingFailure(new MirroredLegStrategy(), new RoundParityRoleAssignment(), false);
+        expect($message)->toStartWith('Backtracking search exhausted its step budget (200000 pairing attempts)')
+            ->and($message)->not->toContain('is unsatisfiable');
+
+        // The generator's word for it stands where no role search ran out
+        $stoppedAtItsLimit = new RoundRobinSearchLedger();
+        $stoppedAtItsLimit->recordLayoutRoleSearch(true, false);
+        $stoppedAtItsLimit->recordBacktrackingSearchEnd(true, 1);
+        expect($stoppedAtItsLimit->backtrackingStoppedShort())->toBeTrue();
+
+        $nothing = new RoundRobinSearchLedger();
+        $nothing->recordLayoutRoleSearch(false, false);
+        $nothing->recordBacktrackingSearchEnd(false, 1);
+        expect($nothing->backtrackingStoppedShort())->toBeFalse();
+    });
+
+    // Under the allowance of a schedule in hand the searches have fewer
+    // events than their own bounds, and a failure states those
+    it('states the bound in force in the failure of a search', function (): void {
+        $unbounded = new RoundRobinSearchLedger();
+        expect($unbounded->roleSearchAttempts())->toBe(RoundRobinSearchLedger::ROLE_SEARCH_ATTEMPTS);
+        $unbounded->recordSearchEnd(true);
+        expect($unbounded->describeFirstLegRoleSearchFailure(4, new BalancedRoleAssignment()))
+            ->toContain('or 200000 events put to the constraints, over all the layouts');
+
+        $inHand = new RoundRobinSearchLedger(RoundRobinSearchLedger::ROLE_SEARCH_ATTEMPTS_WITH_A_SCHEDULE_IN_HAND, 1_000);
+        expect($inHand->roleSearchAttempts())->toBe(3_000);
+        $inHand->recordSearchEnd(true);
+        $message = $inHand->describeFirstLegRoleSearchFailure(4, new BalancedRoleAssignment());
+        expect($message)->toContain('or 3000 events put to the constraints, over all the layouts')
+            ->and($message)->not->toContain('200000');
+
+        $spent = new RoundRobinSearchLedger(4_000, 4_500);
+        expect($spent->roleSearchAttempts())->toBe(-500);
+
+        $backtracking = new RoundRobinSearchLedger(4_000, 1_500, true);
+        $backtracking->recordBacktrackingSearchBegun(2_500);
+        expect($backtracking->backtrackingSearchRan())->toBeTrue();
+        $backtracking->recordBacktrackingSearchEnd(true, 0);
+        $message = $backtracking->describeBacktrackingFailure(new MirroredLegStrategy(), new BalancedRoleAssignment(), true);
+        expect($message)->toStartWith('Backtracking search exhausted its step budget (2500 pairing attempts)')
+            ->and($message)->not->toContain('200000');
+
+        $searched = new RoundRobinSearchLedger(4_000, 1_500, true);
+        $searched->recordBacktrackingSearchBegun(2_500);
+        $searched->recordLayoutRoleSearch(true, true);
+        $searched->recordLayoutRoleSearch(false, false);
+        $searched->recordBacktrackingSearchEnd(true, 2);
+        expect($searched->describeBacktrackingFailure(new MirroredLegStrategy(), new BalancedRoleAssignment(), true))
+            ->toStartWith('Backtracking search exhausted its step budget (2500 pairing attempts) without finding a complete schedule. It tried 2 round decompositions');
+    });
+
+    it('takes nothing recorded after the failure that reads it is described', function (): void {
+        // The count of layouts rejected whatever the roles is read by the
+        // failure of the search of first-leg roles only
+        $firstLeg = new RoundRobinSearchLedger(4_000);
+        $firstLeg->recordLayoutRejectedWhateverTheRoles();
+        $firstLeg->describeFirstLegRoleSearchFailure(2, new BalancedRoleAssignment());
+        $firstLeg->recordLayoutRejectedWhateverTheRoles();
+        expect($firstLeg->layoutsRejectedWhateverTheRoles())->toBe(1);
+        // What decides the reason of a fall-back is still taken after it
+        $firstLeg->cutShort();
+        expect($firstLeg->wasCutShort())->toBeTrue()
+            ->and($firstLeg->fallbackReason())->toBe(RoleFallback::BalancedRolesRejected);
+
+        // The failure of the backtracking search ends the attempt
+        $ended = new RoundRobinSearchLedger(4_000, 0, true);
+        $ended->recordBacktrackingSearchBegun(4_000);
+        $ended->recordBacktrackingSearchEnd(false, 1);
+        $before = $ended->describeBacktrackingFailure(new MirroredLegStrategy(), new RoundParityRoleAssignment(), false);
+        $ended->cutShort();
+        $ended->recordSearchEnd(true);
+        $ended->spend(10);
+        $ended->recordLayoutRoleSearch(true, true);
+        $ended->recordLayoutRoleSearch(true, false);
+        $ended->recordRolesRefused();
+        $ended->recordLayoutRejectedWhateverTheRoles();
+        $ended->recordBacktrackingSearchEnd(true, 5);
+        $ended->recordBacktrackingSearchBegun(1);
+        $ended->roleSearchAttempts();
+        $ended->leave(0);
+
+        expect($ended->wasCutShort())->toBeFalse()
+            ->and($ended->stoppedAtABound())->toBeFalse()
+            ->and($ended->spent())->toBe(0)
+            ->and($ended->layoutsRejectedWhateverTheRoles())->toBe(0)
+            ->and($ended->backtrackingStoppedShort())->toBeFalse()
+            ->and($ended->fallbackReason())->toBe(RoleFallback::NoBalancedRoles)
+            ->and($ended->describeBacktrackingFailure(new MirroredLegStrategy(), new RoundParityRoleAssignment(), false))->toBe($before);
+    });
+
+    // What a search spent is what it left of the events it was handed, and
+    // not the allowance less what it left: the two differ where the search
+    // was handed less than what was left of the allowance
+    it('counts the events a search spent from what it was handed', function (): void {
+        $large = new RoundRobinSearchLedger(RoundRobinSearchLedger::ROLE_SEARCH_ATTEMPTS * 2, 1_000);
+        expect($large->roleSearchAttempts())->toBe(RoundRobinSearchLedger::ROLE_SEARCH_ATTEMPTS);
+        $large->leave(RoundRobinSearchLedger::ROLE_SEARCH_ATTEMPTS - 700);
+        expect($large->spent())->toBe(1_700)
+            ->and($large->left())->toBe((RoundRobinSearchLedger::ROLE_SEARCH_ATTEMPTS * 2) - 1_700);
+
+        // Under the allowance of a schedule in hand the search is handed
+        // all that is left, and the two agree
+        $inHand = new RoundRobinSearchLedger(4_000, 1_000);
+        $handed = $inHand->roleSearchAttempts();
+        $inHand->leave($handed - 2_500);
+        expect($inHand->spent())->toBe(3_500)
+            ->and($inHand->left())->toBe(500);
+
+        // Without an allowance there is nothing to count against
+        $unbounded = new RoundRobinSearchLedger();
+        $unbounded->roleSearchAttempts();
+        $unbounded->leave(5);
+        expect($unbounded->spent())->toBe(0);
+    });
+
     it('starts every attempt with nothing recorded', function (): void {
         $ledger = new RoundRobinSearchLedger();
 
