@@ -86,7 +86,10 @@ describe('A repack', function (): void {
     it('can have a producer switched off, and needs the rounds laid on the positions with room for a season with its first rounds pinned', function (): void {
         // Six participants, the first two rounds pinned in the first two
         // slots of two sessions of three: the first layout counts those
-        // full slots among its rounds and has too few left for the rest
+        // full slots among its rounds and has too few left for the rest.
+        // The planned schedule still places every event, but has two
+        // participants start the second session late; only the rounds laid
+        // on the positions with room place everything with no violation
         $request = seasonWithItsFirstRoundsPinned(6, 2, 2, 3);
 
         $all = new ScheduleRepacker()->repack($request);
@@ -95,7 +98,8 @@ describe('A repack', function (): void {
         expect($all->isClean())->toBeTrue()
             ->and($all->getUnplaced())->toBe([])
             ->and($without->getUnplaced())->toBe([])
-            ->and($without->isClean())->toBeFalse();
+            ->and($without->getContiguityBrokenViolations())->toBe([])
+            ->and($without->getLateStartViolations())->not->toBe([]);
     });
 
     it('accounts for every event with only the planned schedule made', function (RepackOptions $options): void {
