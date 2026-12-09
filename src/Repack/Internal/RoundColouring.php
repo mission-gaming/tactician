@@ -56,18 +56,20 @@ namespace MissionGaming\Tactician\Repack\Internal;
  * direct moves make of the events: still an order made from the request
  * alone.
  *
- * Asked to lay the rounds on the positions with room only, it leaves out
- * every position its pins fill (they hold no event of a round, so they
- * are not counted among the rounds either), and the rounds are that many
- * of the positions that have room, in grid order; what is left over is
- * then searched for first on the grid up to the last of them. Where the
- * first rounds of a season are pinned in order, the positions they fill
- * are the first positions of the grid, and a layout that counts them
- * among its rounds has too few rounds to hold the events. The repacker
- * asks for both (see ScheduleRepacker::solve()): the order comes from the
- * first, and the second is a schedule it may keep where it is better.
- * Where no position is full of pins the two are the same
- * (RepackProblem::fillsAPosition()).
+ * Asked to lay the rounds on the positions an event can take only, it
+ * leaves out every position its pins close (RepackProblem::closedPositions():
+ * those the pins fill, and those where every event has a participant
+ * pinned; they hold no event of a round, so they are not counted among
+ * the rounds either), and the rounds are that many of the other
+ * positions, in grid order; what is left over is then searched for first
+ * on the grid up to the last of them. Where the first rounds of a season
+ * are pinned in order, the positions they close are the first positions
+ * of the grid, and a layout that counts them among its rounds has too few
+ * rounds to hold the events. The repacker asks for both (see
+ * ScheduleRepacker::solve()): the order comes from the first, and the
+ * second is a schedule it may keep where it is better, and the one it
+ * tries first for a request with no objective. Where the pins close no
+ * position the two are the same (RepackProblem::closesAPosition()).
  *
  * @internal
  */
@@ -78,8 +80,8 @@ final class RoundColouring
      * @param StepBudget $budget The steps of the search (the effort's layout allowance, steps that do
      *                           not run out) and the share of its work limit; it records a search
      *                           that a smaller limit stopped
-     * @param bool $onPositionsWithRoom Lay the rounds on the positions that have room once the pins
-     *                                  are counted, and on no position its pins fill
+     * @param bool $onPositionsWithRoom Lay the rounds on the positions an event can take once the
+     *                                  pins are counted, and on no position its pins close
      *
      * @return array<int, array{int, int}> Event index => [session, slot] of its round's position, in
      *                                     ascending event index order; an event the rounds could not
@@ -115,8 +117,9 @@ final class RoundColouring
         }
         /** @var list<int> $usable The positions the rounds may be laid on, in grid order */
         $usable = [];
-        foreach ($room as $index => $places) {
-            if ($places > 0 || !$onPositionsWithRoom) {
+        $closed = $onPositionsWithRoom ? $problem->closedPositions() : [];
+        foreach (array_keys($room) as $index) {
+            if (!isset($closed[$index])) {
                 $usable[] = $index;
             }
         }

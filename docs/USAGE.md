@@ -6684,12 +6684,19 @@ nothing more.
 
 A season in progress is usually handed over with the rounds already
 played pinned where they were played, the first sessions of the grid,
-and those positions are full. Where the result still leaves an event
-unplaced or a gap and some position is full of pins, the repacker lays
-the rounds out once more on the positions with room only, and returns
-that fourth schedule on the same terms: on 160 seasons of 20 to 40
-participants with a fifth or a half of their rounds pinned in order it
-takes the gap slots from 244 to 6. A result that has late starts and
+and no other event can go there: every participant plays in each of
+those rounds, so the pins close the position whether or not its slot
+has places to spare. Where the result still leaves an event unplaced
+or a gap and the pins close some position, the repacker lays the rounds
+out once more on the positions with room only (those an event can still
+take), and returns that fourth schedule on the same terms: on 160
+seasons of 20 to 40 participants with a fifth or a half of their rounds
+pinned in order it takes the gap slots from 244 to 6. With no
+objective, that layout is made first, and where it places every event
+with no gap and no late start, which no other schedule can better, it
+is the outcome and nothing else is made: such a season takes about a
+third of the time it did before 0.5.0, and its budget is no
+longer reported stopped. A result that has late starts and
 nothing else to gain is offered that fourth schedule as well. With no
 objective, between two schedules as good by every other measure the one
 with fewer late starts is returned: on those seasons it takes the late

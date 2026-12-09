@@ -13,6 +13,53 @@ heading **Output change (fix)**.
 
 ## [Unreleased]
 
+### Output change (fix)
+
+- **A season with its first rounds pinned in order no longer spends its
+  budget on schedules that cannot gain anything** (#242). With no
+  objective, the repack now lays the rounds on the positions an event can
+  take before anything else, wherever the pins close a position, and where
+  that layout places every event with no gap slot and no late start it is
+  the outcome: no schedule can rank above it, so the planned schedule, whose
+  packing spent the whole first step budget on such seasons, and the other
+  schedules are not made. On 160 single and double round robins of 22 to 40
+  participants with a fifth or a half of their rounds pinned in order, every
+  event is placed with as many gap slots and late starts as before, no
+  budget is reported stopped where 26 were, and the median repack takes 21
+  ms where it took 60 (90th percentile 139 where 388; release 0.2.3 took 6
+  and 16). What a consumer sees: on 77 of those seasons the schedule
+  returned is another one with the same figures (every event placed, no gap
+  slot, no late start), and `isBudgetExhausted()` is false where it was
+  true. Where an objective acts, its steps start from the same schedule as
+  before, and such a layout is kept aside for their polish, which takes it
+  where it then ranks better. Nothing changes where the pins close no
+  position. Below the default budget the layout has its usual
+  share of its work limit, and a layout cut short there is reported as a
+  stopped search, as before.
+- **A pinned round closes its position whether or not its slot has places
+  to spare** (#242). The rounds were laid again on the positions with room
+  only where pins filled a position, so a season pinned in order on slots
+  with more places than a round fills (a spare pitch or court) was not
+  offered that layout, and its leftover events went into gaps and late
+  starts that 0.2.3 did not leave. A position is now closed where no
+  movable event can take it: the pins fill it, or every movable event has a
+  participant pinned there. On the 160 seasons above with one place to
+  spare in each slot, gap slots fall from 80 to 0, late starts from 644 to
+  6, and stopped budgets from 26 to 0, and no request places an event
+  fewer. Requests whose closed positions are all full of pins come out as
+  before.
+
+  For both: on #162's 200 round robins with scattered pins and on #224's 63
+  round robins, every assignment is the same as before, and the scattered
+  pins take about a fifth less time at the median (the last placement
+  step's check of a position is written out where it runs most; it
+  changes no answer). On 400 seasons in progress with current positions,
+  under no objective and four lists of objectives, no outcome is worse by
+  its own ranking at the default budget, at 2,000 or at 300 steps, and
+  144, 132 and 167 are better. The golden fixtures do not change. The design
+  note on schedule repacking has the decisions (96 to 99) and the
+  measurements.
+
 ### Changed
 
 - The roadmap's known limitations of the repack say where the remaining
