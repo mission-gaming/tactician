@@ -7,6 +7,7 @@ use Rector\DeadCode\Rector\Cast\RecastingRemovalRector;
 use Rector\DeadCode\Rector\Concat\RemoveConcatAutocastRector;
 use Rector\DeadCode\Rector\MethodCall\RemoveNullArgOnNullDefaultParamRector;
 use Rector\DeadCode\Rector\MethodCall\RemoveNullNamedArgOnNullDefaultParamRector;
+use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Rector\Php83\Rector\ClassConst\AddTypeToConstRector;
 use Rector\Php84\Rector\Foreach_\ForeachToArrayAnyRector;
@@ -51,6 +52,15 @@ return RectorConfig::configure()
         // slower, and generation asks it for every candidate event.
         ForeachToArrayAnyRector::class => [
             __DIR__ . '/src/DTO/Event.php',
+        ],
+        // These name class members in strings on purpose: the pinned list of
+        // deprecated members is one string per member, and the mutator
+        // constants are looked up by a name built at run time. Rector 2.9.3
+        // rewrites the class part of such a string into `::class`
+        // concatenation, which splits one name in two.
+        StringClassNameToClassConstantRector::class => [
+            __DIR__ . '/tests/Feature/CiConfigurationTest.php',
+            __DIR__ . '/tests/Feature/DeprecationsTest.php',
         ],
         // The dead code rules below remove what is written on purpose.
         // Trusts a declared return type and drops the cast that PHPStan
