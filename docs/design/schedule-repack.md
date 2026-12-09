@@ -3014,10 +3014,12 @@ made to stop spending their budget on schedules that could gain nothing
 
     The rule of the fourth and fifth schedules was tried on the third:
     what its search turned down was kept aside only where the third
-    schedule was kept. It was measured with the oracle of decision 101
-    against the code before that change, on the same 3,000 requests at
-    each of the default budget, 20,000, 2,000 and 300 steps, more than a third of
-    them under lists that name `FewestGapSlots` after other objectives
+    schedule was kept. It was measured twice. The first oracle ran it
+    against the code before decision 101 on 3,000 requests at each of
+    the default budget, 20,000, 2,000 and 300 steps (seasons with whole
+    first rounds pinned in order, scattered pins, seasons in progress, no
+    pins), more than a third of them under lists that name
+    `FewestGapSlots` after other objectives
     (no other request reaches the rule: with gap slots first the search
     is always taken and turns nothing down). 11,998 of the 12,000
     outcomes were the same. Two were worse by their own ranking, with as
@@ -3031,7 +3033,17 @@ made to stop spending their budget on schedules that could gain nothing
       FewestGapSlots, LeastChurn]`, with 19 where it had 17
 
     None was better. On the 4,000 runs of those lists, with decision 101
-    in place, the same two came out worse and nothing else changed. A
+    as first written in place, the same two came out worse and nothing
+    else changed. The second oracle, which shares no code with `src/` or
+    the tests, ran it on the 4,948 runs of decision 101's corpus whose
+    lists name `FewestGapSlots` after other objectives, against the code
+    before decision 101 and against decision 101 as it ships: on both, 39
+    outcomes were worse by their own ranking (17 at the default budget,
+    16 at 20,000 steps, 6 at 2,000, none at 300) and none better, all
+    with as many events placed, 7 of them on the list's first objective.
+    By the first figure they were worse on: gap slots ranked after
+    another objective in 7, moved events in 7, and lone
+    participant-sessions or idle sessions in the other 25. A
     schedule turned down by a losing third schedule
     is still a schedule of every event, and the polish can make it the
     best. Dropping it saves the polish of one schedule, which changed

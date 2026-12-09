@@ -194,7 +194,9 @@ heading **Output change (fix)**.
   schedules made apart below the default budget follow another rule. Giving
   the third schedule that rule was measured on 12,000 repacks at four
   budgets: two outcomes came out worse by their own ranking, one of them at
-  the default budget, and none better (decision 102). Documentation only.
+  the default budget, and none better. A second, independent measurement
+  found 39 of 4,948 worse, 17 at the default budget, and none better
+  (decision 102). Documentation only.
   No output and no public signature changes.
 
 ## [0.4.0] - 2026-11-30
