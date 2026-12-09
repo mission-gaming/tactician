@@ -138,8 +138,10 @@ use MissionGaming\Tactician\Repack\Internal\StepBudget;
  *
  * Where the options name an objective ahead of gap slots (by naming
  * RepackObjective::FewestGapSlots after it), the schedule made first is
- * the one of the request with no objective, made exactly as without one,
- * and it is the one no other may be worse than on events placed. Every
+ * the one of the request with no objective, made as without one but that
+ * late starts break none of its ties and, below the default budget, the
+ * fourth and the fifth schedule are kept only where they place more
+ * events, and it is the one no other may be worse than on events placed. Every
  * choice after it, inside the making of each further schedule as well,
  * is made on events placed and then on the figures in the order the
  * options rank them, and the search for fewer gap slots is kept only
@@ -151,7 +153,17 @@ use MissionGaming\Tactician\Repack\Internal\StepBudget;
  * two more; for the fewest moved events ahead of gap slots, the schedules
  * made around the events held in place are held to events placed and to
  * the figures before LeastChurn only, so no event is moved to close a
- * gap.
+ * gap. Where any choice made for the schedule made first was not the one
+ * the repack with no objective makes, that repack is made as well, on an
+ * effort of its own (as much again as the budget bounds), and returned
+ * where it ranks better on events placed and then the options' order:
+ * the outcome never ranks below the same request with no objective, at
+ * any budget, and a search the budget stopped in that repack is reported.
+ * It is made in the repacker's order of the events, so with LeastChurn
+ * and current positions it is that repack up to a symmetry of the
+ * request, whose moved events follow the ids: the outcome then ranks no
+ * lower on what the options rank before LeastChurn, and stays the same
+ * whatever the ids.
  *
  * Every outcome carries the figures a caller ranks outcomes by: unplaced
  * events, gap slots, lone-event sessions, lone participant-sessions, idle
@@ -281,7 +293,7 @@ final readonly class ScheduleRepacker
         // than on events placed, and, while gap slots rank first, on gap
         // slots. With an objective ahead of gap slots it is made exactly as
         // with no objective at all
-        [$positions, $unplaced, $capacityViolations, , $floorTurnedDown, $madeBy] = $this->solve(
+        [$positions, $unplaced, $capacityViolations, , $floorTurnedDown, $madeBy, $floorIsWithoutObjective] = $this->solve(
             array_keys($pairs),
             $problem,
             $indexed,
@@ -382,6 +394,55 @@ final readonly class ScheduleRepacker
             }
         }
 
+        // Where an objective ranks ahead of gap slots, the outcome ranks no
+        // lower on the list's order than the repack with no objective, at
+        // every budget: that repack is made on an effort of its own, as the
+        // same request with no objective is, and returned where it ranks
+        // better on events placed and then the list's order. The floor
+        // above is made as with no objective but for its ties and, below
+        // the default budget, the fourth and fifth schedules, and the steps
+        // after it can lose what the repack with no objective keeps
+        // (decision 104 of the design note). It is made in the repacker's
+        // order of the events, which with LeastChurn the current positions
+        // help to decide, so that the outcome stays the same whatever the
+        // ids. A search the budget stops in it is one the outcome reports,
+        // since a larger budget could make that repack the better one. It is
+        // not made where the floor made every choice as it makes them, since
+        // it is then the floor, which nothing returned ranks below, nor where
+        // the outcome leaves nothing out and every figure at zero, since
+        // nothing can rank better
+        $withoutObjective = null;
+        if (
+            !$gapSlotsFirst
+            && !$floorIsWithoutObjective
+            && $producers->runs(Producer::WithoutObjective)
+            && ($unplaced !== [] || array_sum($ranking->key($positions)) > 0)
+        ) {
+            $withoutObjective = RepackEffort::of($options->stepBudget);
+            [$alonePositions, $aloneUnplaced, $aloneViolations] = $this->solve(
+                array_keys($pairs),
+                $problem,
+                $indexed,
+                $options,
+                $withoutObjective,
+                $producers,
+                null,
+                null,
+                true,
+                true,
+                true,
+                true
+            );
+            if (
+                [count($aloneUnplaced), ...$ranking->key($alonePositions)]
+                < [count($unplaced), ...$ranking->key($positions)]
+            ) {
+                $positions = $alonePositions;
+                $unplaced = $aloneUnplaced;
+                $capacityViolations = $aloneViolations;
+            }
+        }
+
         usort(
             $unplaced,
             static fn(UnplacedEvent $x, UnplacedEvent $y): int => strcmp($x->getEventId(), $y->getEventId())
@@ -457,7 +518,7 @@ final readonly class ScheduleRepacker
             $assignments,
             $unplaced,
             $violations,
-            $effort->stopped(),
+            $effort->stopped() || ($withoutObjective?->stopped() ?? false),
             $metrics->loneEventSessions($positions),
             $metrics->idleSessions($positions),
             $movedIds,
@@ -1027,7 +1088,7 @@ final readonly class ScheduleRepacker
      *                                  the schedules made here, for the floor of a request whose
      *                                  outcome it is: no objective acts after it
      *
-     * @return array{array<int, array{int, int}>, list<UnplacedEvent>, array<RepackViolation>, array<int, int>, list<Candidate>, Producer}
+     * @return array{array<int, array{int, int}>, list<UnplacedEvent>, array<RepackViolation>, array<int, int>, list<Candidate>, Producer, bool}
      *         The positions by index into the events of $problem (ascending), the events of the subset with none and
      *         their reasons, the planner's capacity violations, the shortfall of every
      *         over-capacity participant by its index, the schedules of every event of the
@@ -1037,7 +1098,10 @@ final readonly class ScheduleRepacker
      *         no objective takes on its late starts; and, for the floor without
      *         $lateStartsBreakTies, the rounds laid on the positions with room where the schedule
      *         had late starts alone or where they leave nothing to gain (by index into the events
-     *         of $problem, ascending), and how the schedule returned was made
+     *         of $problem, ascending), how the schedule returned was made, and, for the floor of a
+     *         request with an objective ahead of gap slots, whether every choice made was the one
+     *         the repack with no objective makes, so that the schedule returned is that repack's
+     *         (false for every other call)
      */
     private function solve(
         array $subset,
@@ -1100,7 +1164,7 @@ final readonly class ScheduleRepacker
                     }
                     ksort($positions);
 
-                    return [$positions, [], [], [], [], Producer::FreePositionLayout];
+                    return [$positions, [], [], [], [], Producer::FreePositionLayout, false];
                 }
                 $keepLaidAside = true;
             }
@@ -1178,6 +1242,22 @@ final readonly class ScheduleRepacker
                 $score instanceof \Closure ? static fn(array $schedule): array => $score($asGiven($schedule)) : null,
                 $lateStartsBreakTies ? $figures->lateStarts(...) : null
             );
+        // For the floor of a request with an objective ahead of gap slots,
+        // the chooser of the repack with no objective, which breaks the
+        // ties of gap slots by late starts. Where that repack would make
+        // every choice below as this one makes it, the schedule returned is
+        // the one it returns, made on the same steps, and the repacker need
+        // not make it again (decision 104 of the design note). Where the
+        // rounds laid on the positions with room leave nothing to gain, it
+        // returned them above
+        $withoutObjective = $floor && !$gapSlotsFirst
+            ? CandidateChooser::gapSlotsFirst(
+                static fn(array $schedule): int => $figures->gapSlots($schedule),
+                null,
+                $figures->lateStarts(...)
+            )
+            : null;
+        $asWithoutObjective = $withoutObjective instanceof CandidateChooser && !$keepLaidAside;
         $searchesGaps = $searchGaps && $producers->runs(Producer::GapSearch);
         if ($keepLaidAside && $laidOnRoom !== null) {
             $inRoundOrder = array_flip($byRound);
@@ -1223,18 +1303,15 @@ final readonly class ScheduleRepacker
             // where it then ranks better, so that the outcome is not worse
             // by its own ranking than the repack with no objective
             // (decision 102 of the design note)
-            if ($floor && !$gapSlotsFirst) {
-                $onLateStarts = CandidateChooser::gapSlotsFirst(
-                    static fn(array $schedule): int => $figures->gapSlots($schedule),
-                    null,
-                    $figures->lateStarts(...)
-                );
+            if ($withoutObjective instanceof CandidateChooser) {
                 // The schedule held here takes the rounds only where they
                 // are better on events placed or gap slots, so that late
                 // starts can only have chosen the rounds
-                if ($held === $planned && $onLateStarts->opening($planned, $rounds) === $rounds) {
+                $theirs = $withoutObjective->opening($planned, $rounds);
+                if ($held === $planned && $theirs === $rounds) {
                     $chooser->setAside($rounds);
                 }
+                $asWithoutObjective = $asWithoutObjective && $theirs === $held;
             }
         }
 
@@ -1288,7 +1365,9 @@ final readonly class ScheduleRepacker
                 [$third, $turnedDown] = $this->fewerGapSlots($inRounds, $third, $effort, $chooser);
                 $chooser->setAside($turnedDown);
             }
-            if ($chooser->takes($third, $held)) {
+            $takesThird = $chooser->takes($third, $held);
+            $asWithoutObjective = $asWithoutObjective && $withoutObjective?->takes($third, $held) === $takesThird;
+            if ($takesThird) {
                 $held = $third;
                 $dropped = $otherDropped;
                 $plan = $otherPlan;
@@ -1361,25 +1440,27 @@ final readonly class ScheduleRepacker
             // it is not chosen here, since the steps of the objectives
             // start from the schedule chosen here and could end worse from
             // it, but handed to their polish as a schedule turned down,
-            // which takes it where it then ranks better
+            // which takes it where it then ranks better. The repack with no
+            // objective, whose late starts break ties, could take it here
             $chooser->setAside($free);
+            $asWithoutObjective = false;
         } elseif ($free !== null) {
             $heldGapSlots = $figures->gapSlots($held->positions);
-            if (
-                $searchesGaps
-                && (
-                    $chooser->prefers($free, $held)
-                    || (
-                        $gapSlotsFirst
-                        && $heldGapSlots > 0
-                        && count($free->left) <= count($held->left)
-                        && $figures->gapSlots($free->positions) <= $heldGapSlots
-                    )
-                )
-            ) {
+            // Whether the search runs where gap slots rank ahead of every
+            // objective and the schedule in hand has a gap (decision 100)
+            $tiesOnGapSlots = $heldGapSlots > 0
+                && count($free->left) <= count($held->left)
+                && $figures->gapSlots($free->positions) <= $heldGapSlots;
+            $searchesFree = $searchesGaps
+                && ($chooser->prefers($free, $held) || ($gapSlotsFirst && $tiesOnGapSlots));
+            $asWithoutObjective = $asWithoutObjective
+                && $searchesFree === ($searchesGaps && ($withoutObjective?->prefers($free, $held) || $tiesOnGapSlots));
+            if ($searchesFree) {
                 [$free, $extraTurnedDown] = $this->fewerGapSlots($inRounds, $free, $trial, $chooser);
             }
-            if ($chooser->takes($free, $held, $onlyMorePlaced)) {
+            $takesFree = $chooser->takes($free, $held, $onlyMorePlaced);
+            $asWithoutObjective = $asWithoutObjective && $withoutObjective?->takes($free, $held) === $takesFree;
+            if ($takesFree) {
                 $held = $free;
                 $extraKept = true;
             }
@@ -1416,7 +1497,9 @@ final readonly class ScheduleRepacker
                 $trial
             );
             $fifth = new Candidate($otherPositions, $otherLeft, Producer::ScrambledOrder);
-            if ($chooser->takes($fifth, $held, $onlyMorePlaced)) {
+            $takesFifth = $chooser->takes($fifth, $held, $onlyMorePlaced);
+            $asWithoutObjective = $asWithoutObjective && $withoutObjective?->takes($fifth, $held) === $takesFifth;
+            if ($takesFifth) {
                 $held = $fifth;
                 $dropped = $otherDropped;
                 $plan = $otherPlan;
@@ -1441,6 +1524,7 @@ final readonly class ScheduleRepacker
                 $chooser->turnedDown()
             ),
             $held->madeBy,
+            $asWithoutObjective,
         ];
     }
 

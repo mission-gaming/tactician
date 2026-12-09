@@ -34,7 +34,11 @@ use MissionGaming\Tactician\Serialization\PlainData;
  * events planned in a scrambled order) are made there on copies of what
  * each budget has left, whose steps are not taken from it, so that a
  * schedule that is not kept leaves the steps after it as many steps as
- * they would have without it. Where the schedule that comes
+ * they would have without it. Where an objective ranks ahead of gap
+ * slots, the repack with no objective can be made as well, on two
+ * budgets of its own, so such a repack can spend as much again (four
+ * times the budget at the default and above, eight below it): see
+ * ScheduleRepacker. Where the schedule that comes
  * of this places fewer events than could be placed, or has a gap, the
  * events are planned and packed once more in another order, on what the
  * two budgets have left and no more. When a budget runs out, the

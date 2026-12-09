@@ -44,4 +44,11 @@ enum Producer
 
     /** Single events moved where that serves an objective (ObjectivePolish) */
     case Polish;
+
+    /**
+     * The repack with no objective, made on an effort of its own, where an
+     * objective ranks ahead of gap slots: returned where it ranks better
+     * than what the objectives made.
+     */
+    case WithoutObjective;
 }
