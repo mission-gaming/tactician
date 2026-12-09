@@ -124,7 +124,7 @@ jobs:
           - shard: round robin engine
             path: src/Scheduling/RoundRobinEngine.php
           - shard: round robin role search
-            path: src/Scheduling/LegRoleSearch.php
+            path: src/Scheduling/LegRoleSearch.php,src/Scheduling/LegRoleSearchContexts.php
           - shard: pot draw and context
             path: src/Scheduling/PotDrawScheduler.php,src/Scheduling/PotDrawOptions.php,src/Scheduling/SchedulingContext.php,src/Scheduling/EventIndex.php
           - shard: Swiss and backtracking

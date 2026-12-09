@@ -171,6 +171,9 @@ describe('every type in src/', function () use ($policy, $sourceFiles, $sourceTy
             'Scheduling\EliminationBracketSupport',
             'Scheduling\EventIndex',
             'Scheduling\LegRoleSearch',
+            // New in 0.5.0 and never public: the contexts one role search
+            // keeps to go back to (#156)
+            'Scheduling\LegRoleSearchContexts',
             'Scheduling\PerfectMatching',
             // New in 0.5.0 and never public: the state of one round robin
             // schedule() call, and the ledger of each of its attempts

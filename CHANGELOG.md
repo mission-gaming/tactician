@@ -15,6 +15,16 @@ heading **Output change (fix)**.
 
 ### Changed
 
+- A role search of a round robin uses memory in proportion to its events,
+  not to their square (#156). It keeps at most eight of the contexts it
+  puts events to the constraints with (`Scheduling\LegRoleSearchContexts`,
+  internal) and builds any other again from the latest one kept when it
+  goes back; four shuffled legs of 56 participants under a limit of two
+  same-role events in a row took 120 MB and now take 20 MB, and four
+  repeated legs of 32 with backtracking 82 MB and now 14 MB, in the same
+  time. The design note on backtracking generation says why ("The
+  contexts of a role search").
+  No output and no public signature changes.
 - The roadmap's known limitations of the repack say where the remaining
   work is planned now that 0.5.0, 0.6.0 and 1.1.0 sit between 0.4.0 and
   1.0.0: the scattered-pins shortfall (#162) and the time of seasons with
