@@ -103,9 +103,44 @@ final class RoundRobinSearchLedger
     private int $layoutsRejectedWhateverTheRoles = 0;
 
     /**
-     * Whether the backtracking generator spent its step budget.
+     * Whether the backtracking search spent its step budget: the generator
+     * says so when the search ends, and a role search that ran out of the
+     * steps the generator gave it is the same fact, recorded when that
+     * role search ends (recordLayoutRoleSearch()).
      */
     private bool $stepBudgetSpent = false;
+
+    /**
+     * The step budget of the backtracking search: the generator's, or less
+     * where the allowance has less left (recordBacktrackingSearchBegun()).
+     */
+    private int $stepBudget = BacktrackingRoundRobinGenerator::STEP_BUDGET;
+
+    /**
+     * The events the search of first-leg roles within a rule may put to
+     * the constraints: ROLE_SEARCH_ATTEMPTS, or less where the allowance
+     * has less left (roleSearchAttempts()).
+     */
+    private int $roleSearchAttempts = self::ROLE_SEARCH_ATTEMPTS;
+
+    /**
+     * The events last handed to a search by roleSearchAttempts(), until
+     * the search says what it left of them (leave()).
+     */
+    private ?int $handedToASearch = null;
+
+    /**
+     * Whether the failure of the search of first-leg roles within a rule
+     * has been described: the count of layouts rejected whatever the
+     * roles, which only that failure reads, is no longer taken.
+     */
+    private bool $firstLegRoleSearchDescribed = false;
+
+    /**
+     * Whether the failure of the backtracking search has been described,
+     * which ends the attempt: nothing recorded after it is taken.
+     */
+    private bool $ended = false;
 
     /**
      * First legs whose roles the backtracking search went through; 0 when
@@ -175,18 +210,48 @@ final class RoundRobinSearchLedger
      */
     public function spend(int $events = 1): void
     {
+        if ($this->ended) {
+            return;
+        }
+
         $this->spent += $events;
     }
 
     /**
-     * Count what a search spent by what it left of the allowance: the
-     * events spent become the allowance less what is left.
+     * The events the search of first-leg roles within a rule may put to
+     * the constraints: ROLE_SEARCH_ATTEMPTS, or what is left of the
+     * allowance where that is less (zero or below when nothing is left).
+     * They are handed to the search: what it spent of them is counted when
+     * it says what it left (leave()), and its failure states them
+     * (describeFirstLegRoleSearchFailure()).
+     */
+    public function roleSearchAttempts(): int
+    {
+        $left = $this->left();
+        $attempts = $left === null ? self::ROLE_SEARCH_ATTEMPTS : min(self::ROLE_SEARCH_ATTEMPTS, $left);
+        if (!$this->ended) {
+            $this->roleSearchAttempts = $attempts;
+            $this->handedToASearch = $attempts;
+        }
+
+        return $attempts;
+    }
+
+    /**
+     * Count what a search spent by what it left of the events it was
+     * handed: those of roleSearchAttempts(), or, where none were handed
+     * from there, all that was left of the allowance. Nothing is counted
+     * without an allowance.
      */
     public function leave(int $left): void
     {
-        if ($this->allowance !== null) {
-            $this->spent = $this->allowance - $left;
+        $handed = $this->handedToASearch ?? $this->left();
+        $this->handedToASearch = null;
+        if ($this->allowance === null || $handed === null || $this->ended) {
+            return;
         }
+
+        $this->spent += $handed - $left;
     }
 
     public function spent(): int
@@ -205,6 +270,10 @@ final class RoundRobinSearchLedger
      */
     public function cutShort(): void
     {
+        if ($this->ended) {
+            return;
+        }
+
         $this->cutShort = true;
     }
 
@@ -219,6 +288,10 @@ final class RoundRobinSearchLedger
      */
     public function recordSearchEnd(bool $stoppedAtABound): void
     {
+        if ($this->ended) {
+            return;
+        }
+
         $this->stoppedAtABound = $stoppedAtABound;
     }
 
@@ -227,9 +300,18 @@ final class RoundRobinSearchLedger
         return $this->stoppedAtABound;
     }
 
-    public function recordBacktrackingSearchBegun(): void
+    /**
+     * Record that the attempt began a backtracking search, and the step
+     * budget the search has.
+     */
+    public function recordBacktrackingSearchBegun(int $stepBudget = BacktrackingRoundRobinGenerator::STEP_BUDGET): void
     {
+        if ($this->ended) {
+            return;
+        }
+
         $this->backtrackingSearchRan = true;
+        $this->stepBudget = $stepBudget;
     }
 
     public function backtrackingSearchRan(): bool
@@ -237,8 +319,19 @@ final class RoundRobinSearchLedger
         return $this->backtrackingSearchRan;
     }
 
+    /**
+     * Record a layout of the search of first-leg roles within a rule that
+     * a constraint which reads no position rejects whatever the roles. Not
+     * taken once the failure of that search has been described: a
+     * backtracking search after it searches roles within the rule as well,
+     * and nothing reads its count.
+     */
     public function recordLayoutRejectedWhateverTheRoles(): void
     {
+        if ($this->firstLegRoleSearchDescribed || $this->ended) {
+            return;
+        }
+
         ++$this->layoutsRejectedWhateverTheRoles;
     }
 
@@ -255,11 +348,18 @@ final class RoundRobinSearchLedger
      */
     public function recordLayoutRoleSearch(bool $stoppedByABound, bool $outOfSteps): void
     {
+        if ($this->ended) {
+            return;
+        }
+
         if ($stoppedByABound && !$outOfSteps) {
             ++$this->roleSearchesStopped;
         }
         if ($outOfSteps) {
+            // The steps the generator gave the role search are spent, and
+            // with them its step budget
             ++$this->roleSearchesOutOfSteps;
+            $this->stepBudgetSpent = true;
         }
     }
 
@@ -269,18 +369,28 @@ final class RoundRobinSearchLedger
      */
     public function recordRolesRefused(): void
     {
+        if ($this->ended) {
+            return;
+        }
+
         ++$this->roleSearchesRefused;
     }
 
     /**
-     * Record how a backtracking search that returned no schedule ended.
+     * Record how a backtracking search that returned no schedule ended. A
+     * role search out of steps has recorded the step budget spent already
+     * (recordLayoutRoleSearch()), and the generator says the same of it.
      *
      * @param bool $stepBudgetSpent Whether the generator spent its step budget
      * @param int $layoutsSearched First legs whose roles were searched; 0 when the generator found none
      */
     public function recordBacktrackingSearchEnd(bool $stepBudgetSpent, int $layoutsSearched): void
     {
-        $this->stepBudgetSpent = $stepBudgetSpent;
+        if ($this->ended) {
+            return;
+        }
+
+        $this->stepBudgetSpent = $this->stepBudgetSpent || $stepBudgetSpent;
         $this->layoutsSearched = $layoutsSearched;
     }
 
@@ -291,7 +401,7 @@ final class RoundRobinSearchLedger
      */
     public function backtrackingStoppedShort(): bool
     {
-        return $this->budgetWasSpent() || $this->roleSearchesStopped > 0;
+        return $this->stepBudgetSpent || $this->roleSearchesStopped > 0;
     }
 
     /**
@@ -314,10 +424,17 @@ final class RoundRobinSearchLedger
      * that a bound stopped the search, or that no choice of roles has a
      * schedule.
      *
+     * The bound it states is the one in force: the events the search was
+     * handed (roleSearchAttempts()), fewer than ROLE_SEARCH_ATTEMPTS where
+     * an allowance had less left. Once the failure is described, the count
+     * of layouts rejected whatever the roles is no longer taken.
+     *
      * @param int $layouts The layouts the search went through
      */
     public function describeFirstLegRoleSearchFailure(int $layouts, RoleAssignmentInterface $roleAssignment): string
     {
+        $this->firstLegRoleSearchDescribed = true;
+
         return $this->layoutsRejectedWhateverTheRoles === $layouts
             ? sprintf(
                 'No choice of roles for the first leg changes that: in %s the constraints reject an event for who meets whom and when, whichever participant is first-named. The pairings and their rounds were not searched: RoundRobinOptions(backtracking: true) searches them.',
@@ -328,7 +445,7 @@ final class RoundRobinSearchLedger
                 'The roles of the first leg were then searched within what %s keeps, and the search stopped at a bound (%d rejected roles, or %d events put to the constraints, over all the layouts). Roles that satisfy the constraints may exist beyond it; the pairings and their rounds were not searched, and RoundRobinOptions(backtracking: true) searches them. Roles that %s does not keep were not searched either: RoundRobinOptions(backtracking: true, roleAssignment: new RoundParityRoleAssignment()) searches every choice of roles.',
                 get_debug_type($roleAssignment),
                 LegRoleSearch::REJECTION_LIMIT,
-                self::ROLE_SEARCH_ATTEMPTS,
+                $this->roleSearchAttempts,
                 get_debug_type($roleAssignment)
             )
             : sprintf(
@@ -345,6 +462,9 @@ final class RoundRobinSearchLedger
      * no bound stopped any part of the search (backtrackingStoppedShort()),
      * and that the constraints reject the later legs of a first leg
      * whatever its roles only of a first leg whose roles it went through.
+     * The step budget it states is the one in force
+     * (recordBacktrackingSearchBegun()). It ends the attempt: nothing
+     * recorded after it is taken.
      *
      * @param bool $withinRule Whether the roles searched were those within the rule of the role assignment
      */
@@ -357,12 +477,14 @@ final class RoundRobinSearchLedger
         $roleSearchesStopped = $this->roleSearchesStopped;
         $roleSearchesOutOfSteps = $this->roleSearchesOutOfSteps;
         $roleSearchesRefused = $this->roleSearchesRefused;
-        $budgetWasSpent = $this->budgetWasSpent();
+        $budgetWasSpent = $this->stepBudgetSpent;
+        $stepBudget = $this->stepBudget;
+        $this->ended = true;
 
         if ($layoutsTried === 0) {
             return $this->backtrackingStoppedShort()
                 ? 'Backtracking search exhausted its step budget ('
-                    . BacktrackingRoundRobinGenerator::STEP_BUDGET
+                    . $stepBudget
                     . ' pairing attempts) without finding a complete schedule. The configuration may be unsatisfiable or may need a different participant order.'
                 : 'Backtracking search exhausted the search space: no round decomposition of the first leg satisfies the constraints, so the configuration is unsatisfiable.';
         }
@@ -401,7 +523,7 @@ final class RoundRobinSearchLedger
 
             return sprintf(
                 'Backtracking search exhausted its step budget (%d pairing attempts) without finding a complete schedule. It tried %s of the first leg%s: %s. The configuration may be unsatisfiable, or roles beyond a bound or a first leg beyond the budget may have later legs the constraints accept.',
-                BacktrackingRoundRobinGenerator::STEP_BUDGET,
+                $stepBudget,
                 $layoutsTried === 1 ? '1 round decomposition' : "{$layoutsTried} round decompositions",
                 $shown === 0 ? ', and for none of them did it get through every choice of roles' : '',
                 implode('; ', $outcomes)
@@ -411,7 +533,7 @@ final class RoundRobinSearchLedger
         if ($budgetWasSpent) {
             return sprintf(
                 'Backtracking search exhausted its step budget (%d pairing attempts) without finding a complete schedule: %s %s. The configuration may be unsatisfiable, or a first leg beyond the budget may have later legs the constraints accept.',
-                BacktrackingRoundRobinGenerator::STEP_BUDGET,
+                $stepBudget,
                 $rejected,
                 $found
             );
@@ -441,16 +563,5 @@ final class RoundRobinSearchLedger
             $found,
             $withinRule ? ' and this role assignment' : ''
         );
-    }
-
-    /**
-     * Whether the step budget of the backtracking search was spent: by the
-     * generator, or by a role search that the generator gave what was left
-     * of it. (The generator records the second as the first, so the two are
-     * one in a search that ran.).
-     */
-    private function budgetWasSpent(): bool
-    {
-        return $this->stepBudgetSpent || $this->roleSearchesOutOfSteps > 0;
     }
 }

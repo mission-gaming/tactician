@@ -355,8 +355,25 @@ nothing of the run is kept but the violations it recorded, which
   search short: not the step budget, and not the limit of rejected roles
   of any first leg's role search. A role search that ran out of the
   generator's steps counts as the step budget spent, as the generator
-  itself records it. `tests/Unit/Scheduling/RoundRobinSearchLedgerTest.php`
-  puts every combination of those stops to the message.
+  itself records it: the ledger records it so when the role search ends,
+  and does not add it in again. `tests/Unit/Scheduling/RoundRobinSearchLedgerTest.php`
+  puts every combination of those stops to the message. A message states
+  the bound in force: under the allowance of a schedule in hand, what was
+  left of the 4,000 events, not the 200,000 of a search without one
+  (#281).
+- **Nothing is recorded after it is said.** The count of layouts that a
+  constraint rejects whatever the roles is read by the failure of the
+  search of first-leg roles only, and is not taken once that failure is
+  described, although a backtracking search after it searches roles
+  within the rule as well. Everything else is still taken after that
+  failure: what the backtracking search after it records, and the
+  cut-short flag where the allowance keeps that search from running,
+  which `fallbackReason()` reads: it makes the reason
+  `balanced_roles_rejected`. The failure of the backtracking search ends
+  the attempt, and the ledger takes nothing after it. What the search of
+  first-leg roles spent is counted from the events it was handed
+  (`roleSearchAttempts()`), not as the allowance less what it left, which
+  held only while the search's own bound was at least the allowance.
 - **Rejected alternatives.** Passing a ledger down every method as a
   parameter: it would have added a parameter to most methods of the
   generation, where the issue was too many; the run holds the current attempt's ledger and
