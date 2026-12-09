@@ -172,6 +172,10 @@ describe('every type in src/', function () use ($policy, $sourceFiles, $sourceTy
             'Scheduling\EventIndex',
             'Scheduling\LegRoleSearch',
             'Scheduling\PerfectMatching',
+            // New in 0.5.0 and never public: the state of one round robin
+            // schedule() call, and the ledger of each of its attempts
+            'Scheduling\RoundRobinGenerationRun',
+            'Scheduling\RoundRobinSearchLedger',
             'Scheduling\SwissRoundSearch',
             'Serialization\\PlainData',
             'Stage\\BracketFold',
