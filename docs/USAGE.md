@@ -7412,7 +7412,10 @@ follows the ids there. So against the same request with no objective
 the outcome then ranks no lower on the figures the list ranks before
 `LeastChurn`, and can rank lower from `LeastChurn` on where the ids
 happened to keep more events of that repack in place. Holding it to that
-repack as it is would make the outcome follow the ids.
+repack as it is would make the outcome follow the ids. This is not rare:
+in one measurement about 25 of 4,000 outcomes of such lists at each budget
+ranked lower from `LeastChurn` on, mostly on requests with nothing pinned,
+about as many as before 0.5.0.
 
 **What is searched for.** Ranking an objective ahead of gap slots does
 not only break ties with it:

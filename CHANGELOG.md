@@ -34,11 +34,15 @@ heading **Output change (fix)**.
   `isBudgetExhausted()` can be true on such a list where it was false,
   below the default budget (a stop in the repack with no objective counts).
   Such a list can now spend up to twice the steps it could, and took 8%
-  more time in total at the default budget (16% at 300 steps). With
-  `LeastChurn` and current positions the outcome stays the same whatever
-  the ids, so it is held to the repack with no objective up to a symmetry
-  of the request: on the figures ranked before `LeastChurn` (design note,
-  decision 104).
+  more time in total at the default budget (16% at 300 steps); on seasons
+  pinned in order alone it took 19% more, and some seasons up to two and a
+  half times as long. With `LeastChurn` and current positions the outcome
+  stays the same whatever the ids, so it is held to the repack with no
+  objective up to a symmetry of the request: on the figures ranked before
+  `LeastChurn` (design note, decision 104). That is not rare: a second,
+  independent measurement found about 25 of 4,000 such outcomes per budget
+  ranking lower from `LeastChurn` on, mostly with nothing pinned, about as
+  many as before this change.
 - **A repack with scattered pins places as many events as 0.2.3 did, and
   more** (#162). Where the last placement step of a planned schedule
   leaves events unplaced that the grid might still hold, it now makes its

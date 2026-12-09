@@ -3274,7 +3274,18 @@ fewer events than 0.2.3 were brought up to it. They follow decision 75.
     moved events under other ids" failed (60 moved events under one
     naming and 64 under another). The id-independence of `LeastChurn`
     stays, and the promise holds there on the figures the list ranks
-    before `LeastChurn`.
+    before `LeastChurn`. That exception is not rare: the review's oracle
+    (1,000 requests under four lists ahead of gap slots, 4,000 outcomes a
+    budget) found 24, 26, 27 and 37 on main and 25, 27, 27 and 36 here at
+    the default, 20,000, 2,000 and 300 steps, every one with current
+    positions and none differing on a figure ranked before `LeastChurn`,
+    mostly on requests with nothing pinned.
+
+    *Time on seasons pinned in order.* The same review measured lists
+    ahead of gap slots at the default budget family by family: seasons
+    pinned in order took 19% more in total (p99 143 to 222 ms, some
+    seasons up to two and a half times as long), scattered pins 3% and no
+    pins 1%.
 
     *Measured* with an oracle that shares no code with `src/` or the
     tests, against main before this change, each copy of `src/` run in
