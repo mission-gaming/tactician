@@ -69,7 +69,7 @@ describe('ObjectivePolish', function (): void {
         ];
 
         foreach ($cases as $name => [$pins, $others, $capacity]) {
-            $participantsOf = array_values([0 => [0, 1]] + $others);
+            $participantsOf = [0 => [0, 1]] + $others;
             $positions = [0 => [0, 1]];
             foreach (array_keys($others) as $eventIndex) {
                 $positions[$eventIndex] = [0, 0];
