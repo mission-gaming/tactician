@@ -152,12 +152,12 @@ describe('CandidateChooser', function (): void {
         $chooser = CandidateChooser::onRanking(chooserFigures());
         $before = new Candidate([0 => [2, 0], 1 => [1, 1], 2 => [3, 2]], [7, 9], Producer::Planned);
         $unsorted = new Candidate([2 => [3, 2], 0 => [2, 0], 1 => [1, 1]], [9, 7], Producer::GapSearch);
-        $sortedBefore = new Candidate($unsorted->positions, [9, 7], Producer::Planned);
+        $unsortedBefore = new Candidate($unsorted->positions, [9, 7], Producer::Planned);
         $sortedAfter = new Candidate($before->positions, [7, 9], Producer::GapSearch);
 
         // The same schedule however either lists it: nothing is turned down
         expect($chooser->afterSearch($before, $unsorted))->toBe([$before, null])
-            ->and($chooser->afterSearch($sortedBefore, $sortedAfter))->toBe([$sortedBefore, null])
+            ->and($chooser->afterSearch($unsortedBefore, $sortedAfter))->toBe([$unsortedBefore, null])
             // Another position, or another event left out, is another schedule
             ->and($chooser->afterSearch($before, new Candidate([2 => [3, 2], 0 => [2, 0], 1 => [1, 2]], [9, 7], Producer::GapSearch))[1])->not->toBeNull()
             ->and($chooser->afterSearch($before, new Candidate($unsorted->positions, [9, 8], Producer::GapSearch))[1])->not->toBeNull();
