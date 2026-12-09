@@ -2968,6 +2968,25 @@ fewer events than 0.2.3 were brought up to it. They follow decision 75.
     (53,028, 53,133, 53,457 and 53,520 against 52,867, 52,986, 52,999 and
     53,002). The budget flag changes on no request of these at the three budgets.
 
+    *Below the default, a gap slot more* (found in review). On another
+    corpus, of 140 round robins of 10 to 40 with an eighth to a half of
+    their events pinned at random on sessions of two to four slots, a
+    round to a slot, at 300, 2,000, 5,000, 10,000, 20,000, 50,000 and
+    100,000 steps and the default, no request places an event fewer, and
+    three of the 980 below the default place as many with more gap slots,
+    each with the budget reported stopped both times: one at 20,000 steps
+    (4 against 3) and two at 10,000 (22 against 17, 5 against 4). Against
+    them, 415 of the 980 rank better, and the corpus has fewer gap slots
+    at every budget. The pass is the cause only at one remove: the planned
+    schedule, or the third, now places every event, so it is the one the
+    search for fewer gap slots starts from, or the fifth schedule, which
+    is made only below the ceiling, is not made, and the schedule it
+    would have given had fewer gap slots. Making the fifth schedule also
+    where the schedule in hand has a gap brought back one of the three and
+    not the other two, so it was not taken. The repack before this change
+    was not monotone in the budget either (the request at 20,000 steps has
+    4 gap slots at 25,000 steps and 6 at the default, before and after).
+
     *Still short* (#162). Time: the scattered requests below the ceiling
     now spend a second work limit, so their 90th percentile and slowest
     repack at the default budget are about half as long again as before,

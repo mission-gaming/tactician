@@ -32,7 +32,12 @@ heading **Output change (fix)**.
   where 52,027 (0.2.3: 52,637), and at 20,000 steps 53,317 where 52,816
   (0.2.3: 53,001). No request measured places fewer events than before,
   or as many with more gap slots, at any of those budgets, and
-  `isBudgetExhausted()` changed on none. What a consumer sees: on requests
+  `isBudgetExhausted()` changed on none. Below the default budget it is
+  not a promise: on another corpus of scattered pins, with several slots
+  to a session, three of 980 requests below the default came back with
+  as many events placed and more gap slots (one at 20,000 steps, two at
+  10,000, the budget reported stopped on each), where 415 ranked better
+  (design note, decision 101). What a consumer sees: on requests
   whose planned schedule left events unplaced, a different schedule that
   places more of them (54 of the 200 at the default budget). Seasons with
   their first rounds pinned in order come back the same at the default
