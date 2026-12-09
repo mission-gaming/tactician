@@ -135,7 +135,7 @@ anything else that competes.
 | **Lone participant-session** | A participant and a session in which that participant has exactly one event, pinned events counted, where that event is a movable one (`RepackOutcome::getLoneParticipantSessionCount()`): the participant turns up for one event. A figure of a participant, counted once for each participant and session; a session with two events between four participants holds four. |
 | **Repack objective** | A figure of the outcome a repack is asked to keep low (`RepackObjective`, listed in order in `RepackOptions(objectives: ...)`): moved events, lone-event sessions, lone participant-sessions, idle sessions, and gap slots themselves (`FewestGapSlots`). Every objective ranks after events placed, which none ever costs, and before the two weights. Gap slots rank first among the figures unless the list names `FewestGapSlots`; an objective listed before it is **ranked ahead of gap slots**. None is the default. |
 | **Shortest grid** | The fewest sessions on which a repack places every event (`ShortestGridFinder`), for a grid the caller describes as a function of its number of sessions. Searched one number at a time, upwards, and reported with what happened at every smaller number. |
-| **Step budget** | The number of search steps a repack may spend (`RepackOptions(stepBudget: ...)`): the load planning and packing searches share one budget of that size, and the steps after the packing (the last placement step and the search for fewer gap slots) have a second one of their own, so a repack can spend up to twice that number (below the default budget, up to four times: two of its schedules are made there on copies of what each budget has left). Steps, not time, so the result is the same on every machine. The searches that count their own work and not steps (laying the events out before any session is chosen, the last placement step, the search for fewer gap slots) have limits that are fixed at the default budget and above, and the same share of those limits as the budget is of the default below it, so a smaller budget shortens every search. `RepackOutcome::isBudgetExhausted()` says whether a budget stopped a search. |
+| **Step budget** | The number of search steps a repack may spend (`RepackOptions(stepBudget: ...)`): the load planning and packing searches share one budget of that size, and the steps after the packing (the last placement step and the search for fewer gap slots) have a second one of their own, so a repack can spend up to twice that number (below the default budget, up to four times: two of its schedules are made there on copies of what each budget has left), and a list that ranks an objective ahead of gap slots as much again where it makes the repack with no objective on budgets of its own. Steps, not time, so the result is the same on every machine. The searches that count their own work and not steps (laying the events out before any session is chosen, the last placement step, the search for fewer gap slots) have limits that are fixed at the default budget and above, and the same share of those limits as the budget is of the default below it, so a smaller budget shortens every search. `RepackOutcome::isBudgetExhausted()` says whether a budget stopped a search. |
 | **Last placement step** | The part of a repack that runs only when an event is still unplaced: it moves placed events along alternating paths, and exchanges one placed event for one unplaced event where that lets a further one in, to place events the earlier phases left over. It never double-books, never moves a pin and never exceeds a slot's capacity. |
 | **Outcome fingerprint** | A short string identifying what a repack outcome holds (`RepackOutcome::fingerprint()`): equal for the same assignments, unplaced events and violations, different when any differs, and the same on every PHP version and platform. For detecting that a plan computed again is not the plan that was shown. |
 | **Pin conflict** | One participant pinned in two events at the same session and slot of a repack request. The request is rejected with a `PinConflictException`, which carries the IDs of the two events; the caller moves or unpins one of them. Where the two events also exceed the capacity of the slot, the request reports that instead (`PinCapacityExceeded`). |
@@ -6740,7 +6740,9 @@ input list order), pure (no clock reads, no I/O), and bounded in steps
 `RepackOptions(stepBudget: ...)` steps, and the steps after the packing
 from a second of the same size, so a repack can spend up to twice that,
 and below the default budget up to four times, since two of its
-schedules are made there on copies of what each budget has left;
+schedules are made there on copies of what each budget has left, and a
+list that ranks an objective ahead of gap slots as much again where it
+makes the repack with no objective on budgets of its own;
 the layout made before any session is chosen, the last placement step
 and the search for fewer gap slots also stop at limits on their own
 work, which a budget below the default makes smaller in proportion; the
@@ -7278,9 +7280,11 @@ Three limits are worth knowing:
 **What objectives cost.** The schedule with no objective is always made
 first, on the two budgets as before, so that no objective can cost an
 event. Everything the objectives add runs on the steps those two budgets
-have left, so the objectives add nothing to the most a repack can
-spend ([The Step Budget](#the-step-budget)), and `isBudgetExhausted()`
-means what it meant. The work that is not counted
+have left, so objectives ranked after gap slots add nothing to the most
+a repack can spend ([The Step Budget](#the-step-budget)), and
+`isBudgetExhausted()` means what it meant. (A list that ranks an
+objective ahead of gap slots can also make the repack with no objective
+on budgets of its own: "What stays" below.) The work that is not counted
 in steps is done once for each schedule made, so a repack with
 objectives takes longer. On the requests above (PHP 8.4, no OPcache,
 on a machine doing other work, so read them as proportions), the median
@@ -7380,27 +7384,35 @@ the figures say what each schedule costs.
 
 **What stays.** Events placed always come first: an outcome with an
 objective ahead of gap slots places at least as many events as the same
-request with no objective. The schedule with no objective is made first,
+request with no objective, and ranks no lower than it on the list's
+order, at every budget. The schedule with no objective is made first,
 as without one but that late starts do not break its ties (a schedule
 the repack with no objective takes for its late starts is handed to the
 polish, where it places every event), and every other schedule is
 compared with it on events placed and then on the figures in the order
 the list ranks them, so where nothing better on that order is found,
-that is the schedule returned. The two weights and the late starts still
-come last. The promise that the outcome then ranks no lower on the
-list's order than the repack with no objective is not kept everywhere
-even at the default budget: on the 1,237 such outcomes measured there
-for decision 102 of the design note, 16 ranked below it, 10 of them with
-events left out. Below the
-default budget the promise that the outcome ranks no lower on the list's
-order than the repack with no objective can fail (events placed still
-come first): there the fourth and the fifth schedule ([Schedule
+that is the schedule returned. It is not always the schedule the repack
+with no objective returns: its ties are broken otherwise, and below the
+default budget the fourth and the fifth schedule ([Schedule
 Repacking](#schedule-repacking)) are kept for such a list only where
 they place more events, while the repack with no objective also keeps
-them for fewer gap slots, so the outcome can rank below it. Of 450 such
-outcomes of seasons in progress measured at 300 steps, 16 did, and at
-2,000 steps 1; it was seen at 20,000 steps too, on a request that came
-out the same before 0.5.0 changed the repack (#284).
+them for fewer gap slots. Where the two could differ, the repack with no
+objective is made as well, on budgets of its own, as the same request
+with no objective is, and returned where it ranks better on events
+placed and then on the list's order. The two weights and the late
+starts still come last.
+
+One qualification, for the moved events. With `LeastChurn` and current
+positions, the events are taken in the order the current positions help
+to decide, so that the outcome is the same whatever the ids (above), and
+the repack with no objective is made again in that order too. That is
+the same schedule as the repack with no objective up to a symmetry of
+the request, with the same figures but the moved events, whose count
+follows the ids there. So against the same request with no objective
+the outcome then ranks no lower on the figures the list ranks before
+`LeastChurn`, and can rank lower from `LeastChurn` on where the ids
+happened to keep more events of that repack in place. Holding it to that
+repack as it is would make the outcome follow the ids.
 
 **What is searched for.** Ranking an objective ahead of gap slots does
 not only break ties with it:
@@ -7566,6 +7578,15 @@ would have without it, which at a small budget is what decides whether
 those steps get as far. A search a copy stopped counts as one the
 budget stopped, whether or not its schedule is kept: at a larger budget
 the search could have ended and its schedule been kept.
+
+A list that ranks an objective ahead of gap slots can spend as much
+again. Where the schedule it makes first is not the one the repack with
+no objective returns, that repack is made as well, on two budgets of its
+own, so that the outcome never ranks below it ([Objectives](#objectives),
+"What stays"): up to four times `stepBudget` at the default budget and
+above, and up to eight times below it. A search the budget stops in that
+repack counts as one the budget stopped, since at a larger budget it
+could have ended with a schedule that ranks better.
 
 A step is not a fixed amount of work, so some searches count their own
 work as well, in position checks (one look at whether an event fits a

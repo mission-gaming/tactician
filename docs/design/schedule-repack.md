@@ -2293,6 +2293,12 @@ with scattered pins were brought closer to the events 0.2.3 placed
     of gap slots, the two are kept only where they place more events. At
     the default budget and above nothing changes: they spend from the two
     budgets and are kept on the ranking, as decisions 74 and 75 say.
+    (That rule left a list ranked ahead of gap slots able to rank below
+    the repack with no objective, which keeps the two for fewer gap slots
+    too: #284. Since decision 104 the repack with no objective is made
+    again wherever the floor's choices could differ from its own, and
+    returned where it ranks better, so the rule stays and the outcome no
+    longer ranks below it.)
     (Since decision 93 the copies, the layout's allowance of their own and
     the record of their stops are `RepackEffort::trial()`, which replaced
     `StepBudget::recordStopsOf()`; the rule that what their searches
@@ -2880,7 +2886,8 @@ made to stop spending their budget on schedules that could gain nothing
     before. On the seasons in progress of that review, at 300 steps, 16
     of 450 such outcomes did (2 before decisions 96 and 97), and at 2,000
     steps 1 (none before); the second review found one at 20,000 steps,
-    which came out the same before. Revisiting decision 77 is #284.
+    which came out the same before. Decision 104 keeps the promise there
+    now (#284).
 
 ## Short paths (0.5.0)
 
@@ -3075,7 +3082,8 @@ fewer events than 0.2.3 were brought up to it. They follow decision 75.
     promise of the usage guide's "What stays" already failed on that
     corpus before this change, at the default budget too (13 runs there,
     6 of them with every event placed; 16 with it). Why it fails where
-    every event is placed is not yet known.
+    every event is placed is not yet known. (Decision 104 keeps the
+    promise at every budget, #291; what it found of why is there.)
 
     *Measured* with an oracle that shares no code with `src/` or the
     tests, against the code before this change: 2,981 requests at each
@@ -3180,6 +3188,128 @@ fewer events than 0.2.3 were brought up to it. They follow decision 75.
     the rule keeps a schedule not kept from changing anything after it.
     The third schedule is made on the pools at every budget, so what
     it spends is spent either way.
+
+## The repack with no objective at every budget (0.5.0)
+
+104. **Where the floor's choices could differ from the repack with no
+    objective's, that repack is made too, and returned where it ranks
+    better.** (#284, #291) The usage guide promises that an outcome under
+    a list with an objective ranked ahead of gap slots ranks no lower on
+    that list's order than the same request with no objective. Decision
+    66 made the floor of such a list exactly the repack with no
+    objective, and the decisions since made it differ in three ways. Late
+    starts break none of its ties (decision 76), so where the repack with
+    no objective takes the rounds as laid out at the first choice
+    (decision 102), or the third or the fourth schedule, on fewer late
+    starts, the floor keeps the schedule in hand. Below the default
+    budget the fourth and the fifth schedules are kept for it only where
+    they place more events (decision 77). And what the floor turns down
+    is kept aside for the polish (decisions 73, 96, 102) only where it
+    places every event, and as it was turned down, before the steps that
+    the repack with no objective then runs on it. The objectives' steps
+    start from the floor and every one of them is held to it, so the
+    outcome never ranks below the floor; it can rank below the repack with
+    no objective. On #291's round robin of nine, every event placed, the
+    floor parts from it at the third schedule, which ties the schedule in
+    hand on events placed and gap slots and has fewer late starts: the
+    repack with no objective takes it, with 8 lone participant-sessions,
+    and the objectives' steps from the floor end with 10. On the small
+    round robins below the default budget that the tests hold, the third
+    schedule is where they part too; on requests that leave events out
+    it is mostly the first choice, whose rounds are not kept aside
+    because they leave an event out.
+
+    The issue named two ways to keep the promise: hand the repack with no
+    objective's schedule to the polish even where it leaves events out,
+    or compare the outcome with it at the end. Either needs that schedule,
+    which the floor is not, so either costs one repack more. The second is
+    taken: it keeps the promise by construction, and everything made
+    before is made as before, so the result is the better of the outcome
+    as it was and the repack with no objective, and no outcome ranks
+    lower than before. The first would also polish that schedule, which
+    could rank better still, but the polish would have to carry events
+    left out and their reasons, and it costs a polish more; it was not
+    tried.
+
+    So `solve()`, making the floor of such a list, asks at each choice
+    where the two can part what the repack with no objective would choose
+    there, with that repack's chooser (gap slots, then late starts): the
+    rounds laid on the positions with room returned at once, the first
+    choice, the third schedule, the fourth schedule laid for late starts
+    alone and set aside, whether the search for fewer gap slots runs on
+    the fourth, and whether the fourth and the fifth are kept. Where every
+    choice is the same, the floor is that repack, made from a fresh effort
+    on the same steps, and nothing more is made. Otherwise, after the
+    polish, the repacker makes that repack on a `RepackEffort` of its
+    own, exactly as a request with no objective makes it, unless the
+    outcome places every event with every figure at zero, and returns it
+    where it ranks better on events placed and then the list's order; on
+    a tie the outcome stands. A search the budget stops in it is reported
+    by `isBudgetExhausted()`, since a larger budget could end that search
+    and make it the better schedule. Made every time, with the shortcut
+    taken out, the outcomes below came out the same in every assignment.
+    On the 3,600 runs ahead of gap slots below, the floor made every
+    choice as the repack with no objective on 2,091 at the default budget
+    (2,241 at 300 steps). Where it did not, it parted first at the rounds
+    laid on the positions with room that leave nothing to gain (729; the
+    repack with no objective then returns them at once, which costs
+    little), at the fourth schedule laid for late starts alone (438), at
+    the first choice (285), at whether the search runs on the fourth (33)
+    and at the third (24); at 300 steps the fourth kept only where it
+    places more events (decision 77) was the first parting on 87.
+
+    The bound of decision 77 grows for such lists: a repack can spend as
+    much again, up to four times `stepBudget` at the default budget and
+    above and up to eight times below it.
+
+    *With `LeastChurn` and current positions, held to that repack up to a
+    symmetry.* The repack with no objective is made in the repacker's
+    order of the events, and with `LeastChurn` that order reads the
+    current positions (decision 64), so that the outcome is the same
+    whatever the ids. It is then the repack with no objective up to a
+    symmetry of the request, with the same figures but the moved events,
+    whose count there follows the ids. Made in the order of the request
+    with no objective instead, the promise held on every run of the corpus
+    below, but the outcome followed the ids: two cases of "The fewest
+    moved events under other ids" failed (60 moved events under one
+    naming and 64 under another). The id-independence of `LeastChurn`
+    stays, and the promise holds there on the figures the list ranks
+    before `LeastChurn`.
+
+    *Measured* with an oracle that shares no code with `src/` or the
+    tests, against main before this change, each copy of `src/` run in
+    processes of its own through the public API, three of each side at a
+    time on a machine doing other work (times as proportions). 1,200
+    requests: 600 seasons of 4 to 16 participants in one or two legs with
+    their first fifth to half of the rounds pinned in order (exactly full,
+    a place or a session to spare, roomy, a session short, a round
+    postponed, the last session taken away), 360 round robins of 6 to 13
+    with scattered pins and 240 complete round robins with no pin on
+    grids of 2 to 5 sessions of 2 to 4 slots; four in five with current
+    positions. Each was repacked with no objective, under one list with
+    gap slots first, and under three of seven lists that rank an
+    objective ahead of gap slots (`[FewestLoneParticipantSessions,
+    FewestIdleSessions, LeastChurn, FewestLoneEventSessions,
+    FewestGapSlots]` of #291 among them): 6,000 repacks at each budget,
+    3,600 of them ahead of gap slots.
+
+    | Budget | Ahead: same / better / worse | Promise failures before / after | Fewer placed | Total time ahead, s (before) |
+    |---|---|---|---|---|
+    | Default | 3,558 / 42 / 0 | 43 / 0 (+1 on moved events) | 0 | 149.4 (137.9) |
+    | 20,000 | 3,551 / 49 / 0 | 50 / 0 (+1) | 0 | 39.4 (36.3) |
+    | 2,000 | 3,542 / 58 / 0 | 59 / 0 (+2) | 0 | 16.8 (15.0) |
+    | 300 | 3,515 / 85 / 0 | 94 / 0 (+10) | 0 | 13.6 (11.7) |
+
+    Every repack with no objective or with gap slots first came out the
+    same, fingerprint for fingerprint, at every budget. Of the seasons
+    pinned in order ahead of gap slots, 21, 27, 35 and 62 are better at
+    the four budgets, and the 90th percentile of their time at the
+    default budget is 158 ms where it was 134 (the median 5 ms both). The
+    "+n on moved events" are failures against the repack with no
+    objective that first differ at `LeastChurn` or after it, all with
+    current positions: the qualification above. The budget flag turned
+    true where it was false on 6, 18 and 12 runs of lists ahead of gap
+    slots at 20,000, 2,000 and 300 steps, and changed nowhere else.
 
 ## Testing
 
@@ -3435,3 +3565,17 @@ no test of its own, since it changes no answer: the unit tests of
 `LeftoverRecolourer` (among them those that stop it at a work limit of a
 few checks, which see the count of checks) and the corpora above, which
 came back the same in every assignment, hold it to what it did.
+
+Decision 104 adds three tests. Five requests a reader can check (complete
+round robins of six to nine with nothing pinned, #291's among them, at the
+default budget, 300 and 100 steps) and a sweep of 32 round robins at five
+budgets under three lists must rank no lower on the list's order than the
+same request with no objective; 13 of them failed before the change. And
+with the repack with no objective switched off (`Producer::WithoutObjective`),
+#291's request ranks below it. The shortcut that skips that repack where
+the floor made every choice as it does has no test that fails without it:
+taking it out changes no assignment, only time and at most the budget
+flag (it is what makes the repack with no
+objective only where it can differ), so what holds it is the oracle of the
+decision, which found every outcome the same with the repack made every
+time.
