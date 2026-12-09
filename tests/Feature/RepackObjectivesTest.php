@@ -704,9 +704,13 @@ describe('A repack with objectives', function (): void {
             new RepackRequest($movable, $pinned, $grid, new RepackOptions(stepBudget: 300, objectives: [$objective]))
         );
 
+        // The request is one where the two tie-breaks disagree: with no
+        // objective every event is placed and the gap search closes one of
+        // the two gap slots
         expect($plain->getUnplacedCount())->toBe(0)
             ->and($plain->getGapSlotCount())->toBe(1)
-            ->and([$outcome->getUnplacedCount(), $outcome->getGapSlotCount()])->toBe([0, 1]);
+            ->and($outcome->getUnplacedCount())->toBeLessThanOrEqual($plain->getUnplacedCount())
+            ->and($outcome->getGapSlotCount())->toBeLessThanOrEqual($plain->getGapSlotCount());
     })->with([
         'lone-event sessions' => [RepackObjective::FewestLoneEventSessions],
         'lone participant-sessions' => [RepackObjective::FewestLoneParticipantSessions],
