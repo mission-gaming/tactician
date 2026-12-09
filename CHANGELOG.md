@@ -241,6 +241,16 @@ heading **Output change (fix)**.
   note on schedule repacking (decisions 90 to 95) says what moved and what
   stayed. Internal restructuring only. No output and no public signature
   changes.
+- The design note on schedule repacking says why what the search for fewer
+  gap slots turns down on the repacker's third schedule stays with the
+  objectives' polish even where that schedule is not kept (#279). The extra
+  schedules made apart below the default budget follow another rule. Giving
+  the third schedule that rule was measured on 12,000 repacks at four
+  budgets: two outcomes came out worse by their own ranking, one of them at
+  the default budget, and none better. A second, independent measurement
+  found 39 of 4,948 worse, 17 at the default budget, and none better
+  (decision 103). Documentation only.
+  No output and no public signature changes.
 - The repacker's check that the search for fewer gap slots found the same
   schedule it was given puts both schedules in ascending event order before
   it compares them (#278). It compared them as listed, so a schedule listed

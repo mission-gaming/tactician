@@ -3121,6 +3121,66 @@ fewer events than 0.2.3 were brought up to it. They follow decision 75.
     before this change (it changed 401 of the corpus's outcomes), the
     table and every count above came out the same.
 
+## The third schedule's turned-down schedules (0.5.0)
+
+103. **What the third schedule's search turns down stays with the polish,
+    whether or not the third schedule is kept.** (#279) Where an
+    objective ranks ahead of gap slots, the search for fewer gap slots
+    run on the third schedule (the events planned in the order of their
+    participants) is kept only where it ranks better, and the schedule it
+    loses to is kept aside for the polish (decision 73). That happens
+    before the third schedule is offered against the one in hand, so
+    what its search turned down is kept aside even when the third
+    schedule then loses. The fourth and fifth schedules follow another
+    rule below the default budget: what their search turned down counts
+    only where one of them is kept (decision 93,
+    `RepackEffort::turnedDownCounts()`), so that a schedule not kept
+    leaves the repack as it would be without it.
+
+    The rule of the fourth and fifth schedules was tried on the third:
+    what its search turned down was kept aside only where the third
+    schedule was kept. It was measured twice. The first oracle ran it
+    against the code before decision 102 on 3,000 requests at each of
+    the default budget, 20,000, 2,000 and 300 steps (seasons with whole
+    first rounds pinned in order, scattered pins, seasons in progress, no
+    pins), more than a third of them under lists that name
+    `FewestGapSlots` after other objectives
+    (no other request reaches the rule: with gap slots first the search
+    is always taken and turns nothing down). 11,998 of the 12,000
+    outcomes were the same. Two were worse by their own ranking, with as
+    many events placed and as many gap slots and more moved events, which
+    ranked last in both lists:
+
+    - one at the default budget under `[FewestLoneParticipantSessions,
+      FewestIdleSessions, FewestGapSlots, LeastChurn]`, with 3 moved
+      events where it had 1
+    - one at 2,000 steps under `[FewestLoneEventSessions,
+      FewestGapSlots, LeastChurn]`, with 19 where it had 17
+
+    None was better. On the 4,000 runs of those lists, with decision 102
+    as first written in place, the same two came out worse and nothing
+    else changed. The second oracle, which shares no code with `src/` or
+    the tests, ran it on the 4,948 runs of decision 102's corpus whose
+    lists name `FewestGapSlots` after other objectives, against the code
+    before decision 102, against decision 102 as it ships, and against
+    decision 102 with decision 101's short paths in: on all three, 39
+    outcomes were worse by their own ranking (17 at the default budget,
+    16 at 20,000 steps, 6 at 2,000, none at 300) and none better, all
+    with as many events placed, 7 of them on the list's first objective.
+    By the first figure they were worse on: gap slots ranked after
+    another objective in 7, moved events in 7, and lone
+    participant-sessions or idle sessions in the other 25. A
+    schedule turned down by a losing third schedule
+    is still a schedule of every event, and the polish can make it the
+    best. Dropping it saves the polish of one schedule, which changed
+    the budget flag on one request of the 12,000 (at 2,000 steps, from
+    stopped to not). So the inconsistency stays. The fourth and fifth
+    schedules keep their own rule for the reason decision 77 gives:
+    below the default budget they are made apart from the two pools, and
+    the rule keeps a schedule not kept from changing anything after it.
+    The third schedule is made on the pools at every budget, so what
+    it spends is spent either way.
+
 ## Testing
 
 Per the brief: property tests over seeded random multigraphs (properness,
