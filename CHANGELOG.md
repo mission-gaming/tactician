@@ -167,7 +167,9 @@ heading **Output change (fix)**.
   the polish; every schedule that reaches the check is listed in ascending
   order today, so nothing it decides changes. A unit test of
   `Repack\Internal\CandidateChooser` now gives it the same schedule in
-  another order. No output and no public signature changes.
+  another order. The design note on schedule repacking (decision 85) says
+  why it puts them in order rather than asserting it. No output and no
+  public signature changes.
 
 ## [0.4.0] - 2026-11-30
 
