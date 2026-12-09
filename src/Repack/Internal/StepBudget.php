@@ -5,56 +5,41 @@ declare(strict_types=1);
 namespace MissionGaming\Tactician\Repack\Internal;
 
 /**
- * The shared elementary-step counter bounding every repack search.
+ * The meter a search spends: a count of elementary steps, and the work
+ * limit of every search it is handed to.
  *
- * A repack makes two instances, each of RepackOptions::$stepBudget
- * steps, so at the default budget and above a whole repack spends at most
- * twice the budget. Below the default, the fourth and the fifth schedule
- * are made on copies of what the two have left (share(1)), whose steps
- * are not spent from them, so a whole repack can spend up to four times
- * the budget there (ScheduleRepacker::solve()). The first is
- * threaded through the load planning and the packing of every session,
- * and bounds them together; the exact search of one session is given a
- * share of what is left of it (share()), so that one session cannot
- * spend it all. The second is for the steps after the packing: the last
- * placement step (LeftoverRecolourer) and the search for fewer gap slots
- * (GapSearch), so that they run even when the phases before them spent
- * the first. The third schedule the repacker makes, where the first two
- * leave something to gain, is made on what the two have left, as are,
- * at the default budget and above, the fifth and the search for fewer
- * gap slots on the fourth (the rounds laid on the
- * positions with room, whose layout has steps of its own like the
- * first). Steps, not wall clock: behaviour is reproducible.
+ * A repack does not make meters itself: its effort (RepackEffort) makes
+ * them, says which phase spends which, and answers whether any of them
+ * stopped a search. A meter knows nothing of phases. Steps, not wall
+ * clock: behaviour is reproducible.
  *
  * A step is not a fixed amount of work: one step of the last placement
  * step or of the search for fewer gap slots looks at every position, the
- * round layout (RoundColouring) runs before any step is spent, and the
- * planner's search for the events two over-capacity participants share
- * (LoadPlanner::sharedDrops()) spends none. Those searches count their
- * own work (position checks, or nodes) against a limit of their own, and
- * the budget governs that limit too: workLimit() gives a search its
- * whole limit when the caller's budget is DEFAULT_STEPS or more, and the
- * same share of it as the caller's budget is of DEFAULT_STEPS when it is
- * less. So the default budget and any larger one give every such search
- * exactly the work it has always had, and a smaller one shortens all of
- * them in proportion. limitsAreWhole() says which of the two a budget is,
- * for a search that does something only where the limits are whole (the
- * packer's exact search going part by part). A repack makes a third instance for the round
- * layout, with steps that never run out and the caller's budget for the
- * limits. The order of the participants (StructuralOrder) has a work
- * limit too and is given no budget: see there for why.
+ * round layout (RoundColouring) runs on a meter whose steps never run
+ * out, and the planner's search for the events two over-capacity
+ * participants share (LoadPlanner::sharedDrops()) spends none. Those
+ * searches count their own work (position checks, or nodes) against a
+ * limit of their own, and the meter carries that limit: workLimit()
+ * gives a search its whole limit when the caller's budget is
+ * DEFAULT_STEPS or more, and the same share of it as the caller's budget
+ * is of DEFAULT_STEPS when it is less. So the default budget and any
+ * larger one give every such search exactly the work it has always had,
+ * and a smaller one shortens all of them in proportion. limitsAreWhole()
+ * says which of the two a budget is, for a search that does something
+ * only where the limits are whole (the packer's exact search going part
+ * by part). The order of the participants (StructuralOrder) has a work
+ * limit too and is given no meter: see there for why.
  *
- * The budget also records whether it ever stopped a search
- * ({@see self::stoppedASearch()}), which the outcome reports. Three ways
- * a search learns that it has to stop set the record: consume()
- * refusing, isExhausted() answering true, and the search reporting that
- * it reached a work limit this budget made smaller
- * (stoppedAtWorkLimit()). Every caller asks isExhausted() only while it
- * still has something to search, so a true answer is always a search cut
- * short; a caller that asks for another purpose must not use
- * isExhausted(). A search that reaches its whole work limit is not
- * recorded: no larger budget lifts that limit, so no larger budget would
- * have taken the search further.
+ * The meter also records whether it ever stopped a search
+ * ({@see self::stoppedASearch()}), which the effort reads. Three ways a
+ * search learns that it has to stop set the record: consume() refusing,
+ * isExhausted() answering true, and the search reporting that it reached
+ * a work limit this meter made smaller (stoppedAtWorkLimit()). Every
+ * caller asks isExhausted() only while it still has something to search,
+ * so a true answer is always a search cut short; a caller that wants to
+ * know without recording anything asks hasStepsLeft(). A search that
+ * reaches its whole work limit is not recorded: no larger budget lifts
+ * that limit, so no larger budget would have taken the search further.
  *
  * @internal
  */
@@ -69,19 +54,30 @@ final class StepBudget
 
     private int $remaining;
 
+    /** How many steps this meter was made with, for a share given back (returnShare()) */
+    private readonly int $steps;
+
     private bool $stoppedASearch = false;
 
     /**
      * @param int $steps How many steps there are to spend
      * @param int $callersBudget The RepackOptions::$stepBudget the work limits
-     *                           follow (workLimit()). The repacker passes it;
+     *                           follow (workLimit()). The effort passes it;
      *                           left out, every limit is whole, which is what
      *                           the unit tests of the searches want when they
      *                           hand a search a few steps
+     * @param int|null $workLimit The work limit of every search handed this
+     *                            meter, in place of the one workLimit() works
+     *                            out: for the unit tests, to see a search stop
+     *                            at a small one. The effort passes none
      */
-    public function __construct(int $steps, private readonly int $callersBudget = self::DEFAULT_STEPS)
-    {
+    public function __construct(
+        int $steps,
+        private readonly int $callersBudget = self::DEFAULT_STEPS,
+        private readonly ?int $workLimit = null
+    ) {
         $this->remaining = $steps;
+        $this->steps = $steps;
     }
 
     /**
@@ -103,44 +99,35 @@ final class StepBudget
     }
 
     /**
-     * A budget of its own for one search: a share of the steps that are
+     * A meter of its own for one search: a share of the steps that are
      * left (one in $divisor of them, and never none while a step is
-     * left), so that a search that does not end cannot take every step
-     * from the searches after it. Give it back with returnShare() when the
-     * search is over.
+     * left), with the same work limits, so that a search that does not
+     * end cannot take every step from the searches after it. Give it back
+     * with returnShare() when the search is over. With a divisor of one it
+     * is a copy of what is left, which the effort makes for a trial
+     * (RepackEffort::trial()) and never gives back.
      */
     public function share(int $divisor): self
     {
-        return new self($this->remaining > 0 ? max(1, intdiv($this->remaining, $divisor)) : 0, $this->callersBudget);
+        return new self(
+            $this->remaining > 0 ? max(1, intdiv($this->remaining, $divisor)) : 0,
+            $this->callersBudget,
+            $this->workLimit
+        );
     }
 
     /**
      * Take back a share: the steps it spent are spent here, and a search
-     * it stopped is a search this budget stopped.
-     *
-     * @param int $steps How many steps the share was made with
+     * it stopped is a search this meter stopped. The share knows how many
+     * steps it was made with.
      */
-    public function returnShare(self $share, int $steps): void
+    public function returnShare(self $share): void
     {
-        $this->remaining -= $steps - $share->remaining;
+        $this->remaining -= $share->steps - $share->remaining;
         $this->stoppedASearch = $this->stoppedASearch || $share->stoppedASearch;
     }
 
-    /**
-     * Take on the searches another budget stopped, and none of its steps:
-     * for work done on a copy of what is left (share(1)) whose steps are
-     * not spent here, whether or not its result is kept, since a larger
-     * budget could have let the search end and the result be kept.
-     */
-    public function recordStopsOf(self $other): void
-    {
-        $this->stoppedASearch = $this->stoppedASearch || $other->stoppedASearch;
-    }
-
-    /**
-     * How many steps are left, for the caller that hands out a share and
-     * has to say later how large it was.
-     */
+    /** How many steps are left. */
     public function stepsLeft(): int
     {
         return $this->remaining;
@@ -173,23 +160,29 @@ final class StepBudget
     }
 
     /**
-     * The work a search may do under this budget, given the limit it has
-     * at the default budget: all of it when the caller's budget is
+     * The work a search may do on this meter, given the limit it has at
+     * the default budget: all of it when the caller's budget is
      * DEFAULT_STEPS or more, and otherwise the share of it that the
-     * caller's budget is of DEFAULT_STEPS, rounded down. A budget of one
-     * step leaves next to nothing, and the search then stops at its
-     * first look at the limit.
+     * caller's budget is of DEFAULT_STEPS, rounded down, and never less
+     * than $atLeast. A budget of one step leaves next to nothing, and the
+     * search then stops at its first look at the limit. A meter made with
+     * a work limit of its own gives that one, whatever the search asks.
      *
      * @param int $whole The limit at the default budget; at most a few
      *                   million, so the product below is an integer
+     * @param int $atLeast The least the search has however small the budget,
+     *                     at most $whole (LeftoverRecolourer::workLimitAtLeast())
      */
-    public function workLimit(int $whole): int
+    public function workLimit(int $whole, int $atLeast = 0): int
     {
+        if ($this->workLimit !== null) {
+            return $this->workLimit;
+        }
         if ($this->callersBudget >= self::DEFAULT_STEPS) {
             return $whole;
         }
 
-        return intdiv($whole * $this->callersBudget, self::DEFAULT_STEPS);
+        return max(intdiv($whole * $this->callersBudget, self::DEFAULT_STEPS), $atLeast);
     }
 
     /**
@@ -218,9 +211,9 @@ final class StepBudget
     }
 
     /**
-     * Whether the budget has stopped a search at any point: a step was
+     * Whether the meter has stopped a search at any point: a step was
      * refused, a search asked whether to go on and was told no, or a
-     * search reached a work limit this budget had made smaller. Spending
+     * search reached a work limit this meter had made smaller. Spending
      * the last step on a search that then finishes without asking for
      * another does not count, and neither does a search that reaches its
      * whole work limit.

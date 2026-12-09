@@ -218,17 +218,13 @@ final class LeftoverRecolourer
     private array $journal = [];
 
     /**
-     * @param int|null $workLimit Position checks after which no further search
-     *                            starts. The repacker passes none, and the limit
-     *                            is then worked out from the request it is given
-     *                            (workLimitFor()) and the budget
-     *                            (StepBudget::workLimit()); the unit tests pass a
-     *                            small one to see the step stop at it
+     * @param StepBudget $budget The meter the step spends, which also gives its limit of position
+     *                           checks after which no further search starts: worked out from the
+     *                           request it is given (workLimitFor(), workLimitAtLeast()) and the
+     *                           caller's budget (StepBudget::workLimit()), or the meter's own (a
+     *                           unit test's, to see the step stop at it)
      */
-    public function __construct(
-        private readonly StepBudget $budget,
-        private readonly ?int $workLimit = null
-    ) {}
+    public function __construct(private readonly StepBudget $budget) {}
 
     /**
      * The position checks the step may make on a request of so many
@@ -288,8 +284,7 @@ final class LeftoverRecolourer
         $this->work = 0;
         $positionCount = count($this->positionList);
         $whole = self::workLimitFor(count($edges), $positionCount);
-        $this->limit = $this->workLimit
-            ?? max($this->budget->workLimit($whole), self::workLimitAtLeast(count($edges), $positionCount));
+        $this->limit = $this->budget->workLimit($whole, self::workLimitAtLeast(count($edges), $positionCount));
         $this->limitIsShortened = $this->limit < $whole;
 
         $indexOf = $problem->indexOf;

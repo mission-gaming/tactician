@@ -40,8 +40,9 @@ namespace MissionGaming\Tactician\Repack\Internal;
  * (LeftoverRecolourer: direct moves, alternating paths, exchanges), and
  * an event it cannot place either comes after every round.
  *
- * The search spends no step of the two budgets a repack has: it is
- * bounded by its own limit on position checks
+ * The search spends no step of the two pools a repack has: it runs on
+ * the layout's allowance (RepackEffort::layout()) and is bounded by its
+ * own limit on position checks
  * (LeftoverRecolourer::workLimitFor()). At the default step budget and
  * at every larger one that limit is whole, so the rounds, and with them
  * the order of the events, are the same for all of them. Below the
@@ -49,8 +50,8 @@ namespace MissionGaming\Tactician\Repack\Internal;
  * the default (StepBudget::workLimit()): this search was nearly all the
  * time a repack with a small budget took, and a budget that did not
  * shorten it bounded nothing. The rounds then depend on the budget, and
- * a search the smaller limit stopped is recorded by the budget given
- * here, which the repacker reads into RepackOutcome::isBudgetExhausted().
+ * a search the smaller limit stopped is recorded by the meter given
+ * here, which the effort reads into RepackOutcome::isBudgetExhausted().
  * With next to no budget the rounds are what the first pass and the
  * direct moves make of the events: still an order made from the request
  * alone.
@@ -74,9 +75,9 @@ final class RoundColouring
 {
     /**
      * @param RepackProblem $problem Its events between the same two participants next to each other
-     * @param StepBudget $budget The steps of the search (the repacker gives it steps that do not run
-     *                           out) and the share of its work limit; it records a search that a
-     *                           smaller limit stopped
+     * @param StepBudget $budget The steps of the search (the effort's layout allowance, steps that do
+     *                           not run out) and the share of its work limit; it records a search
+     *                           that a smaller limit stopped
      * @param bool $onPositionsWithRoom Lay the rounds on the positions that have room once the pins
      *                                  are counted, and on no position its pins fill
      *

@@ -300,9 +300,9 @@ describe('LeftoverRecolourer', function (): void {
         // budget stopping a search
         foreach ([2, 3] as $limit) {
             $positions = [0 => [0, 0], 1 => [0, 1]];
-            $budget = new StepBudget(1_000);
+            $budget = new StepBudget(1_000, workLimit: $limit);
 
-            $left = new LeftoverRecolourer($budget, $limit)->place(
+            $left = new LeftoverRecolourer($budget)->place(
                 RepackProblem::of([[0, 2], [1, 3], [0, 1]], [[[0, 9], 0, 2]], [0 => 3], 2),
                 $positions,
                 [2]
@@ -328,7 +328,7 @@ describe('LeftoverRecolourer', function (): void {
         foreach ([10 => [2], 11 => []] as $limit => $expectedLeft) {
             $positions = [0 => [0, 0], 1 => [0, 0]];
 
-            $left = new LeftoverRecolourer(new StepBudget(1_000), $limit)->place(
+            $left = new LeftoverRecolourer(new StepBudget(1_000, workLimit: $limit))->place(
                 RepackProblem::of([[0, 2], [1, 3], [0, 1]], [[[0, 7], 0, 1], [[1, 8], 0, 2]], [0 => 3], 2),
                 $positions,
                 [2]
@@ -366,7 +366,7 @@ describe('LeftoverRecolourer', function (): void {
         foreach ([24 => [2, 3], 25 => [2]] as $limit => $expectedLeft) {
             $positions = [0 => [0, 1], 1 => [0, 1]];
 
-            $left = new LeftoverRecolourer(new StepBudget(1_000), $limit)->place(
+            $left = new LeftoverRecolourer(new StepBudget(1_000, workLimit: $limit))->place(
                 RepackProblem::of([[0, 2], [1, 3], [0, 1], [2, 5]], [[[0, 3], 0, 0], [[5, 6], 0, 0], [[1, 5], 0, 2], [[0, 3], 0, 3], [[5, 9], 0, 3]], [0 => 4], 2),
                 $positions,
                 [2, 3]
@@ -447,9 +447,9 @@ describe('LeftoverRecolourer', function (): void {
         // before the limit: no larger budget would have searched, so
         // nothing is recorded
         $positions = [0 => [0, 0], 1 => [0, 1]];
-        $budget = new StepBudget(PHP_INT_MAX, 1);
+        $budget = new StepBudget(PHP_INT_MAX, 1, workLimit: 2);
 
-        $left = new LeftoverRecolourer($budget, 2)->place(
+        $left = new LeftoverRecolourer($budget)->place(
             RepackProblem::of([[0, 1], [0, 2], [0, 3], [0, 4]], [], [0 => 2], 9),
             $positions,
             [2, 3],
@@ -466,7 +466,7 @@ describe('LeftoverRecolourer', function (): void {
         // default limit; its direct and path rounds alone pass a limit of 10
         $positions = [0 => [0, 0], 1 => [1, 0]];
 
-        $left = new LeftoverRecolourer(new StepBudget(100), 10)->place(
+        $left = new LeftoverRecolourer(new StepBudget(100, workLimit: 10))->place(
             RepackProblem::of([[3, 1], [2, 3], [3, 0], [2, 1]], [], [0 => 1, 1 => 1], 9),
             $positions,
             [2, 3]
