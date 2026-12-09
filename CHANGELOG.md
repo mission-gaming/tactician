@@ -41,6 +41,21 @@ heading **Output change (fix)**.
   generated requests (decision 83 of the design note on schedule
   repacking). Internal restructuring only. No output and no public
   signature changes.
+- The round robin scheduler holds no state of a call (#265). About twenty
+  fields of `RoundRobinScheduler` that one `schedule()` call set and the
+  next reset by hand now live in `Scheduling\RoundRobinGenerationRun`, made
+  once for every call, and `Scheduling\RoundRobinSearchLedger`, made once
+  for every attempt under one role assignment, which holds the attempt's
+  allowance of events, what it spent and what stopped each of its
+  searches. The failures of the search of first-leg roles and of the
+  backtracking search are written from the ledger, which says
+  "unsatisfiable" only when nothing stopped the search short; a test now
+  puts every combination of stops to that rule, and another holds a
+  scheduler asked again, after a schedule, a failure or a fall-back, to
+  what a new one gives. `getViolationCollector()` still reports the last
+  call's violations. The design note on backtracking generation ("One run,
+  one ledger") has the decisions. Internal restructuring only. No output
+  and no public signature changes.
 - `SchedulingContext::getEventsForLeg()` no longer checks for leg 1 a second
   time on a plan with one leg: the range check before it already leaves leg
   1 as the only leg that gets there. PHPStan 2.4 reports the second check as

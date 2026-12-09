@@ -451,7 +451,7 @@ in hand, the search of the strict role assignment, for 4,000 events.
 
 Each run of the generation starts where a call starts. The shuffles a
 `Randomizer` gives a call are drawn once and read again by every run
-(`RoundRobinScheduler::shuffled()`), so that the round-parity run under the
+(`RoundRobinGenerationRun::shuffled()`), so that the round-parity run under the
 default is the run of `RoundParityRoleAssignment` from the same seed, and
 the randomizer moves on by what a call drew and no further. A leg strategy
 that draws is asked for its plan again, which is where a

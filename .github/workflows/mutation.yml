@@ -42,8 +42,10 @@ jobs:
   # by name). The sets are spelt as Pest's option reads them: `SetNumber`
   # for Pest\Mutate\Mutators\Sets\NumberSet.
   #
-  # The round robin scheduler is split that way. It is one file, and with
-  # its options it gives some 1,470 changes; as one shard it ran past the
+  # The round robin scheduler is split that way. It was one file, and with
+  # its options it gave some 1,470 changes (the code is now in three files,
+  # the scheduler, its generation run and the run's ledger, which every
+  # shard of it names, #265); as one shard it ran past the
   # step's 170 minutes every week from the week the engine's tests joined
   # the run, which cover most of its lines and doubled the time of every
   # test process (#222). Before that the same shard took 99 minutes for
@@ -105,19 +107,19 @@ jobs:
           # The five shards of the round robin scheduler: see the comment
           # above on mutator sets
           - shard: round robin, numbers and returns
-            path: src/Scheduling/RoundRobinScheduler.php,src/Scheduling/RoundRobinOptions.php,src/Scheduling/SchedulerInterface.php,src/Scheduling/SchedulerOptions.php,src/Scheduling/ConstraintPurity.php
+            path: src/Scheduling/RoundRobinScheduler.php,src/Scheduling/RoundRobinGenerationRun.php,src/Scheduling/RoundRobinSearchLedger.php,src/Scheduling/RoundRobinOptions.php,src/Scheduling/SchedulerInterface.php,src/Scheduling/SchedulerOptions.php,src/Scheduling/ConstraintPurity.php
             mutators: --mutator=SetNumber,SetReturn,SetMath,SetAssignment
           - shard: round robin, removals and arrays
-            path: src/Scheduling/RoundRobinScheduler.php,src/Scheduling/RoundRobinOptions.php,src/Scheduling/SchedulerInterface.php,src/Scheduling/SchedulerOptions.php,src/Scheduling/ConstraintPurity.php
+            path: src/Scheduling/RoundRobinScheduler.php,src/Scheduling/RoundRobinGenerationRun.php,src/Scheduling/RoundRobinSearchLedger.php,src/Scheduling/RoundRobinOptions.php,src/Scheduling/SchedulerInterface.php,src/Scheduling/SchedulerOptions.php,src/Scheduling/ConstraintPurity.php
             mutators: --mutator=SetRemoval,SetArray
           - shard: round robin, control structures and strings
-            path: src/Scheduling/RoundRobinScheduler.php,src/Scheduling/RoundRobinOptions.php,src/Scheduling/SchedulerInterface.php,src/Scheduling/SchedulerOptions.php,src/Scheduling/ConstraintPurity.php
+            path: src/Scheduling/RoundRobinScheduler.php,src/Scheduling/RoundRobinGenerationRun.php,src/Scheduling/RoundRobinSearchLedger.php,src/Scheduling/RoundRobinOptions.php,src/Scheduling/SchedulerInterface.php,src/Scheduling/SchedulerOptions.php,src/Scheduling/ConstraintPurity.php
             mutators: --mutator=SetControlStructures,SetString,SetCasting
           - shard: round robin, logic
-            path: src/Scheduling/RoundRobinScheduler.php,src/Scheduling/RoundRobinOptions.php,src/Scheduling/SchedulerInterface.php,src/Scheduling/SchedulerOptions.php,src/Scheduling/ConstraintPurity.php
+            path: src/Scheduling/RoundRobinScheduler.php,src/Scheduling/RoundRobinGenerationRun.php,src/Scheduling/RoundRobinSearchLedger.php,src/Scheduling/RoundRobinOptions.php,src/Scheduling/SchedulerInterface.php,src/Scheduling/SchedulerOptions.php,src/Scheduling/ConstraintPurity.php
             mutators: --mutator=SetLogical
           - shard: round robin, equality and arithmetic
-            path: src/Scheduling/RoundRobinScheduler.php,src/Scheduling/RoundRobinOptions.php,src/Scheduling/SchedulerInterface.php,src/Scheduling/SchedulerOptions.php,src/Scheduling/ConstraintPurity.php
+            path: src/Scheduling/RoundRobinScheduler.php,src/Scheduling/RoundRobinGenerationRun.php,src/Scheduling/RoundRobinSearchLedger.php,src/Scheduling/RoundRobinOptions.php,src/Scheduling/SchedulerInterface.php,src/Scheduling/SchedulerOptions.php,src/Scheduling/ConstraintPurity.php
             mutators: --except=SetNumber,SetReturn,SetMath,SetAssignment,SetRemoval,SetArray,SetControlStructures,SetString,SetCasting,SetLogical
           - shard: round robin engine
             path: src/Scheduling/RoundRobinEngine.php
