@@ -2485,7 +2485,12 @@ figure or flag changed, and the golden fixtures are untouched.
     chooser is given closures that count a schedule in the indexes of
     the candidates it compares, made by the repacker from the same
     `PlacementMetrics` calls and index conversions it made before, so a
-    choice counts exactly what it counted before, as often. Converting
+    choice counts exactly what it counted before. The figures of the
+    schedule in hand are counted afresh at each choice rather than
+    reused from the test that decided whether a step runs, which counts
+    the gap slots of that schedule once or twice more on the third and
+    fourth schedules; a count reads the schedule and changes nothing.
+    Converting
     every candidate to the request's indexes before it reaches the
     chooser was the alternative: one index space for every choice, but
     another conversion and another count on every choice, in the
@@ -2509,7 +2514,9 @@ figure or flag changed, and the golden fixtures are untouched.
     methods. The planned schedule always runs, since every other is
     offered against it. A test switches off the rounds laid on the
     positions with room and finds that a season of six with its first
-    two rounds pinned in order then keeps a break of contiguity, and
+    two rounds pinned in order then places every event but keeps two
+    late starts, which the rounds laid on the positions with room avoid,
+    and
     another switches off every step but the planned schedule and finds
     every event accounted for. A constructor parameter of
     `ScheduleRepacker` was the alternative, and is a change of public
