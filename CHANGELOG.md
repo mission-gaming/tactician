@@ -13,6 +13,8 @@ heading **Output change (fix)**.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-10
+
 ### Output change (fix)
 
 - **A repack whose objectives rank one ahead of gap slots no longer ranks
@@ -200,6 +202,17 @@ heading **Output change (fix)**.
   rounds): 123 ms and 123 ms for the first, 547 ms and 719 ms for the
   second (ratio 1.32, within the margin of 1.5). Tooling only; no output
   and no public signature changes.
+- The development tools are updated: `ergebnis/composer-normalize` 2.59.0,
+  `friendsofphp/php-cs-fixer` 3.95.33, `phpstan/phpstan` 2.4.0,
+  `phpstan/phpstan-deprecation-rules` 2.0.7, `phpstan/phpstan-strict-rules`
+  2.1.3 and `rector/rector` 2.9.3 (#261, #272). PHPStan 2.4 reports a call
+  to `array_values()` on what is already a list in a test, which is
+  removed. Rector 2.9.3 rewrites the class part of a string that names a
+  class member into `::class` concatenation; the two tests that name
+  members in strings on purpose (the pinned deprecated members and the
+  mutator constants looked up at run time) are skipped for that rule, with
+  the reason in `rector.php`. Development dependencies only; no output and
+  no public signature changes.
 - The gate applies Rector's early return rules again (#276). Rector's early
   return set has been empty since before 2.7, and 2.9.3 no longer applies
   the `earlyReturn` argument, so the gate had applied no early return rule.
@@ -6818,7 +6831,8 @@ PHP 8.3+.
 - **Immutable DTOs**: readonly value objects with `toArray()`/`fromArray()`;
   `Schedule` round-trips JSON.
 
-[Unreleased]: https://github.com/mission-gaming/tactician/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/mission-gaming/tactician/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/mission-gaming/tactician/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/mission-gaming/tactician/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/mission-gaming/tactician/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/mission-gaming/tactician/compare/v0.2.2...v0.2.3
