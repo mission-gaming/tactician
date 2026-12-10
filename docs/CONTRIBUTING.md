@@ -62,8 +62,10 @@ while the tool is updated.
 
 The benchmark suite (`tests/Benchmark/`, run by
 [phpbench](https://phpbench.readthedocs.io/)) times the operations whose
-cost has mattered: schedule repack at 24 and 40 participants and of a
-season of 36 whose first half of rounds is pinned in order, a round robin
+cost has mattered: schedule repack at 24 and 40 participants, of a
+season of 36 whose first half of rounds is pinned in order (with no
+objective and with objectives ranked ahead of gap slots) and of a round
+robin of 30 with two events in five pinned at scattered positions, a round robin
 with no constraints, one that needs retries and one that cannot be
 completed, Swiss pairing under a constraint, and the conversion of every
 position of a session grid to its ordinal and of every slot time to its
@@ -113,6 +115,11 @@ its base, on one runner. That job is not a required check. If it fails, look
 at the table it prints before anything else: a benchmark that takes longer
 because it now does more is a result to explain in the pull request, not a
 defect.
+
+Before each release the same comparison is run against the previous tag
+(step "Benchmarks against the previous release" of the
+[release checklist](RELEASING.md)), which catches a slowdown spread over
+several pull requests.
 
 When a change is about cost, measure it: add a benchmark for the operation
 if there is none, and state the before and after figures in the changelog

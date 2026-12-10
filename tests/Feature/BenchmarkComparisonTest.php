@@ -167,6 +167,8 @@ describe('The benchmark suite', function (): void {
 
         expect($subjects)->toBe([
             'RepackBench' => [
+                'bench36TwoLegsWithLeadingRoundsPinnedAndObjectivesAheadOfGapSlots',
+                'bench30WithScatteredPinsAndNoPositionToSpare',
                 'bench40TwoLegsWithAFifthOfRoundsPinned',
                 'bench36TwoLegsWithLeadingRoundsPinned',
                 'bench24OnEvenSessions',
