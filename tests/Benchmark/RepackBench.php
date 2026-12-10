@@ -9,10 +9,13 @@ use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
 use MissionGaming\Tactician\Exceptions\RepackViolationsException;
 use MissionGaming\Tactician\Repack\MovableEvent;
 use MissionGaming\Tactician\Repack\PinnedEvent;
+use MissionGaming\Tactician\Repack\RepackObjective;
+use MissionGaming\Tactician\Repack\RepackOptions;
 use MissionGaming\Tactician\Repack\RepackRequest;
 use MissionGaming\Tactician\Repack\ScheduleRepacker;
 use MissionGaming\Tactician\Repack\SessionGrid;
 use Random\Engine\Mt19937;
+use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
 use RuntimeException;
 
@@ -27,6 +30,11 @@ use RuntimeException;
  * five and six slots by turns, and some events pinned where they are. All
  * run with the default step budget, which several of them use up: these
  * measure what a caller waits for, not the best case.
+ *
+ * Two shapes more measure paths that the others do not reach: seasons with
+ * their first rounds pinned in order, with and without a list of objectives
+ * ranked ahead of gap slots, and a round robin whose pins are scattered on
+ * a grid with no position to spare.
  *
  * Run with `composer bench`. RoundRobinBench says how the classes and the
  * tool that runs them are kept apart.
@@ -48,7 +56,47 @@ final class RepackBench
             'uneven 40' => self::request(40, uneven: true),
             'season 36' => self::seasonWithLeadingRoundsPinned(36),
             'season 40' => self::seasonWithLeadingRoundsPinned(40, slots: 4, playedOneIn: 5),
+            'season 36 ranked' => self::seasonWithLeadingRoundsPinned(36, options: new RepackOptions(objectives: [
+                RepackObjective::FewestLoneParticipantSessions,
+                RepackObjective::FewestIdleSessions,
+                RepackObjective::FewestGapSlots,
+            ])),
+            'scattered 30' => self::roundRobinWithScatteredPins(30, slots: 4, pinnedPerMille: 400, seed: 7),
         ];
+    }
+
+    /**
+     * The season of 36 of bench36TwoLegsWithLeadingRoundsPinned(), with a
+     * list that ranks lone participant-sessions and idle sessions ahead of
+     * gap slots. On this request the floor of the list makes a choice the
+     * repack with no objective does not, so that repack is made as well and
+     * the better of the two returned (decision 104 of the design note,
+     * #293): the request costs the objectives' steps and a second repack.
+     *
+     * @throws InvalidConfigurationException
+     * @throws RepackViolationsException
+     * @throws RuntimeException When the benchmark did not produce what it measures
+     */
+    public function bench36TwoLegsWithLeadingRoundsPinnedAndObjectivesAheadOfGapSlots(): void
+    {
+        $this->repack('season 36 ranked');
+    }
+
+    /**
+     * A single round robin of 30 with two events in five pinned at
+     * scattered legal positions, on sessions of four slots and exactly as
+     * many positions as it has rounds. On this request the last placement
+     * step ends its moves short of its ceiling and makes them again with
+     * short paths (decision 101 of the design note, #287): it measures the
+     * shape that takes several times as long as in 0.2.3.
+     *
+     * @throws InvalidConfigurationException
+     * @throws RepackViolationsException
+     * @throws RuntimeException When the benchmark did not produce what it measures
+     */
+    public function bench30WithScatteredPinsAndNoPositionToSpare(): void
+    {
+        $this->repack('scattered 30');
     }
 
     /**
@@ -197,12 +245,16 @@ final class RepackBench
      * a slot on sessions of three slots (or as many as given), half the
      * field to a slot. The first half of the rounds (or one in as many as
      * given) stays where it was played; the rest is movable with no
-     * position of its own.
+     * position of its own. The repack runs on the options given.
      *
      * @throws InvalidConfigurationException
      */
-    private static function seasonWithLeadingRoundsPinned(int $size, int $slots = 3, int $playedOneIn = 2): RepackRequest
-    {
+    private static function seasonWithLeadingRoundsPinned(
+        int $size,
+        int $slots = 3,
+        int $playedOneIn = 2,
+        RepackOptions $options = new RepackOptions()
+    ): RepackRequest {
         $participants = [];
         for ($i = 1; $i <= $size; ++$i) {
             $participants[] = new Participant(sprintf('p%02d', $i), "Participant {$i}");
@@ -239,6 +291,77 @@ final class RepackBench
         }
         $sessions = intdiv(count($rounds) + $slots - 1, $slots);
 
-        return new RepackRequest($movable, $pinned, SessionGrid::shapeOnly($sessions, $slots, [], intdiv($size, 2)));
+        return new RepackRequest($movable, $pinned, SessionGrid::shapeOnly($sessions, $slots, [], intdiv($size, 2)), $options);
+    }
+
+    /**
+     * A single round robin of the field by the circle method, shuffled with
+     * a fixed seed, on a grid of exactly as many positions as it has rounds
+     * (the last session shorter where the slots do not divide them), half
+     * the field to a slot. The first of the shuffled events, as many per
+     * thousand as given, are pinned each at a position drawn from those
+     * where it is legal: room left, and neither participant there already.
+     * Every other event is movable with no position of its own.
+     *
+     * @throws InvalidConfigurationException
+     */
+    private static function roundRobinWithScatteredPins(int $size, int $slots, int $pinnedPerMille, int $seed): RepackRequest
+    {
+        $random = new Randomizer(new Xoshiro256StarStar($seed));
+
+        $participants = [];
+        for ($i = 1; $i <= $size; ++$i) {
+            $participants[] = new Participant(sprintf('p%02d', $i), "Participant {$i}");
+        }
+
+        $pairs = [];
+        $seats = range(0, $size - 1);
+        for ($round = 0; $round < $size - 1; ++$round) {
+            for ($k = 0; $k < intdiv($size, 2); ++$k) {
+                $pairs[] = [$seats[$k], $seats[$size - 1 - $k]];
+            }
+            array_splice($seats, 1, 0, [array_pop($seats)]);
+        }
+        $pairs = $random->shuffleArray($pairs);
+
+        $positionCount = $size - 1;
+        $sessions = intdiv($positionCount + $slots - 1, $slots);
+        $slotsBySession = $positionCount % $slots === 0 ? [] : [$sessions - 1 => $positionCount % $slots];
+        $capacity = intdiv($size, 2);
+        $positions = [];
+        for ($session = 0; $session < $sessions; ++$session) {
+            for ($slot = 0; $slot < ($slotsBySession[$session] ?? $slots); ++$slot) {
+                $positions[] = [$session, $slot];
+            }
+        }
+
+        $toPin = intdiv(count($pairs) * $pinnedPerMille, 1000);
+        $room = array_fill(0, count($positions), $capacity);
+        $busy = [];
+        $movable = [];
+        $pinned = [];
+        foreach ($pairs as $index => [$a, $b]) {
+            $id = sprintf('e%04d', $index);
+            $legal = [];
+            if ($index < $toPin) {
+                foreach (array_keys($positions) as $position) {
+                    if ($room[$position] > 0 && !isset($busy[$position][$a]) && !isset($busy[$position][$b])) {
+                        $legal[] = $position;
+                    }
+                }
+            }
+            if ($legal === []) {
+                $movable[] = new MovableEvent($id, $participants[$a], $participants[$b]);
+
+                continue;
+            }
+            $position = $legal[$random->getInt(0, count($legal) - 1)];
+            --$room[$position];
+            $busy[$position][$a] = true;
+            $busy[$position][$b] = true;
+            $pinned[] = new PinnedEvent($id, $participants[$a], $participants[$b], $positions[$position][0], $positions[$position][1]);
+        }
+
+        return new RepackRequest($movable, $pinned, SessionGrid::shapeOnly($sessions, $slots, $slotsBySession, $capacity));
     }
 }

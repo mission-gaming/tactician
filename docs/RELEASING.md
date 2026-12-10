@@ -7,7 +7,7 @@ The release checklist. The policy it enforces is in the README's
 
 1. **Changelog section.** In [`CHANGELOG.md`](../CHANGELOG.md), rename
    `Unreleased` to the new version with the date the tag will be made (step
-   6), add a fresh empty `Unreleased` section above it, and update the
+   7), add a fresh empty `Unreleased` section above it, and update the
    comparison links at the bottom of the file. A tag without a changelog section is not a release.
 2. **Golden fixtures.** Compare `tests/Fixtures/golden/` with the previous
    tag:
@@ -62,10 +62,32 @@ The release checklist. The policy it enforces is in the README's
    and README with the scripts that exist. They cannot tell whether a feature
    is missing from a list or a sentence overstates the code: that part is read
    by a person.
-5. **Green CI on `main`.** Merge the changelog and documentation changes
+5. **Benchmarks against the previous release.** The `Benchmarks` job
+   compares each pull request with its base only, so a slowdown spread over
+   many pull requests, or one in a path no benchmark reached then, passes
+   every one of them. Compare the release with the previous tag, on one
+   machine, with the benchmark runner installed (`composer bench-install`):
+
+   ```bash
+   rm -rf build/release-base && mkdir -p build/release-base
+   git archive <previous-tag> src | tar -x -C build/release-base
+   php tests/bin/compare-benchmarks.php build/release-base/src 1.5 3
+   ```
+
+   Keep the table it prints: it goes into the release notes (step 8). A
+   subject the previous tag cannot run is listed with no baseline and needs
+   nothing more. For a subject over the margin, find the change that slowed
+   it before going on: run the subject again to rule out a busy machine
+   (`docs/CONTRIBUTING.md`, "Benchmarks"), then compare the commits between
+   the two tags. A slowdown that is a defect is fixed before the release. A
+   known slowdown that is accepted, because the subject now does more or a
+   correct output costs more, is stated in the new changelog section with
+   its figures, and the changelog change goes through the pull request of
+   step 6.
+6. **Green CI on `main`.** Merge the changelog and documentation changes
    through a pull request and wait for the CI run on the resulting `main`
    commit to pass.
-6. **Annotated tag.** Tag that commit on `main` with an annotated tag and push
+7. **Annotated tag.** Tag that commit on `main` with an annotated tag and push
    it:
 
    ```bash
@@ -73,11 +95,12 @@ The release checklist. The policy it enforces is in the README's
    git push origin vX.Y.Z
    ```
 
-7. **GitHub release.** Create the release for the tag and copy the version's
-   changelog section into its notes. GitHub refuses notes longer than
-   125,000 characters; when the section is longer, the notes summarise it
-   instead: what to check before upgrading (one line for each kind of
-   breaking change), the main additions, the deprecations, and a link to the
-   section in `CHANGELOG.md` at the tag, where the migration notes are. Every
-   link in the notes is absolute, because a relative one resolves against the
-   release page.
+8. **GitHub release.** Create the release for the tag and copy the version's
+   changelog section into its notes, followed by the benchmark table of step
+   5 under a heading of its own that names the previous tag. GitHub refuses
+   notes longer than 125,000 characters; when the section is longer, the
+   notes summarise it instead: what to check before upgrading (one line for
+   each kind of breaking change), the main additions, the deprecations, the
+   benchmark table, and a link to the section in `CHANGELOG.md` at the tag,
+   where the migration notes are. Every link in the notes is absolute,
+   because a relative one resolves against the release page.

@@ -184,6 +184,22 @@ heading **Output change (fix)**.
   repack under such a list. To migrate, halve such a budget to keep the
   bound it set (the outcome can then differ). The usage guide ("The Step
   Budget") and the `RepackOptions` docblock state the new bound.
+- Each release is benchmarked against the previous tag (#294). The
+  `Benchmarks` job compares a pull request with its base only, which
+  misses a slowdown spread over several pull requests. The release
+  checklist (`docs/RELEASING.md`) now runs the same comparison against the
+  previous tag before tagging, puts its table in the release notes, and
+  says what to do with a subject over the margin: find what slowed it, fix
+  a defect, and state an accepted slowdown in the changelog. Two repack
+  benchmarks cover paths no subject reached: the season of 36 with its
+  first half of rounds pinned under objectives ranked ahead of gap slots,
+  on which the repack with no objective is made as well, and a round robin
+  of 30 with two events in five pinned at scattered positions on a grid
+  with no position to spare, on which the last placement step makes its
+  pass of short paths. Against 0.4.0 on one machine (fastest of three
+  rounds): 123 ms and 123 ms for the first, 547 ms and 719 ms for the
+  second (ratio 1.32, within the margin of 1.5). Tooling only; no output
+  and no public signature changes.
 - The gate applies Rector's early return rules again (#276). Rector's early
   return set has been empty since before 2.7, and 2.9.3 no longer applies
   the `earlyReturn` argument, so the gate had applied no early return rule.

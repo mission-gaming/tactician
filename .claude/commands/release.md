@@ -16,6 +16,10 @@ this file adds only how to work through it. If the two disagree,
 - For the golden-fixture step, run the `git diff --stat` command the
   checklist gives against the previous tag and account for every file it
   lists, as the checklist requires.
+- For the benchmark step, run the comparison against the previous tag as
+  the checklist gives it, show the whole table, and for every subject over
+  the margin say what slowed it before going on. Keep the table for the
+  release notes.
 - Check the version number against the policy in the README's "Versioning
   and stability" section, and say why the changes fit a patch or need a
   minor.
