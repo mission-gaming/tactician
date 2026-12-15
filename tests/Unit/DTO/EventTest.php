@@ -152,4 +152,19 @@ describe('Event', function (): void {
 
         expect($event->getParticipants())->toBe([$bob, $alice]);
     });
+
+    // Dropping the keys changes no check: a keyed array of one participant,
+    // or of one participant twice under two keys, is refused as a list of
+    // them is, and an event of three keeps its three in the order given.
+    it('checks a keyed participant array as it checks the list of its values', function (): void {
+        $alice = new Participant('p1', 'Alice');
+        $bob = new Participant('p2', 'Bob');
+        $carol = new Participant('p3', 'Carol');
+
+        expect(fn() => new Event(['home' => $alice]))
+            ->toThrow(InvalidArgumentException::class, 'An event must have at least 2 participants');
+        expect(fn() => new Event(['home' => $alice, 'away' => new Participant('p1', 'Alice again')]))
+            ->toThrow(InvalidArgumentException::class, 'p1');
+        expect(new Event([9 => $carol, 'x' => $alice, 2 => $bob])->getParticipants())->toBe([$carol, $alice, $bob]);
+    });
 });
