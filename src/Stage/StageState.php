@@ -1542,11 +1542,10 @@ final readonly class StageState
      * a round in order, each event's participants in order, then the
      * round's byes), then the results in the order they were recorded,
      * then the participants of the adjustments, and last the entrants
-     * named by none of these
-     * (getEntrants()). So the active participants are always the first
-     * count(getParticipants()) of the list. The order of the others
-     * follows the order things were recorded in, so no engine's table
-     * reads it: a table lists them in the order of their IDs.
+     * (getEntrants()) named by none of these. So the active participants
+     * are always the first count(getParticipants()) of the list. The order
+     * of the others follows the order things were recorded in, so no
+     * engine's table reads it: a table lists them in the order of their IDs.
      *
      * @return array<Participant>
      */
