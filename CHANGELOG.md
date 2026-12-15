@@ -13,7 +13,7 @@ heading **Output change (fix)**.
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-12-10
+## [0.5.0] - 2026-12-15
 
 ### Output change (fix)
 
