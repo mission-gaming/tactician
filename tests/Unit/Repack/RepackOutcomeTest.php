@@ -239,21 +239,21 @@ describe('RepackOutcome figures', function (): void {
     ]);
 });
 
-describe('SlotAssignment without a kickoff', function (): void {
+describe('SlotAssignment without a start time', function (): void {
     it('says so, refuses to state one, and serializes a null', function (): void {
         $assignment = new SlotAssignment('e1', 1, 2, null);
 
-        expect($assignment->hasKickoff())->toBeFalse();
-        expect($assignment->toArray())->toBe(['format_version' => 1, 'event_id' => 'e1', 'session' => 1, 'slot' => 2, 'kickoff' => null]);
+        expect($assignment->hasStartsAt())->toBeFalse();
+        expect($assignment->toArray())->toBe(['format_version' => 2, 'event_id' => 'e1', 'session' => 1, 'slot' => 2, 'starts_at' => null]);
         // Unchecked, and not a configuration error: see UnavailableValueException
-        expect(fn() => $assignment->getKickoff())->toThrow(
+        expect(fn() => $assignment->getStartsAt())->toThrow(
             UnavailableValueException::class,
-            'The assignment of event "e1" has no kickoff: its grid is shape-only. Check hasKickoff() before asking for one.'
+            'The assignment of event "e1" has no start time: its grid is shape-only. Check hasStartsAt() before asking for one.'
         );
 
         $thrown = null;
         try {
-            $assignment->getKickoff();
+            $assignment->getStartsAt();
         } catch (Throwable $e) {
             $thrown = $e;
         }
@@ -265,20 +265,20 @@ describe('SlotAssignment without a kickoff', function (): void {
         $kickoff = new DateTimeImmutable('2026-08-12 19:00:00', new DateTimeZone('UTC'));
         $assignment = new SlotAssignment('e1', 1, 2, $kickoff);
 
-        expect($assignment->hasKickoff())->toBeTrue();
-        expect($assignment->getKickoff())->toBe($kickoff);
-        expect($assignment->toArray())->toBe(['format_version' => 1, 'event_id' => 'e1', 'session' => 1, 'slot' => 2, 'kickoff' => '2026-08-12T19:00:00Z']);
+        expect($assignment->hasStartsAt())->toBeTrue();
+        expect($assignment->getStartsAt())->toBe($kickoff);
+        expect($assignment->toArray())->toBe(['format_version' => 2, 'event_id' => 'e1', 'session' => 1, 'slot' => 2, 'starts_at' => '2026-08-12T19:00:00Z']);
     });
 });
 
-describe('SlotAssignment built by hand with a kickoff that is not in UTC', function (): void {
+describe('SlotAssignment built by hand with a start time that is not in UTC', function (): void {
     // The string ends in Z, which says UTC. The local time was written
     // before it without conversion, so the instant stated was another one.
     it('writes the instant in UTC', function (string $local, string $zone, string $written): void {
         $assignment = new SlotAssignment('e1', 0, 0, new DateTimeImmutable($local, new DateTimeZone($zone)));
 
-        expect($assignment->toArray()['kickoff'])->toBe($written)
-            ->and(new DateTimeImmutable($written)->getTimestamp())->toBe($assignment->getKickoff()->getTimestamp());
+        expect($assignment->toArray()['starts_at'])->toBe($written)
+            ->and(new DateTimeImmutable($written)->getTimestamp())->toBe($assignment->getStartsAt()->getTimestamp());
     })->with([
         'a zone ahead of UTC' => ['2026-08-12 20:15:00', 'Europe/London', '2026-08-12T19:15:00Z'],
         'a zone behind UTC, across midnight' => ['2026-08-12 20:15:00', 'America/New_York', '2026-08-13T00:15:00Z'],
@@ -302,7 +302,7 @@ describe('SlotAssignment built by hand with a kickoff that is not in UTC', funct
     it('returns the kickoff as it was given', function (): void {
         $kickoff = new DateTimeImmutable('2026-08-12 20:15:00', new DateTimeZone('Europe/London'));
 
-        expect(new SlotAssignment('e1', 0, 0, $kickoff)->getKickoff())->toBe($kickoff);
+        expect(new SlotAssignment('e1', 0, 0, $kickoff)->getStartsAt())->toBe($kickoff);
     });
 });
 
@@ -381,7 +381,8 @@ describe('RepackOutcome::fingerprint()', function (): void {
         }
 
         expect($keys)->toBe([
-            'assignment' => ['event_id', 'session', 'slot', 'kickoff'],
+            // Covered under the scheme's name for it, `kickoff`
+            'assignment' => ['event_id', 'session', 'slot', 'starts_at'],
             'unplaced' => ['event_id', 'reason', 'participant'],
             'participant_double_booked' => ['kind', 'participant', 'session', 'slot', 'event_ids'],
             'event_unplaced' => ['kind', 'event_id', 'reason', 'participant'],

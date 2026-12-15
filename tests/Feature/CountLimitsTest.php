@@ -273,7 +273,7 @@ describe('The limits on the counts of a timeline and of a session grid', functio
         ]);
 
         $kickoffs = array_map(
-            static fn(ScheduledEvent $scheduledEvent): string => $scheduledEvent->getKickoff()->format('Y-m-d H:i:s'),
+            static fn(ScheduledEvent $scheduledEvent): string => $scheduledEvent->getStartsAt()->format('Y-m-d H:i:s'),
             new TimelineAssigner()->assign($schedule, $timeline)->getScheduledEvents()
         );
 
@@ -515,7 +515,7 @@ describe('The slots of a round or a session, computed in one pass', function ():
         ]), $timeline);
 
         $kickoffs = array_map(
-            static fn(ScheduledEvent $event): array => [$event->getEvent()->getRound()?->getNumber(), $event->getKickoff()],
+            static fn(ScheduledEvent $event): array => [$event->getEvent()->getRound()?->getNumber(), $event->getStartsAt()],
             $scheduled->getScheduledEvents()
         );
         Assert::assertEquals([

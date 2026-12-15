@@ -9,7 +9,7 @@ namespace MissionGaming\Tactician\Timeline;
  *
  * Assignment is deterministic slot arithmetic, so a violated time rule
  * cannot be routed around — it can only be reported, loudly. Rules judge
- * the already-determined mapping of events to kickoffs; they are
+ * the already-determined mapping of events to start times; they are
  * deliberately not generation constraints (ConstraintInterface), which
  * filter pairings during a search before any time exists.
  *
@@ -32,7 +32,7 @@ interface TimelineRule
      *
      * An implementation reports and does not throw: the assigner collects
      * the descriptions of every rule and throws once, with all of them.
-     * Kickoffs are UTC instants (ScheduledEvent::getKickoff()). The answer
+     * Start times are UTC instants (ScheduledEvent::getStartsAt()). The answer
      * should depend on the scheduled events alone, so that the same
      * timeline always gets the same report.
      *

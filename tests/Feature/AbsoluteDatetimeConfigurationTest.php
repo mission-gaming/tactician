@@ -64,7 +64,7 @@ use PHPUnit\Framework\AssertionFailedError;
  *
  * @return array{0: array<string, mixed>, 1: array<string, Participant>}
  */
-function scheduledEventDataWithKickoff(mixed $kickoff): array
+function scheduledEventDataWithStart(mixed $kickoff): array
 {
     $alice = new Participant('a', 'Alice');
     $bob = new Participant('b', 'Bob');
@@ -74,7 +74,7 @@ function scheduledEventDataWithKickoff(mixed $kickoff): array
         new DateTimeImmutable('2026-08-01 19:00', new DateTimeZone('UTC'))
     );
 
-    return [[...$event->toArray(), 'kickoff' => $kickoff], ['a' => $alice, 'b' => $bob]];
+    return [[...$event->toArray(), 'starts_at' => $kickoff], ['a' => $alice, 'b' => $bob]];
 }
 
 /**
@@ -189,15 +189,15 @@ describe('a datetime string that does not state an instant', function (): void {
         ],
     ]);
 
-    it('is rejected as a kickoff of scheduled-event data', function (string $value): void {
-        [$data, $participants] = scheduledEventDataWithKickoff($value);
+    it('is rejected as a start time of scheduled-event data', function (string $value): void {
+        [$data, $participants] = scheduledEventDataWithStart($value);
 
         expect(fn() => ScheduledEvent::fromArray($data, $participants))
-            ->toThrow(InvalidInputException::class, 'Scheduled event kickoff is not parseable');
+            ->toThrow(InvalidInputException::class, 'Scheduled event starts_at is not parseable');
         expect(fn() => ScheduledSchedule::fromArray([
             'participants' => array_map(fn(Participant $participant): array => $participant->toArray(), array_values($participants)),
             'events' => [$data],
-        ]))->toThrow(InvalidInputException::class, 'Scheduled event kickoff is not parseable');
+        ]))->toThrow(InvalidInputException::class, 'Scheduled event starts_at is not parseable');
     })->with([
         'the empty string' => [''],
         'now' => ['now'],
@@ -281,7 +281,7 @@ describe('a datetime string that does not state an instant', function (): void {
             ->and($thrown?->getReason())->toBe(InvalidConfigurationReason::UnparseableTime)
             ->and($thrown?->getMessage())->toBe('Invalid scheduler configuration: start or its timezone is not parseable');
 
-        [$data, $participants] = scheduledEventDataWithKickoff('half past never');
+        [$data, $participants] = scheduledEventDataWithStart('half past never');
         $thrown = null;
         try {
             ScheduledEvent::fromArray($data, $participants);
@@ -290,7 +290,7 @@ describe('a datetime string that does not state an instant', function (): void {
         }
 
         expect($thrown?->getPrevious())->toBeInstanceOf(Exception::class)
-            ->and($thrown?->getMessage())->toBe('Scheduled event kickoff is not parseable');
+            ->and($thrown?->getMessage())->toBe('Scheduled event starts_at is not parseable');
     });
 
     // A relative string has no error of PHP's to attach: PHP accepts it
@@ -389,14 +389,14 @@ describe('an absolute datetime string', function (): void {
         $blackout = BlackoutRule::fromArray(['windows' => [
             ['from' => '2026-11-09', 'to' => '2026-11-17', 'timezone' => 'Europe/London', 'label' => 'break'],
         ]]);
-        [$data, $participants] = scheduledEventDataWithKickoff('2026-11-09');
+        [$data, $participants] = scheduledEventDataWithStart('2026-11-09');
 
         expect($timeline->getStart()->format(DATE_ATOM))->toBe('2026-11-09T00:00:00+00:00')
             ->and($grid->getSessionStart(0)->format(DATE_ATOM))->toBe('2026-11-09T00:00:00+00:00')
             ->and($grid->getSessionStart(1)->format(DATE_ATOM))->toBe('2026-11-16T00:00:00+00:00')
             ->and($blackout->toArray()['windows'][0]['from'])->toBe('2026-11-09 00:00:00')
             ->and($blackout->toArray()['windows'][0]['to'])->toBe('2026-11-17 00:00:00')
-            ->and(ScheduledEvent::fromArray($data, $participants)->getKickoff()->format(DATE_ATOM))->toBe('2026-11-09T00:00:00+00:00');
+            ->and(ScheduledEvent::fromArray($data, $participants)->getStartsAt()->format(DATE_ATOM))->toBe('2026-11-09T00:00:00+00:00');
     });
 
     it('is still rejected when it carries a zone that contradicts the timezone field', function (string $value): void {
@@ -420,10 +420,10 @@ describe('an absolute datetime string', function (): void {
         'RFC 2822' => ['Sat, 01 Aug 2026 19:00:00 +0000'],
     ]);
 
-    it('is read as a kickoff of scheduled-event data', function (string $value, string $instant): void {
-        [$data, $participants] = scheduledEventDataWithKickoff($value);
+    it('is read as a start time of scheduled-event data', function (string $value, string $instant): void {
+        [$data, $participants] = scheduledEventDataWithStart($value);
 
-        expect(ScheduledEvent::fromArray($data, $participants)->getKickoff()->format('Y-m-d\TH:i:s.u\Z'))->toBe($instant);
+        expect(ScheduledEvent::fromArray($data, $participants)->getStartsAt()->format('Y-m-d\TH:i:s.u\Z'))->toBe($instant);
     })->with([
         'the form toArray() writes' => ['2026-08-01T19:00:00Z', '2026-08-01T19:00:00.000000Z'],
         'no zone, which is UTC' => ['2026-08-01 19:00:00', '2026-08-01T19:00:00.000000Z'],
@@ -438,10 +438,10 @@ describe('an absolute datetime string', function (): void {
         'an offset from a stated date' => ['2026-08-01T19:00:00Z +1 week', '2026-08-08T19:00:00.000000Z'],
     ]);
 
-    it('round-trips a kickoff through its array form', function (): void {
-        [$data, $participants] = scheduledEventDataWithKickoff('2026-08-01T19:00:00Z');
+    it('round-trips a start time through its array form', function (): void {
+        [$data, $participants] = scheduledEventDataWithStart('2026-08-01T19:00:00Z');
 
-        expect(ScheduledEvent::fromArray($data, $participants)->toArray()['kickoff'])->toBe('2026-08-01T19:00:00Z');
+        expect(ScheduledEvent::fromArray($data, $participants)->toArray()['starts_at'])->toBe('2026-08-01T19:00:00Z');
     });
 });
 
@@ -529,8 +529,8 @@ describe('the current time', function (): void {
             }
 
             try {
-                ScheduledEvent::fromArray(...scheduledEventDataWithKickoff($value));
-                Assert::fail('Accepted the kickoff ' . var_export($value, true));
+                ScheduledEvent::fromArray(...scheduledEventDataWithStart($value));
+                Assert::fail('Accepted the start time ' . var_export($value, true));
             } catch (InvalidInputException $exception) {
                 $previous[] = $exception->getPrevious();
             }

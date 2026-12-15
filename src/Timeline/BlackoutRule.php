@@ -12,9 +12,9 @@ use MissionGaming\Tactician\Serialization\PlainData;
 use Override;
 
 /**
- * Forbids kickoffs inside blackout windows.
+ * Forbids start times inside blackout windows.
  *
- * Windows are half-open instants [from, to): a kickoff exactly at a
+ * Windows are half-open instants [from, to): a start time exactly at a
  * window's end is allowed, one exactly at its start is not. Translating
  * policy into windows — international breaks, venue closures, holidays,
  * recurring patterns — is the application's job; the rule just judges
@@ -34,7 +34,7 @@ final readonly class BlackoutRule implements TimelineRule
      * position in that order, counted from 1 (the second window is
      * `blackout 2` whether its key is 1, 7 or a string). The one place a key
      * appears is the context of the exception below, as `window`. Windows
-     * may overlap; a kickoff inside two of them is reported once for each.
+     * may overlap; a start time inside two of them is reported once for each.
      *
      * @param array<array{from: DateTimeImmutable, to: DateTimeImmutable, label?: string}> $windows
      *
@@ -185,8 +185,8 @@ final readonly class BlackoutRule implements TimelineRule
     }
 
     /**
-     * One description for each kickoff inside a window, in the order of the
-     * scheduled events and, for one event, of the windows. A kickoff at a
+     * One description for each start time inside a window, in the order of the
+     * scheduled events and, for one event, of the windows. A start time at a
      * window's start is inside it; one at its end is not. Times in the
      * descriptions are UTC.
      */
@@ -195,10 +195,10 @@ final readonly class BlackoutRule implements TimelineRule
     {
         $violations = [];
         foreach ($scheduled->getScheduledEvents() as $scheduledEvent) {
-            $kickoff = $scheduledEvent->getKickoff();
+            $startsAt = $scheduledEvent->getStartsAt();
 
             foreach ($this->windows as $window) {
-                if ($kickoff >= $window['from'] && $kickoff < $window['to']) {
+                if ($startsAt >= $window['from'] && $startsAt < $window['to']) {
                     // Events carry at least two participants but may carry
                     // more (nothing forecloses N-participant events)
                     $labels = array_map(
@@ -208,7 +208,7 @@ final readonly class BlackoutRule implements TimelineRule
                     $violations[] = sprintf(
                         '%s kicks off at %s, inside %s (%s to %s).',
                         implode(' vs ', $labels),
-                        $kickoff->format('Y-m-d H:i \U\T\C'),
+                        $startsAt->format('Y-m-d H:i \U\T\C'),
                         $window['label'],
                         $window['from']->format('Y-m-d H:i'),
                         $window['to']->format('Y-m-d H:i \U\T\C')

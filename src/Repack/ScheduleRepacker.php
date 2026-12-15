@@ -109,7 +109,7 @@ use MissionGaming\Tactician\Repack\Internal\StepBudget;
  *
  * A shape-only grid is repacked exactly as the instant-based grid of the
  * same shape is: positions are all the algorithm reads. The assignments
- * then carry no kickoff. A grid of unbounded capacity is repacked with no
+ * then carry no start time. A grid of unbounded capacity is repacked with no
  * limit on the events sharing a slot other than that no participant is in
  * two of them; it never produces a CapacityExceeded for the grid as a
  * whole, and still produces one for a participant with more events than

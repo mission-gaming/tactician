@@ -121,7 +121,8 @@ final class GoldenText
 
     /**
      * A repack outcome: every assignment in outcome order as
-     * `<event id> => session <s>, slot <t>, kickoff <UTC instant>`, then
+     * `<event id> => session <s>, slot <t>, kickoff <UTC instant>` (the
+     * start time, under the word the fixtures were written with), then
      * the unplaced events with their reason, then every violation as its
      * kind followed by its fields.
      *
@@ -137,7 +138,7 @@ final class GoldenText
             $lines[] = '  ' . $data['event_id']
                 . ' => session ' . $data['session']
                 . ', slot ' . $data['slot']
-                . ', kickoff ' . $data['kickoff'];
+                . ', kickoff ' . $data['starts_at'];
         }
 
         // The records as the outcome writes them. The outcome states the

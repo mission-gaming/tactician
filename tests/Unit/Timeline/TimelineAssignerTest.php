@@ -53,8 +53,8 @@ describe('TimelineAssigner', function (): void {
 
         // Round 2 kickoffs: a week after round 1, staggered 2h apart in
         // schedule order
-        expect($byRound[2][0]->getKickoff()->format('Y-m-d H:i'))->toBe('2026-08-08 19:00');
-        expect($byRound[2][1]->getKickoff()->format('Y-m-d H:i'))->toBe('2026-08-08 21:00');
+        expect($byRound[2][0]->getStartsAt()->format('Y-m-d H:i'))->toBe('2026-08-08 19:00');
+        expect($byRound[2][1]->getStartsAt()->format('Y-m-d H:i'))->toBe('2026-08-08 21:00');
     });
 
     it('assigns a truly round-aligned timeline for single-event rounds', function (): void {
@@ -67,7 +67,7 @@ describe('TimelineAssigner', function (): void {
         $scheduled = new TimelineAssigner()->assign($schedule, $timeline);
 
         expect($scheduled)->toHaveCount(1);
-        expect($scheduled->getScheduledEvents()[0]->getKickoff()->format('Y-m-d H:i'))
+        expect($scheduled->getScheduledEvents()[0]->getStartsAt()->format('Y-m-d H:i'))
             ->toBe('2026-08-01 19:00');
     });
 
@@ -84,7 +84,7 @@ describe('TimelineAssigner', function (): void {
         $second = new TimelineAssigner()->assign($schedule, $timeline);
 
         $kickoffs = fn(ScheduledSchedule $s) => array_map(
-            fn(ScheduledEvent $e) => $e->getKickoff()->format(DATE_ATOM),
+            fn(ScheduledEvent $e) => $e->getStartsAt()->format(DATE_ATOM),
             $s->getScheduledEvents()
         );
 
@@ -131,8 +131,8 @@ describe('TimelineAssigner', function (): void {
         $scheduledEvents = new TimelineAssigner()->assignRound($pairing, $timeline);
 
         expect($scheduledEvents)->toHaveCount(2);
-        expect($scheduledEvents[0]->getKickoff()->format('H:i'))->toBe('18:00');
-        expect($scheduledEvents[1]->getKickoff()->format('H:i'))->toBe('19:00');
+        expect($scheduledEvents[0]->getStartsAt()->format('H:i'))->toBe('18:00');
+        expect($scheduledEvents[1]->getStartsAt()->format('H:i'))->toBe('19:00');
         // Decoration, not mutation: the wrapped events are the pairing's own
         expect($scheduledEvents[0]->getEvent())->toBe($pairing->getEvents()[0]);
     });
@@ -221,7 +221,7 @@ describe('TimelineAssigner', function (): void {
 
         $scheduled = new TimelineAssigner()->assign($schedule, $timeline);
 
-        expect($scheduled->getScheduledEvents()[1]->getKickoff()->format('Y-m-d'))->toBe('2026-08-15');
+        expect($scheduled->getScheduledEvents()[1]->getStartsAt()->format('Y-m-d'))->toBe('2026-08-15');
     });
 });
 
@@ -245,7 +245,7 @@ describe('ScheduledSchedule', function (): void {
         $original = $scheduled->getScheduledEvents()[0];
         $restored = $rebuilt->getScheduledEvents()[0];
         expect($restored->getResource())->toBe('Centre Court');
-        expect($restored->getKickoff()->format(DATE_ATOM))->toBe($original->getKickoff()->format(DATE_ATOM));
+        expect($restored->getStartsAt()->format(DATE_ATOM))->toBe($original->getStartsAt()->format(DATE_ATOM));
         expect($restored->getEvent()->getRound()?->getNumber())
             ->toBe($original->getEvent()->getRound()?->getNumber());
         expect($restored->getEvent()->getParticipants()[0]->getId())
@@ -329,9 +329,9 @@ describe('ScheduledSchedule', function (): void {
 
         $scheduledEvent = new ScheduledEvent(new Event([$a, $b], new Round(1)), $zoned);
 
-        expect($scheduledEvent->getKickoff()->getTimezone()->getName())->toBe('UTC');
-        expect($scheduledEvent->getKickoff()->format('H:i'))->toBe('18:00');
-        expect($scheduledEvent->toArray()['kickoff'])->toBe('2026-08-01T18:00:00Z');
+        expect($scheduledEvent->getStartsAt()->getTimezone()->getName())->toBe('UTC');
+        expect($scheduledEvent->getStartsAt()->format('H:i'))->toBe('18:00');
+        expect($scheduledEvent->toArray()['starts_at'])->toBe('2026-08-01T18:00:00Z');
     });
 
     it('hosts concurrent events per slot across named resources', function (): void {
@@ -349,7 +349,7 @@ describe('ScheduledSchedule', function (): void {
         $byRound = $scheduled->getEventsByRound();
         foreach ($byRound as $scheduledEvents) {
             // Same kickoff, distinct resources, in declared order
-            expect($scheduledEvents[0]->getKickoff())->toEqual($scheduledEvents[1]->getKickoff());
+            expect($scheduledEvents[0]->getStartsAt())->toEqual($scheduledEvents[1]->getStartsAt());
             expect($scheduledEvents[0]->getResource())->toBe('Pitch 1');
             expect($scheduledEvents[1]->getResource())->toBe('Pitch 2');
         }
@@ -370,7 +370,7 @@ describe('ScheduledSchedule', function (): void {
         $scheduled = new TimelineAssigner()->assign($schedule, $timeline);
         $round1 = $scheduled->getEventsByRound()[1];
 
-        expect(array_map(fn(ScheduledEvent $e) => [$e->getKickoff()->format('H:i'), $e->getResource()], $round1))
+        expect(array_map(fn(ScheduledEvent $e) => [$e->getStartsAt()->format('H:i'), $e->getResource()], $round1))
             ->toBe([
                 ['18:00', 'Pitch 1'],
                 ['18:00', 'Pitch 2'],

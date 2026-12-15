@@ -66,7 +66,7 @@ $restored = ScheduledSchedule::fromJson($scheduled->toJson());
 // Kickoffs were declared as 18:00 and 20:00 London wall-clock; the whole
 // season falls inside British Summer Time, so they are 17:00 and 19:00 UTC
 $lastRound = array_key_last($scheduled->getEventsByRound());
-$lastKickoff = $scheduled->getEventsByRound()[$lastRound][0]->getKickoff();
+$lastKickoff = $scheduled->getEventsByRound()[$lastRound][0]->getStartsAt();
 
 return Example::present(__FILE__, 'Putting a schedule on the calendar', 'A two-leg season assigned to weekly match days with two kickoff times on two pitches, under a minimum-rest rule and a blackout window. Kickoffs are shown in UTC.', [
     'Season calendar' => $scheduled,
