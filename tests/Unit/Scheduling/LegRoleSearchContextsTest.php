@@ -117,10 +117,10 @@ function roleSearchPeakMemory(array $field, int $legs, bool $ownRound): int
     $plan = new RoundRobinPlan($field, $legs);
     $slots = contextsTestSlots($field, $legs);
     if ($ownRound) {
-        $search = new LegRoleSearch(new ConstraintSet([ConsecutiveRoleConstraint::homeAway(2)]), new RepeatedLegStrategy(), false, true);
+        $search = new LegRoleSearch(new ConstraintSet([ConsecutiveRoleConstraint::byPosition(2)]), new RepeatedLegStrategy(), false, true);
         $start = new SchedulingContext($field, $plan, [], 1);
     } else {
-        $search = new LegRoleSearch(new ConstraintSet([ConsecutiveRoleConstraint::homeAway(2)]), new ShuffledLegStrategy(seed: 1), true, false);
+        $search = new LegRoleSearch(new ConstraintSet([ConsecutiveRoleConstraint::byPosition(2)]), new ShuffledLegStrategy(seed: 1), true, false);
         $firstLeg = [];
         $laterSlots = [];
         foreach ($slots as $slot) {

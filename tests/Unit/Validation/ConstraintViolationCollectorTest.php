@@ -14,7 +14,7 @@ describe('ConstraintViolationCollector', function (): void {
         $this->participant1 = new Participant('p1', 'Alice');
         $this->participant2 = new Participant('p2', 'Bob');
         $this->event = new Event([$this->participant1, $this->participant2]);
-        $this->constraint = ConsecutiveRoleConstraint::homeAway(2);
+        $this->constraint = ConsecutiveRoleConstraint::byPosition(2);
     });
 
     // Tests that violation collector initializes empty and provides proper counts
@@ -76,13 +76,13 @@ describe('ConstraintViolationCollector', function (): void {
     // Tests that violations can be grouped by constraint name for analysis
     it('groups violations by constraint', function (): void {
         // Given: Multiple violations for different constraints
-        $homeAwayConstraint = ConsecutiveRoleConstraint::homeAway(2);
+        $byPositionConstraint = ConsecutiveRoleConstraint::byPosition(2);
         $positionConstraint = ConsecutiveRoleConstraint::position(3);
 
         $violation1 = new ConstraintViolation(
-            constraint: $homeAwayConstraint,
+            constraint: $byPositionConstraint,
             rejectedEvent: $this->event,
-            reason: 'Home/away violation',
+            reason: 'First/second violation',
             affectedParticipants: [$this->participant1]
         );
 
@@ -100,9 +100,9 @@ describe('ConstraintViolationCollector', function (): void {
         $grouped = $this->collector->getViolationsByConstraint();
 
         // Then: Should be grouped correctly
-        expect($grouped)->toHaveKey('Home/Away consecutive limit (2)');
+        expect($grouped)->toHaveKey('First/second consecutive limit (2)');
         expect($grouped)->toHaveKey('Position consecutive limit (3)');
-        expect($grouped['Home/Away consecutive limit (2)'])->toContain($violation1);
+        expect($grouped['First/second consecutive limit (2)'])->toContain($violation1);
         expect($grouped['Position consecutive limit (3)'])->toContain($violation2);
     });
 
@@ -160,8 +160,8 @@ describe('ConstraintViolationCollector', function (): void {
         $counts = $this->collector->getViolationCountsByConstraint();
 
         // Then: Should count violations correctly
-        expect($counts)->toHaveKey('Home/Away consecutive limit (2)');
-        expect($counts['Home/Away consecutive limit (2)'])->toBe(2);
+        expect($counts)->toHaveKey('First/second consecutive limit (2)');
+        expect($counts['First/second consecutive limit (2)'])->toBe(2);
     });
 
     // Tests that affected rounds can be identified from violations

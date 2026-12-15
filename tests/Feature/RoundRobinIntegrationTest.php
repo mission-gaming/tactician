@@ -555,7 +555,7 @@ describe('Round Robin Integration', function (): void {
 
         $constraints = ConstraintSet::create()
             ->noRepeatPairings()
-            ->add(MissionGaming\Tactician\Constraints\ConsecutiveRoleConstraint::homeAway(3))
+            ->add(MissionGaming\Tactician\Constraints\ConsecutiveRoleConstraint::byPosition(3))
             ->build();
 
         // When: Generating schedule with role constraints

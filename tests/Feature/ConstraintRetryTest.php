@@ -51,7 +51,7 @@ it('still rejects configurations no participant ordering can satisfy', function 
     // in all three events of a leg, so a run of three in leg 1 survives
     // every rotation.
     $constraints = ConstraintSet::create()
-        ->add(ConsecutiveRoleConstraint::homeAway(2))
+        ->add(ConsecutiveRoleConstraint::byPosition(2))
         ->build();
 
     $scheduler = new RoundRobinScheduler($constraints);

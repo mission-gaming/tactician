@@ -10,9 +10,11 @@ use MissionGaming\Tactician\Exceptions\InvalidInputException;
 use MissionGaming\Tactician\Scheduling\SchedulingContext;
 
 /**
- * Limits how far a participant's home and away totals may drift apart.
+ * Limits how far a participant's totals as first-named and as second-named
+ * may drift apart.
  *
- * The first participant in an event is treated as home, the second as away.
+ * The first participant in an event has the first role, the second the
+ * second.
  * The imbalance is evaluated on the running totals as the schedule is
  * generated, over every leg generated so far, so like all constraints it is
  * subject to the greedy generator: tight limits may reject orderings that a
@@ -85,7 +87,7 @@ final readonly class RoleBalanceConstraint implements ConstraintInterface
     {
         $participants = $event->getParticipants();
         if (count($participants) !== 2) {
-            return true; // Home/away roles only apply to two-participant events
+            return true; // The two roles only apply to two-participant events
         }
 
         return $this->imbalanceAfterEvent($participants[0], true, $context) <= $this->maxImbalance
@@ -93,7 +95,8 @@ final readonly class RoleBalanceConstraint implements ConstraintInterface
     }
 
     /**
-     * The name given to the constructor, or the one homeAway() built.
+     * The name given to the constructor, or the one byPosition() (or the
+     * deprecated homeAway()) built.
      */
     #[\Override]
     public function getName(): string
@@ -102,23 +105,40 @@ final readonly class RoleBalanceConstraint implements ConstraintInterface
     }
 
     /**
-     * The same constraint under the name `Home/Away balance limit (N)`,
+     * The same constraint under the name `First/second balance limit (N)`,
      * which states the limit in failure reports.
      *
      * @throws InvalidInputException When the allowed imbalance is below 1
      */
+    public static function byPosition(int $maxImbalance): self
+    {
+        return new self($maxImbalance, "First/second balance limit ({$maxImbalance})");
+    }
+
+    /**
+     * The same constraint under the name `Home/Away balance limit (N)`.
+     *
+     * @deprecated since 0.6.0, removed in 1.0.0. Home and away are one
+     *             sport's words for the two positions of an event. Call
+     *             `byPosition()` instead, which builds the same limit under
+     *             the name `First/second balance limit (N)`.
+     *
+     * @throws InvalidInputException When the allowed imbalance is below 1
+     */
+    #[\Deprecated(message: 'home and away are one sport\'s words for the two positions; call byPosition() instead, which builds the same limit', since: '0.6.0')]
     public static function homeAway(int $maxImbalance): self
     {
         return new self($maxImbalance, "Home/Away balance limit ({$maxImbalance})");
     }
 
     /**
-     * Calculate the participant's home/away imbalance including the new event.
+     * Calculate the participant's imbalance between the two roles,
+     * including the new event.
      */
-    private function imbalanceAfterEvent(Participant $participant, bool $asHome, SchedulingContext $context): int
+    private function imbalanceAfterEvent(Participant $participant, bool $asFirst, SchedulingContext $context): int
     {
-        $home = $asHome ? 1 : 0;
-        $away = $asHome ? 0 : 1;
+        $first = $asFirst ? 1 : 0;
+        $second = $asFirst ? 0 : 1;
 
         foreach ($context->getEventsForParticipant($participant) as $existingEvent) {
             $existingParticipants = $existingEvent->getParticipants();
@@ -127,12 +147,12 @@ final readonly class RoleBalanceConstraint implements ConstraintInterface
             }
 
             if ($existingParticipants[0]->getId() === $participant->getId()) {
-                ++$home;
+                ++$first;
             } else {
-                ++$away;
+                ++$second;
             }
         }
 
-        return abs($home - $away);
+        return abs($first - $second);
     }
 }

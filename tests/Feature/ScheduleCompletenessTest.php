@@ -971,8 +971,8 @@ it('completes with a scheduler that shuffles the field exactly the role limits i
                 for ($legs = 2; $legs <= 3; ++$legs) {
                     $completes = static function (?int $seed) use ($participants, $constraintName, $limit, $legs, $strategyName, $roleAssignmentName): bool {
                         $constraints = ConstraintSet::create()->add($constraintName === 'role balance'
-                            ? RoleBalanceConstraint::homeAway($limit)
-                            : ConsecutiveRoleConstraint::homeAway($limit))->build();
+                            ? RoleBalanceConstraint::byPosition($limit)
+                            : ConsecutiveRoleConstraint::byPosition($limit))->build();
                         $scheduler = new RoundRobinScheduler($constraints, $seed === null ? null : new Randomizer(new Mt19937($seed)));
 
                         try {
@@ -1043,7 +1043,7 @@ it('refuses five participants two mirrored legs under a limit of three in a row,
     ?int $seed
 ): void {
     $participants = completenessParticipants(5);
-    $limit = ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(3))->build();
+    $limit = ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(3))->build();
     $options = new RoundRobinOptions(legs: 2, strategy: new MirroredLegStrategy(), roleAssignment: new RoundParityRoleAssignment());
     $randomizer = static fn(): ?Randomizer => $seed === null ? null : new Randomizer(new Mt19937($seed));
 
@@ -1071,8 +1071,8 @@ it('completes with alternating mirrored legs every role limit that completed wit
             for ($limit = 1; $limit <= 5; ++$limit) {
                 $completes = static function (LegStrategyInterface $strategy) use ($participants, $constraintName, $limit, $legs, $roleAssignmentName): bool {
                     $constraints = ConstraintSet::create()->add($constraintName === 'role balance'
-                        ? RoleBalanceConstraint::homeAway($limit)
-                        : ConsecutiveRoleConstraint::homeAway($limit))->build();
+                        ? RoleBalanceConstraint::byPosition($limit)
+                        : ConsecutiveRoleConstraint::byPosition($limit))->build();
 
                     try {
                         new RoundRobinScheduler($constraints)->schedule($participants, new RoundRobinOptions(
@@ -1177,8 +1177,8 @@ it('satisfies over any number of mirrored legs the role limits that two mirrored
 
         $twoLegs = new RoundRobinScheduler()->schedule($participants, $options(2));
         $constraints = ConstraintSet::create()->add(match ($constraintName) {
-            'consecutive roles' => ConsecutiveRoleConstraint::homeAway(RoleCounts::worstStreak($twoLegs)),
-            'role balance' => RoleBalanceConstraint::homeAway(RoleCounts::worstRunningImbalance($twoLegs)),
+            'consecutive roles' => ConsecutiveRoleConstraint::byPosition(RoleCounts::worstStreak($twoLegs)),
+            'role balance' => RoleBalanceConstraint::byPosition(RoleCounts::worstRunningImbalance($twoLegs)),
             default => throw new UnexpectedValueException($constraintName),
         })->build();
 

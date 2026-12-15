@@ -83,11 +83,11 @@ describe('The cost of a round robin that fails or retries', function (): void {
     // legs are repeated: under that role assignment every rotated order is
     // generated and fails, so the rotations are the whole run.
     it('analyses a failure under a factory-built limit on role streaks once, with the report of every ordering analysed', function (): void {
-        $factoryBuilt = new ConstraintSet([ConsecutiveRoleConstraint::homeAway(1)]);
+        $factoryBuilt = new ConstraintSet([ConsecutiveRoleConstraint::byPosition(1)]);
         $ofTheCallers = new ConstraintSet([new ConsecutiveRoleConstraint(
             1,
             static fn(Event $event, Participant $participant): string => $event->getParticipants()[0]->getId() === $participant->getId() ? 'home' : 'away',
-            'Home/Away consecutive limit (1)'
+            'First/second consecutive limit (1)'
         )]);
         expect(ConstraintPurity::isKnown($factoryBuilt))->toBeTrue()
             ->and(ConstraintPurity::isKnown($ofTheCallers))->toBeFalse();

@@ -44,17 +44,17 @@ describe('ConstraintPurity', function (): void {
         'no repeat pairings' => [fn(): ConstraintSet => new ConstraintSet([new NoRepeatPairings()])],
         'no repeat pairings from the builder' => [fn(): ConstraintSet => ConstraintSet::create()->noRepeatPairings(true)->build()],
         'minimum rest' => [fn(): ConstraintSet => new ConstraintSet([new MinimumRestPeriodsConstraint(2)])],
-        'role balance' => [fn(): ConstraintSet => new ConstraintSet([RoleBalanceConstraint::homeAway(1)])],
+        'role balance' => [fn(): ConstraintSet => new ConstraintSet([RoleBalanceConstraint::byPosition(1)])],
         'seed protection' => [fn(): ConstraintSet => new ConstraintSet([new SeedProtectionConstraint(2, 0.5)])],
         'all four' => [fn(): ConstraintSet => new ConstraintSet([
             new NoRepeatPairings(),
             new MinimumRestPeriodsConstraint(1),
-            RoleBalanceConstraint::homeAway(2),
+            RoleBalanceConstraint::byPosition(2),
             new SeedProtectionConstraint(2, 0.5),
         ])],
         // The extractor of the factories is the library's, and reads the
         // participant's position in the event and nothing else
-        'a home/away streak limit' => [fn(): ConstraintSet => new ConstraintSet([ConsecutiveRoleConstraint::homeAway(2)])],
+        'a home/away streak limit' => [fn(): ConstraintSet => new ConstraintSet([ConsecutiveRoleConstraint::byPosition(2)])],
         'a position streak limit beside a listed class' => [fn(): ConstraintSet => new ConstraintSet([
             ConsecutiveRoleConstraint::position(3),
             new NoRepeatPairings(),
@@ -108,13 +108,13 @@ describe('ConstraintPurity', function (): void {
             'the four known classes' => new ConstraintSet([
                 new NoRepeatPairings(),
                 new MinimumRestPeriodsConstraint(1),
-                RoleBalanceConstraint::homeAway(2),
+                RoleBalanceConstraint::byPosition(2),
                 new SeedProtectionConstraint(2, 0.5),
             ]),
-            'a consecutive-role limit' => new ConstraintSet([ConsecutiveRoleConstraint::homeAway(2)]),
+            'a consecutive-role limit' => new ConstraintSet([ConsecutiveRoleConstraint::byPosition(2)]),
             'a consecutive-role limit beside a known class' => new ConstraintSet([
                 ConsecutiveRoleConstraint::position(3),
-                RoleBalanceConstraint::homeAway(2),
+                RoleBalanceConstraint::byPosition(2),
             ]),
         ];
         foreach ($readsOwn as $name => $constraints) {
@@ -126,7 +126,7 @@ describe('ConstraintPurity', function (): void {
             'a metadata validator' => new ConstraintSet([MetadataConstraint::requireSameValue('group')]),
             'a class of the caller\'s' => new ConstraintSet([new PurityTestConstraint()]),
             'a consecutive-role limit beside a callable' => new ConstraintSet([
-                ConsecutiveRoleConstraint::homeAway(2),
+                ConsecutiveRoleConstraint::byPosition(2),
                 new CallableConstraint(static fn(): bool => true, 'Yes'),
             ]),
         ];
@@ -144,7 +144,7 @@ describe('ConstraintPurity', function (): void {
             $field[] = new Participant("p{$number}", "P{$number}");
         }
         $plan = new RoundRobinPlan($field, 2);
-        $limit = ConsecutiveRoleConstraint::homeAway(2);
+        $limit = ConsecutiveRoleConstraint::byPosition(2);
         $verdicts = [];
 
         // p1 has been first-named twice, so a third time is one too many;
@@ -182,9 +182,9 @@ describe('ConstraintPurity', function (): void {
         $readsOwn = [
             new NoRepeatPairings(),
             new MinimumRestPeriodsConstraint(1),
-            RoleBalanceConstraint::homeAway(2),
+            RoleBalanceConstraint::byPosition(2),
             new SeedProtectionConstraint(2, 0.5),
-            ConsecutiveRoleConstraint::homeAway(2),
+            ConsecutiveRoleConstraint::byPosition(2),
             ConsecutiveRoleConstraint::position(3),
         ];
         foreach ($readsOwn as $constraint) {
@@ -212,8 +212,8 @@ describe('ConstraintPurity', function (): void {
         }
 
         $mayReadRoles = [
-            RoleBalanceConstraint::homeAway(2),
-            ConsecutiveRoleConstraint::homeAway(2),
+            RoleBalanceConstraint::byPosition(2),
+            ConsecutiveRoleConstraint::byPosition(2),
             new CallableConstraint(static fn(): bool => true, 'Yes'),
             MetadataConstraint::requireSameValue('group'),
             new PurityTestConstraint(),
@@ -303,6 +303,6 @@ describe('ConstraintPurity', function (): void {
             ->and(ConstraintPurity::ruleReadsOwnEventsOnly(new PurityTestConstraint()))->toBeFalse()
             // A constraint that reads the own events only is still not a
             // rule the library wrote for a first leg
-            ->and(ConstraintPurity::ruleReadsOwnEventsOnly(RoleBalanceConstraint::homeAway(1)))->toBeFalse();
+            ->and(ConstraintPurity::ruleReadsOwnEventsOnly(RoleBalanceConstraint::byPosition(1)))->toBeFalse();
     });
 });

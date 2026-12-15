@@ -12,7 +12,7 @@ describe('ConstraintViolation', function (): void {
         $this->participant1 = new Participant('p1', 'Alice');
         $this->participant2 = new Participant('p2', 'Bob');
         $this->event = new Event([$this->participant1, $this->participant2]);
-        $this->constraint = ConsecutiveRoleConstraint::homeAway(2);
+        $this->constraint = ConsecutiveRoleConstraint::byPosition(2);
     });
 
     // Tests that ConstraintViolation properly stores all violation data including
@@ -90,7 +90,7 @@ describe('ConstraintViolation', function (): void {
 
         // Then: Description should be informative
         $description = $violation->getDescription();
-        expect($description)->toContain('Home/Away consecutive limit (2)');
+        expect($description)->toContain('First/second consecutive limit (2)');
         expect($description)->toContain('round 3');
         expect($description)->toContain('Home/away sequence exceeded limit');
         expect($description)->toContain('Alice');
@@ -111,7 +111,7 @@ describe('ConstraintViolation', function (): void {
         // Then: Description should not mention round
         $description = $violation->getDescription();
         expect($description)->not->toContain('round');
-        expect($description)->toContain('Home/Away consecutive limit (2)');
+        expect($description)->toContain('First/second consecutive limit (2)');
         expect($description)->toContain('Alice');
     });
 
