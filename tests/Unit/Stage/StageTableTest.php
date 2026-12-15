@@ -108,17 +108,45 @@ describe('StageTable', function (): void {
         });
 
         it('does not depend on the order the withdrawn were recorded in', function (): void {
+            // The round names dev before ana in one state and ana before dev
+            // in the other, so the two states see the withdrawn in opposite
+            // orders; the list orders them by ID in both
             $start = StageState::start([$this->ana, $this->ben, $this->cleo, $this->dev]);
-            $round = new RoundPairing(1, null, [
-                new Event([$this->ana, $this->ben], new Round(1)),
-                new Event([$this->cleo, $this->dev], new Round(1)),
+            $devFirstRound = new RoundPairing(1, null, [
+                new Event([$this->dev, $this->ben], new Round(1)),
+                new Event([$this->ana, $this->cleo], new Round(1)),
+            ]);
+            $anaFirstRound = new RoundPairing(1, null, [
+                new Event([$this->ana, $this->cleo], new Round(1)),
+                new Event([$this->dev, $this->ben], new Round(1)),
             ]);
 
-            $benFirst = $start->withRoundPlayed($round, [])->withoutParticipant($this->ben)->withoutParticipant($this->ana);
-            $anaFirst = $start->withRoundPlayed($round, [])->withoutParticipant($this->ana)->withoutParticipant($this->ben);
+            $devFirst = $start->withRoundPlayed($devFirstRound, [])->withoutParticipant($this->dev)->withoutParticipant($this->ana);
+            $anaFirst = $start->withRoundPlayed($anaFirstRound, [])->withoutParticipant($this->ana)->withoutParticipant($this->dev);
 
-            expect(stageTableIds(StageTable::activeThenWithdrawn($benFirst)))->toBe(['cleo', 'dev', 'ana', 'ben'])
-                ->and(StageTable::activeThenWithdrawn($anaFirst))->toEqual(StageTable::activeThenWithdrawn($benFirst));
+            expect(stageTableIds(array_slice(array_values($devFirst->getAllSeenParticipants()), 2)))->toBe(['dev', 'ana'])
+                ->and(stageTableIds(array_slice(array_values($anaFirst->getAllSeenParticipants()), 2)))->toBe(['ana', 'dev'])
+                ->and(stageTableIds(StageTable::activeThenWithdrawn($devFirst)))->toBe(['ben', 'cleo', 'ana', 'dev'])
+                ->and(StageTable::activeThenWithdrawn($anaFirst))->toEqual(StageTable::activeThenWithdrawn($devFirst));
+        });
+    });
+
+    describe('the order-independence of the bracket and league list', function (): void {
+        it('lists the others in ID order whatever order their adjustments were recorded in', function (): void {
+            // Both withdraw before the draw, so the entrant list names
+            // neither; the adjustments name them in opposite orders
+            $start = StageState::start([$this->ana, $this->ben, $this->ten, $this->nine]);
+            $withdraw = static fn(StageState $state): StageState => $state
+                ->withoutParticipant(new Participant('10', 'Ten'))
+                ->withoutParticipant(new Participant('9', 'Nine'));
+
+            $tenFirst = $withdraw($start->withAdjustment(new Adjustment('10', 1.0))->withAdjustment(new Adjustment('9', 1.0)));
+            $nineFirst = $withdraw($start->withAdjustment(new Adjustment('9', 1.0))->withAdjustment(new Adjustment('10', 1.0)));
+
+            expect(stageTableIds($tenFirst->getAllSeenParticipants()))->toBe(['ana', 'ben', '10', '9'])
+                ->and(stageTableIds($nineFirst->getAllSeenParticipants()))->toBe(['ana', 'ben', '9', '10'])
+                ->and(stageTableIds(StageTable::entrantsThenOthers($tenFirst)))->toBe(['ana', 'ben', '9', '10'])
+                ->and(StageTable::entrantsThenOthers($nineFirst))->toEqual(StageTable::entrantsThenOthers($tenFirst));
         });
     });
 
