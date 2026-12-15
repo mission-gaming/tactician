@@ -281,7 +281,11 @@ also needs every ID to be valid UTF-8.
 
 An event holds each participant once. `new Event([$celtic, $celtic])`
 throws an `InvalidInputException`, and so does an event of two `Participant`
-objects with one ID: a participant is not paired with itself.
+objects with one ID: a participant is not paired with itself. The order of
+the participants is their roles, and the keys of the array are not: an event
+holds its participants as a list in the order given, so
+`new Event(['home' => $celtic, 'away' => $rayo])->getParticipants()` is
+`[$celtic, $rayo]`, with Celtic first-named at index 0.
 
 ```php
 use MissionGaming\Tactician\DTO\Participant;

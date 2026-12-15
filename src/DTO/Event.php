@@ -22,13 +22,21 @@ use MissionGaming\Tactician\Serialization\PlainData;
 final readonly class Event
 {
     /**
-     * The participants are kept as given: the same order and the same keys.
-     * They must differ from each other: a participant is not paired with
-     * itself, and two objects with one ID are one participant. Pass a list
-     * (keys 0, 1, ...): the library reads roles by index.
+     * @var list<Participant>
+     */
+    private array $participants;
+
+    /**
+     * The participants are kept in the order given, as a list: the keys of
+     * the array are not kept, so an array with string or sparse keys gives
+     * the same event as its values in the same order (getParticipants()
+     * returns keys 0, 1, ..., and the library reads roles by index). They
+     * must differ from each other: a participant is not paired with itself,
+     * and two objects with one ID are one participant.
      *
      * @param array<Participant> $participants At least 2, each with an ID of its own,
-     *                                         first-named participant first
+     *                                         first-named participant first; the keys
+     *                                         are dropped
      * @param Round|null $round The round the event is played in; null for an event not yet in a round
      * @param array<string, mixed> $metadata Free-form data. The library reads two keys. 'tie_leg'
      *                                       is set by the elimination engines on the two events
@@ -44,10 +52,11 @@ final readonly class Event
      *                               participant ID is listed twice
      */
     public function __construct(
-        private array $participants,
+        array $participants,
         private ?Round $round = null,
         private array $metadata = []
     ) {
+        $participants = array_values($participants);
         if (count($participants) < 2) {
             throw new InvalidInputException('An event must have at least 2 participants');
         }
@@ -62,13 +71,16 @@ final readonly class Event
             }
             $listed[$id] = true;
         }
+
+        $this->participants = $participants;
     }
 
     /**
      * The participants in role order, as given to the constructor: the
-     * first-named participant first.
+     * first-named participant at index 0, the second-named at index 1. A
+     * list whatever the keys of the array the event was built from.
      *
-     * @return array<Participant>
+     * @return list<Participant>
      */
     public function getParticipants(): array
     {
@@ -185,7 +197,7 @@ final readonly class Event
      * the version of this form (1); the round is written without one, and
      * so is the event itself where another form holds it.
      *
-     * @return array{format_version: int, participants: array<string>, round: array{number: int, metadata: array<string, mixed>}|null, metadata: array<string, mixed>}
+     * @return array{format_version: int, participants: list<string>, round: array{number: int, metadata: array<string, mixed>}|null, metadata: array<string, mixed>}
      */
     public function toArray(): array
     {

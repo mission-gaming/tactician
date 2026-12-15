@@ -26,15 +26,16 @@ use ReflectionProperty;
 final class UncheckedEvent
 {
     /**
-     * An Event that holds the given participants, unchecked.
+     * An Event that holds the given participants, unchecked but for their
+     * keys: as every event does, it holds them as a list in the order given.
      *
-     * @param array<Participant> $listed What getParticipants() returns
+     * @param array<Participant> $listed What getParticipants() returns, without its keys
      * @param array<string, mixed> $metadata
      */
     public static function of(array $listed, ?Round $round = null, array $metadata = []): Event
     {
         $event = new ReflectionClass(Event::class)->newInstanceWithoutConstructor();
-        foreach (['participants' => $listed, 'round' => $round, 'metadata' => $metadata] as $property => $value) {
+        foreach (['participants' => array_values($listed), 'round' => $round, 'metadata' => $metadata] as $property => $value) {
             new ReflectionProperty(Event::class, $property)->setValue($event, $value);
         }
 

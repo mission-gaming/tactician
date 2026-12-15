@@ -223,3 +223,35 @@ describe('PairingSpacingMetric', function (): void {
         }
     });
 });
+
+// The metrics read roles by index (#147). An event built from an array that
+// is not a list holds its participants as one, so the first value given is
+// first-named: string keys no longer leave index 0 undefined, and integer
+// keys out of order no longer swap the roles.
+describe('the metrics that read roles', function (): void {
+    it('read an event built from an array that is not a list in the order given', function (array $keys): void {
+        [$a, $b, $c] = qualityField(3);
+        $keyed = static fn(Participant $first, Participant $second): array => array_combine($keys, [$first, $second]);
+
+        $asLists = new Schedule([
+            new Event([$a, $b], new Round(1)),
+            new Event([$a, $c], new Round(2)),
+            new Event([$a, $b], new Round(3)),
+        ]);
+        $asKeyed = new Schedule([
+            new Event($keyed($a, $b), new Round(1)),
+            new Event($keyed($a, $c), new Round(2)),
+            new Event($keyed($a, $b), new Round(3)),
+        ]);
+
+        foreach ([new RoleBalanceMetric(), new RoleStreakMetric(), new PairingSpacingMetric()] as $metric) {
+            expect($metric->measure($asKeyed))->toBe($metric->measure($asLists));
+        }
+        // A is first-named three times, B second-named twice, C once: (3 + 2 + 1) / 3
+        expect(new RoleBalanceMetric()->measure($asKeyed))->toBe(2.0);
+    })->with([
+        'string keys' => [['home', 'away']],
+        'sparse integer keys' => [[3, 7]],
+        'integer keys out of order' => [[1, 0]],
+    ]);
+});

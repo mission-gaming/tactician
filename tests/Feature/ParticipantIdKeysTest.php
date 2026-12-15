@@ -451,10 +451,10 @@ describe('pair keys a caller can read', function (): void {
     });
 });
 
-// An Event takes two or more participants and keeps the array it was given,
-// keys included. Nothing in the library generates an event of three, but a
-// state records the events it is handed, and finds a result's event again by
-// its ids.
+// An Event takes two or more participants and holds them as a list in the
+// order given, whatever the keys (#147). Nothing in the library generates an
+// event of three, but a state records the events it is handed, and finds a
+// result's event again by its ids.
 describe('events of more than two participants, and events with keyed participants', function (): void {
     // '2' < '10' as numbers, '10' < '1a' and '1a' < '2' as text: PHP's
     // comparison goes round in a circle, and a sort by it gave one event

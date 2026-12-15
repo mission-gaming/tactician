@@ -511,7 +511,10 @@ describe('SwissRoundSearch under constraints that could tell how they are asked'
     it('gives up the shortcut when a constraint it knows fails on a malformed history', function (): void {
         // RoleBalanceConstraint reads the two participants of a recorded
         // event by position, and fails on an event whose participants are
-        // not a list. The shortcut puts every open pair to the constraints
+        // not a list. Since #147 an event built with its constructor holds
+        // a list whatever keys it is given, so the malformed event is made
+        // without the constructor: the guard under test is the shortcut's
+        // answer to any failure of a constraint it knows. The shortcut puts every open pair to the constraints
         // before it starts; when one of those questions fails it must run
         // the plain search instead, so that the failure comes from the
         // question the plain search asks, or not at all when the plain
@@ -527,7 +530,10 @@ describe('SwissRoundSearch under constraints that could tell how they are asked'
 
         $outcomes = ['threw' => 0, 'paired' => 0, 'nothing' => 0];
         try {
-            for ($case = 0; $case < 300; ++$case) {
+            // 600 cases, not 300: the event index reads such an event by
+            // position too since #147, so fewer cases reach a search that
+            // asks nothing about it, and 300 left too few of those
+            for ($case = 0; $case < 600; ++$case) {
                 $size = 2 * $randomizer->getInt(3, 5);
                 $field = swissSearchField($size);
                 $played = [];
@@ -542,7 +548,11 @@ describe('SwissRoundSearch under constraints that could tell how they are asked'
                 // One recorded event, of one participant, keyed by role.
                 $victim = $randomizer->getInt(0, $size - 1);
                 $other = ($victim + 1 + $randomizer->getInt(0, $size - 2)) % $size;
-                $events = [...$history['events'], new Event(['home' => $field[$victim], 'away' => $field[$other]], new Round(3))];
+                $keyed = new ReflectionClass(Event::class)->newInstanceWithoutConstructor();
+                new ReflectionProperty(Event::class, 'participants')->setValue($keyed, ['home' => $field[$victim], 'away' => $field[$other]]);
+                new ReflectionProperty(Event::class, 'round')->setValue($keyed, new Round(3));
+                new ReflectionProperty(Event::class, 'metadata')->setValue($keyed, []);
+                $events = [...$history['events'], $keyed];
                 $context = new SchedulingContext($field, new SwissPlan($field, 6), $events);
 
                 $expected = swissSearchOutcome(fn(): ?array => pairRoundWithoutPruning($field, $history['played'], $history['homeCounts'], $constraints, $context, 4));

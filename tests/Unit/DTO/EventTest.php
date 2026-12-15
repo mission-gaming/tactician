@@ -109,4 +109,47 @@ describe('Event', function (): void {
         expect($rebuilt->getMetadataValue('pitch'))->toBe('A');
         expect($rebuilt->getRound()?->getNumber())->toBe(2);
     });
+    // The keys of the array an event is built from are not kept (#147): an
+    // event holds its participants as a list in the order given, so that
+    // index 0 is first-named whatever the keys were, and the array form
+    // lists the IDs (a JSON array, never an object).
+    it('holds its participants as a list whatever the keys it was given', function (array $keys): void {
+        $alice = new Participant('p1', 'Alice');
+        $bob = new Participant('p2', 'Bob');
+        $event = new Event(array_combine($keys, [$alice, $bob]), new Round(1));
+
+        expect($event->getParticipants())->toBe([$alice, $bob])
+            ->and(array_is_list($event->getParticipants()))->toBeTrue()
+            ->and($event->getParticipants()[0])->toBe($alice)
+            ->and($event->getParticipants()[1])->toBe($bob)
+            ->and($event->getParticipantCount())->toBe(2)
+            ->and($event->hasParticipant($bob))->toBeTrue();
+
+        $array = $event->toArray();
+        expect($array['participants'])->toBe(['p1', 'p2'])
+            ->and(json_encode($array['participants'], JSON_THROW_ON_ERROR))->toBe('["p1","p2"]');
+
+        $rebuilt = Event::fromArray($array, ['p1' => $alice, 'p2' => $bob]);
+        expect($rebuilt->getParticipants())->toBe([$alice, $bob])
+            ->and($rebuilt->toArray())->toBe($array);
+    })->with([
+        'string keys' => [['home', 'away']],
+        'sparse integer keys' => [[3, 7]],
+        'integer keys out of order' => [[1, 0]],
+    ]);
+
+    // fromArray() reads the participants in the order the data lists them,
+    // whatever its keys: data written before #147 by an event built with
+    // string keys held the IDs under those keys, and reads back as a list.
+    it('reads participant IDs stored under keys as a list in their order', function (): void {
+        $alice = new Participant('p1', 'Alice');
+        $bob = new Participant('p2', 'Bob');
+
+        $event = Event::fromArray(
+            ['participants' => ['away' => 'p2', 'home' => 'p1'], 'round' => null, 'metadata' => []],
+            ['p1' => $alice, 'p2' => $bob]
+        );
+
+        expect($event->getParticipants())->toBe([$bob, $alice]);
+    });
 });

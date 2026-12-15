@@ -13,6 +13,31 @@ heading **Output change (fix)**.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: an event holds its participants as a list** (#147).
+  `new Event()` drops the keys of the participant array and keeps its
+  values in the order given, so `getParticipants()` returns keys 0, 1, ...
+  for every event; before, it returned the array as given. The library
+  reads roles by index, and an event built from an array that was not a
+  list was read two ways: the components that index the array (among them
+  the role metrics, `RoleBalanceConstraint`, `SwissPlan` and the
+  elimination engines) met no index 0 for string keys, and for integer keys out
+  of order (`[1 => $a, 0 => $b]`) took `$b` for first-named where the
+  components that read the order took `$a`. Every component now reads the
+  order. The components that compensated for keys (`RoundRobinPlan`,
+  `PotDrawPlan`, `MatchOutcomeSelector`, the engines, the stage state) do
+  not any more, and give the same answers. Nothing the library generates
+  changes: its events were always built from lists. `Event::toArray()`
+  writes `participants` as a list too, where it wrote the keys given (a
+  JSON object where the keys were strings); `fromArray()` read the IDs in
+  their order whatever the keys, before and now, so the form keeps format
+  version 1 and stored data reads back as it did. Who is affected: code
+  that builds an event from an array with string or sparse keys and reads
+  `getParticipants()` or `toArray()['participants']` by those keys. To
+  migrate, read by position (`getParticipants()[0]` is first-named), or
+  keep the keys beside the event, for example in its metadata.
+
 ## [0.5.0] - 2026-12-15
 
 ### Output change (fix)
