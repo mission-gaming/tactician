@@ -94,7 +94,7 @@ final readonly class StageOutcome
     ) {
         $this->settledTies = $settledTies === null ? null : array_values($settledTies);
         $this->entrants = array_values($entrants);
-        $this->standings = $this->entrants === [] ? $standings : $standings->withTiedSetsOrderedBy($this->entrants);
+        $this->standings = StageTable::orderedBy($standings, $this->entrants);
     }
 
     /**
