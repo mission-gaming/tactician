@@ -85,6 +85,30 @@ describe('StageTable', function (): void {
             ->toBe(['ana', 'cleo', 'dev', 'ben', '10', '9']);
     });
 
+    it('sees the byes of a round after its events, an adjustment before an entrant nothing names, and that entrant last', function (): void {
+        // Neither the entrant list nor the IDs give this order: y has the
+        // bye of round 1 and is seen before f, who plays only in round 2; z
+        // is named by an adjustment alone and is seen before h, whom
+        // nothing recorded names, although h comes first in the entrant list
+        $ids = ['a', 'b', 'c', 'd', 'f', 'h', 'y', 'z'];
+        $participant = array_combine($ids, array_map(static fn(string $id): Participant => new Participant($id, strtoupper($id)), $ids));
+
+        $state = StageState::start(array_values($participant))
+            ->withRoundPlayed(new RoundPairing(1, null, [
+                new Event([$participant['c'], $participant['d']], new Round(1)),
+                new Event([$participant['a'], $participant['b']], new Round(1)),
+            ], [$participant['y']]), [])
+            ->withRoundPlayed(new RoundPairing(2, null, [
+                new Event([$participant['f'], $participant['a']], new Round(2)),
+            ]), [])
+            ->withAdjustment(new Adjustment('z', 1.0)->madeAfterRound(2));
+        foreach (['h', 'z', 'f', 'y', 'd', 'c', 'b'] as $id) {
+            $state = $state->withoutParticipant($participant[$id]);
+        }
+
+        expect(stageTableIds($state->getAllSeenParticipants()))->toBe(['a', 'c', 'd', 'b', 'y', 'f', 'z', 'h']);
+    });
+
     describe('the list of a bracket or a league', function (): void {
         it('keeps a withdrawn entrant in its place and lists everyone else seen after, in ID order', function (): void {
             // ben withdrew from the live stage and keeps his place; 9 and 10
