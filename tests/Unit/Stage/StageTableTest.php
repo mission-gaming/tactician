@@ -6,6 +6,7 @@ use MissionGaming\Tactician\DTO\Event;
 use MissionGaming\Tactician\DTO\Participant;
 use MissionGaming\Tactician\DTO\Result;
 use MissionGaming\Tactician\DTO\Round;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
 use MissionGaming\Tactician\Stage\RoundPairing;
 use MissionGaming\Tactician\Stage\StageState;
 use MissionGaming\Tactician\Stage\StageTable;
@@ -199,6 +200,29 @@ describe('StageTable', function (): void {
                 ->and(stageTableOrder($counted))->toBe(['ana', 'ben'])
                 ->and($counted->getEntries()[1]->getByes())->toBe(1)
                 ->and($counted->getEntries()[1]->getRankingValue())->toBe(0.0);
+        });
+
+        it('credits a bye once for each leg of the tie it stands for', function (): void {
+            $calculator = new StandingsCalculator(new WinDrawLossRanking());
+
+            $table = StageTable::calculate($calculator, [$this->ana, $this->ben], [], ['ben' => 1], [], StageTable::creditsPerBye($calculator, 2));
+
+            expect($table->getEntries()[0]->getParticipant()->getId())->toBe('ben')
+                ->and($table->getEntries()[0]->getRankingValue())->toBe(6.0);
+        });
+
+        it('refuses a bye to credit with a value under a strategy that does not say what one is worth', function (): void {
+            StageTable::calculate(new StandingsCalculator($this->withoutByeValue), [$this->ana, $this->ben], [], ['ben' => 1], [], 1);
+        })->throws(InvalidConfigurationException::class);
+
+        it('counts a bye and credits nothing under a strategy without a bye value given its credit', function (): void {
+            $calculator = new StandingsCalculator($this->withoutByeValue);
+
+            $table = StageTable::calculate($calculator, [$this->ana, $this->ben], [], ['ben' => 1], [], StageTable::creditsPerBye($calculator));
+
+            expect(stageTableOrder($table))->toBe(['ana', 'ben'])
+                ->and($table->getEntries()[1]->getByes())->toBe(1)
+                ->and($table->getEntries()[1]->getRankingValue())->toBe(0.0);
         });
 
         it('puts the adjustments in the ranking values', function (): void {
