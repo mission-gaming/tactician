@@ -858,7 +858,7 @@ compare.
 On a shape-only grid, keep one more thing: what the positions stood for.
 Such a grid is a number of sessions and slots and nothing else, so the
 fingerprint covers which fixture is at which session and slot, and not
-which night that session is or when that slot kicks off. A night that is
+which night that session is or when that slot starts. A night that is
 swapped for another, or a start time that is moved, leaves the shape and so
 the fingerprint as they were.
 

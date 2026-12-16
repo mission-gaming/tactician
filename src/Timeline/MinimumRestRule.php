@@ -203,7 +203,7 @@ final readonly class MinimumRestRule implements TimelineRule
 
                 if ($restPassesTheEnd || $current < $earliestAllowed) {
                     $violations[] = sprintf(
-                        '%s kicks off at %s and again at %s; the minimum rest is %s.',
+                        '%s has an event at %s and another at %s; the minimum rest is %s.',
                         $entries[$i]['label'],
                         $previous->format('Y-m-d H:i \U\T\C'),
                         $current->format('Y-m-d H:i \U\T\C'),

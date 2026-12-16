@@ -206,7 +206,7 @@ final readonly class BlackoutRule implements TimelineRule
                         $scheduledEvent->getEvent()->getParticipants()
                     );
                     $violations[] = sprintf(
-                        '%s kicks off at %s, inside %s (%s to %s).',
+                        '%s starts at %s, inside %s (%s to %s).',
                         implode(' vs ', $labels),
                         $startsAt->format('Y-m-d H:i \U\T\C'),
                         $window['label'],

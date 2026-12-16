@@ -55,6 +55,12 @@ heading **Output change (fix)**.
   message (`Scheduled event starts_at is not parseable`); one of version 1
   names `kickoff`, as before. The context of the exception a double-booked
   round raises keeps its key `kickoff`.
+- **The violations of the two time rules no longer say "kicks off"**: a
+  `BlackoutRule` violation reads `Alice vs Bob starts at 2026-11-12 18:00
+  UTC, inside ...` and a `MinimumRestRule` violation `Alice has an event at
+  2026-08-01 18:00 UTC and another at 2026-08-02 18:00 UTC; the minimum
+  rest is PT48H.`, where each said "kicks off" before. Code that matches
+  the text of a violation matches the new wording.
 
 ### Deprecated
 
