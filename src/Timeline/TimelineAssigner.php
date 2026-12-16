@@ -131,7 +131,7 @@ final readonly class TimelineAssigner
         $eventsByRound = $schedule->getEventsByRound();
 
         // getEventsByRound() silently excludes round-less events; dropping
-        // fixtures silently is exactly what this library never does
+        // events silently is exactly what this library never does
         $groupedCount = array_sum(array_map(count(...), $eventsByRound));
         if ($groupedCount !== count($schedule)) {
             throw new InvalidConfigurationException(
@@ -423,8 +423,8 @@ final readonly class TimelineAssigner
     }
 
     /**
-     * Refuse a round in which one participant is in two events that kick
-     * off at the same instant, which a slot with two or more resources
+     * Refuse a round in which one participant is in two events that start
+     * at the same instant, which a slot with two or more resources
      * allows. Participants are matched by ID. Every participant concerned
      * is reported, with the first two of its events at that instant, in the
      * order they are found: the round's events in slot order, and the
