@@ -116,6 +116,16 @@ its migration note, and the output changes.
 - **Internals**: the repack problem, the choice between the schedules a repack makes and its step budget each held in one internal type; the round robin scheduler holds no state of a call, and its role search uses memory in proportion to its events
 - **Releases**: each release is benchmarked against the previous tag, with two repack benchmarks for paths no subject reached before
 
+### 0.6.0
+
+The changelog's `0.6.0` section has the detail, the breaking changes with
+their migration notes, and the deprecations.
+
+- **Pairwise scope**: every pairwise component refuses an event of more than two participants with the reason `NonPairwiseEvent`, or reports it where its contract reports, and a plan's integrity violations are typed (`Stage\PlanViolation`); events with more participants are a 2.0 goal (#95)
+- **Neutral names**: `getStartsAt()` and the serialized key `starts_at` for the start time, and `byPosition()` for the two-position role presets; `getKickoff()`, `hasKickoff()` and `homeAway()` are deprecated and go at 1.0.0
+- **Events**: an event holds its participants as a list, so every component reads its roles in the same order
+- **Internals**: the table of every stage is assembled in one internal type
+
 ## Known limitations
 
 Each is a statement about `main`. The usage guide describes the behaviour
