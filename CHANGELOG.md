@@ -64,6 +64,9 @@ heading **Output change (fix)**.
   on the method: the active participants first, then the others where the
   recorded rounds, results, adjustments and entrant list first name them.
   Internal restructuring only. No output and no public signature changes.
+- Docblocks and private names say event and first role where they said
+  fixture and home (#303). Wording only: no output, serialized form,
+  message or public signature changes.
 
 - **The start time is written under `starts_at`** (#102). Each form that
   wrote `kickoff` takes its next format version and writes `starts_at` in
