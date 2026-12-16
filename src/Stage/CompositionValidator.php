@@ -6,7 +6,7 @@ namespace MissionGaming\Tactician\Stage;
 
 /**
  * Validates that a declared multi-stage composition telescopes correctly
- * before any fixture exists.
+ * before any event exists.
  *
  * Structural bracket guarantees (16 entrants → 8 → 4 → 2 → 1) become
  * checkable properties of a composition rather than side effects of a

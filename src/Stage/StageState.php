@@ -105,7 +105,7 @@ final readonly class StageState
      * Build the state of a stage from a history the application holds: the
      * entrants, the rounds that were paired and whatever results exist.
      *
-     * This is the entry point for an application that keeps its fixtures
+     * This is the entry point for an application that keeps its events
      * and results in its own storage and stores no state: on every request
      * it maps its rows to these arguments, and the engine reads the state
      * as it reads one recorded verb by verb. The state it returns is equal
@@ -575,7 +575,7 @@ final readonly class StageState
      * exception fromHistory() gives (`ParticipantNotAnEntrant`, with
      * `participant`, `role` and `round` in the context). An entrant who
      * withdraws keeps its place once a round is recorded, and a later round
-     * may name it: a league pairs its fixtures to the end. One who
+     * may name it: a league pairs its events to the end. One who
      * withdraws before the first round is recorded is an entrant for that
      * round, which says whether it was in the draw; one that round does not
      * name withdrew before the draw and is no entrant. A round that breaks
@@ -585,7 +585,7 @@ final readonly class StageState
      * first round names for an entrant, as fromArray() says.
      *
      * What is not checked: that the participants of the pairing are active
-     * (a withdrawn entrant's fixtures can be recorded), and that an event
+     * (a withdrawn entrant's events can be recorded), and that an event
      * has only one result. The second is the one thing fromHistory() refuses
      * that the verbs accept: a state built from start() through the verbs
      * is otherwise one fromHistory() builds from the same history. The
@@ -1040,7 +1040,7 @@ final readonly class StageState
      * participant (RecordedRound::isManual()), and a bracket is read with
      * the participant still in it, which a double elimination engine can
      * refuse. A league is the exception: the round-robin engine pairs the
-     * fixtures of a withdrawn entrant to the end of the schedule, so its
+     * events of a withdrawn entrant to the end of the schedule, so its
      * rounds name the entrant after it left, and it reads the withdrawal
      * from the round it states (see RoundRobinEngine).
      */
