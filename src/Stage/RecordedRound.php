@@ -123,7 +123,7 @@ final readonly class RecordedRound
      * describes: a later round that names a participant who had withdrawn
      * before this one (the participant is then read as in the stage for
      * this round too; not by the round-robin engine, which pairs a withdrawn
-     * entrant's fixtures to the end and reads the withdrawal from the round
+     * entrant's events to the end and reads the withdrawal from the round
      * it states), and a first round that was recorded after a
      * participant of it withdrew. Where a withdrawal carries no round and
      * neither the round nor a later one names the entrant, a tie that is

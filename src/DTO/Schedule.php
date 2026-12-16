@@ -237,7 +237,7 @@ final readonly class Schedule implements IteratorAggregate, Countable, JsonSeria
      * Get the events grouped by round number, in ascending round order.
      *
      * This is the natural shape for consumers that process a schedule round
-     * by round (assigning one date per round, rendering matchday views, and
+     * by round (assigning one date per round, rendering a view per round, and
      * so on). Events without an assigned round are excluded; use getEvents()
      * for the full flat list.
      *

@@ -110,7 +110,7 @@ final class SwissRoundSearch
 
     /**
      * @param array<string, bool> $playedPairings Pair keys of the pairings already played
-     * @param array<string, int> $homeCounts Home assignments so far, by participant id
+     * @param array<string, int> $firstRoleCounts How often each participant has been first-named so far, by participant id
      * @param SchedulingContext $context The context of the recorded rounds
      * @param int|null $plainAllowance Candidates the plain search may try before the search is
      *                                 started again with the shortcut; null for the default, the
@@ -122,7 +122,7 @@ final class SwissRoundSearch
     public function __construct(
         private readonly ?ConstraintSet $constraints,
         private readonly array $playedPairings,
-        private readonly array $homeCounts,
+        private readonly array $firstRoleCounts,
         private readonly SchedulingContext $context,
         private readonly int $roundNumber,
         private readonly ?int $plainAllowance = null
@@ -354,18 +354,18 @@ final class SwissRoundSearch
     }
 
     /**
-     * Create the event with home going to whichever participant has had
-     * fewer home assignments (the lower-placed participant on a tie).
+     * Create the event with the first role going to whichever participant has
+     * been first-named less often (the lower-placed participant on a tie).
      */
     private function createEvent(int $higherPlaced, int $lowerPlaced): Event
     {
         $higher = $this->participants[$higherPlaced];
         $lower = $this->participants[$lowerPlaced];
 
-        $higherHomes = $this->homeCounts[$higher->getId()] ?? 0;
-        $lowerHomes = $this->homeCounts[$lower->getId()] ?? 0;
+        $higherFirsts = $this->firstRoleCounts[$higher->getId()] ?? 0;
+        $lowerFirsts = $this->firstRoleCounts[$lower->getId()] ?? 0;
 
-        $participants = $higherHomes < $lowerHomes
+        $participants = $higherFirsts < $lowerFirsts
             ? [$higher, $lower]
             : [$lower, $higher];
 

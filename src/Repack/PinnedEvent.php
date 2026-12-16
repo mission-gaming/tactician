@@ -15,7 +15,7 @@ use MissionGaming\Tactician\Exceptions\InvalidConfigurationReason;
  * participants — it consumes slot capacity and blocks that position for
  * every other event either participant appears in — and is never assigned
  * a new position. Pins may name participants that appear nowhere in the
- * movable set (a withdrawn participant's played fixtures still block
+ * movable set (a withdrawn participant's played events still block
  * their opponents' positions).
  *
  * Which events are pinned is domain policy about historical provenance

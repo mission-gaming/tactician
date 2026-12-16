@@ -673,18 +673,18 @@ final readonly class SwissPairingEngine implements StageEngineInterface, Fingerp
         ));
         $orderedParticipants = $this->orderForPairing($activeEntries, $participants, $this->randomizerForRound($roundNumber));
 
-        // Repeat avoidance and home balancing read the recorded pairings,
+        // Repeat avoidance and first-role balancing read the recorded pairings,
         // not the results, so rounds recorded without results still count.
         $playedEvents = $state->getPlayedEvents();
         $playedPairings = $this->collectPlayedPairings($playedEvents);
-        $homeCounts = $this->collectHomeCounts($playedEvents);
+        $firstRoleCounts = $this->collectFirstRoleCounts($playedEvents);
 
         $plan = new SwissPlan($state->getAllSeenParticipants(), $this->plannedRounds);
         $context = new SchedulingContext($participants, $plan, $playedEvents);
 
         // Participants are paired adjacently in pairing order, backtracking
         // past repeat pairings and constraint rejections.
-        $search = new SwissRoundSearch($this->constraints, $playedPairings, $homeCounts, $context, $roundNumber);
+        $search = new SwissRoundSearch($this->constraints, $playedPairings, $firstRoleCounts, $context, $roundNumber);
 
         if (count($orderedParticipants) % 2 === 0) {
             $events = $search->pair($orderedParticipants);
@@ -888,18 +888,18 @@ final readonly class SwissPairingEngine implements StageEngineInterface, Fingerp
      * @param array<Event> $playedEvents
      * @return array<string, int>
      */
-    private function collectHomeCounts(array $playedEvents): array
+    private function collectFirstRoleCounts(array $playedEvents): array
     {
-        $homeCounts = [];
+        $firstRoleCounts = [];
         foreach ($playedEvents as $event) {
             $eventParticipants = $event->getParticipants();
             if (count($eventParticipants) === 2) {
-                $homeId = $eventParticipants[0]->getId();
-                $homeCounts[$homeId] = ($homeCounts[$homeId] ?? 0) + 1;
+                $firstId = $eventParticipants[0]->getId();
+                $firstRoleCounts[$firstId] = ($firstRoleCounts[$firstId] ?? 0) + 1;
             }
         }
 
-        return $homeCounts;
+        return $firstRoleCounts;
     }
 
     /**

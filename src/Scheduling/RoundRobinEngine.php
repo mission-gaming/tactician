@@ -41,7 +41,7 @@ use Random\Randomizer;
  * A round-robin stage (a league) held as a StageState, one round at a time:
  * the state-driven view of the schedule RoundRobinScheduler generates.
  *
- * A round robin does not depend on results: its fixtures are drawn once,
+ * A round robin does not depend on results: its events are drawn once,
  * from the entrant list. The engine therefore pairs round N as exactly the
  * round N of the schedule that
  *
@@ -55,10 +55,10 @@ use Random\Randomizer;
  * league needs between rounds, which a schedule cannot hold: the results
  * as they come, withdrawals, adjustments and awarded results, a table at
  * any point, the readiness of the next round and the outcome. An
- * application that publishes every fixture at once calls the scheduler; one
+ * application that publishes every event at once calls the scheduler; one
  * that holds the league as a state, or as rows of its own read with
  * StageState::fromHistory(), asks this engine for one round at a time, and
- * gets the same fixtures.
+ * gets the same events.
  *
  * The configuration is the engine's, not the state's: the options, the
  * constraints and the seed are given to the constructor, as every engine
@@ -74,17 +74,17 @@ use Random\Randomizer;
  *
  * The entrant list is StageState::getEntrants(): the participants as the
  * stage was started, and an entrant who withdraws from the live stage
- * keeps its place, so the fixtures are drawn once and never again. An
+ * keeps its place, so the events are drawn once and never again. An
  * entrant who withdraws before the first round is recorded is out of the
  * draw, and the league is drawn from those who remain.
  *
  * What the engine reads from the state:
  *
  * - Recorded rounds are facts. A round recorded as the engine pairs it is
- *   read as its own; a round recorded otherwise (fixtures swapped by hand)
+ *   read as its own; a round recorded otherwise (pairings swapped by hand)
  *   is read as recorded and reported as manual by getRecordedRounds(), with
  *   the scheduler's round beside it. A round recorded by hand moves no later
- *   fixture: the later rounds are those of the schedule. The engine never
+ *   event: the later rounds are those of the schedule. The engine never
  *   pairs two participants more often than the league has legs, so where a
  *   hand-drawn round took a pairing from a later round, that later round is
  *   refused (`RecordedRoundMismatch`, with the schedule's round in the
@@ -99,13 +99,13 @@ use Random\Randomizer;
  *   where results do not. A round sat out in a field of odd size is listed
  *   among the byes of the round and counted on the participant's entry
  *   (StandingEntry::getByes()), and earns nothing, whatever the ranking
- *   strategy says a bye is worth: a rest is a gap in a fixture list drawn
+ *   strategy says a bye is worth: a rest is a gap in a list of events drawn
  *   once, not a round the format let a participant through without an
  *   opponent (ADR 0017). An awarded result is a result, and an adjustment
  *   is added to the ranking value of its participant. The table orders
  *   nothing the engine pairs.
  * - A withdrawal draws nothing again and decides nothing. The withdrawn
- *   entrant's results stand and count in the table. Its fixtures stay in
+ *   entrant's results stand and count in the table. Its events stay in
  *   the schedule, recorded and later ones alike: the engine still pairs
  *   them, and an event of it that has no result awaits none (it is
  *   uncontested, RecordedRound::getUncontestedEvents()) and counts for
@@ -120,7 +120,7 @@ use Random\Randomizer;
  * throwing. A round refused for a meeting played as often as the league
  * has legs is refused by getReadiness() too, and by no other read:
  * getStandings(), getRecordedRounds(), isComplete() and getOutcome() read
- * such a state. A league that plays on while a fixture is postponed asks for
+ * such a state. A league that plays on while an event is postponed asks for
  * the next round with pairNextRoundOnIncompleteResults(), and the round is
  * marked as paired that way.
  *
@@ -186,12 +186,12 @@ final readonly class RoundRobinEngine implements StageEngineInterface, Fingerpri
      *
      * With the default options and no seed it names the format and nothing
      * else. Part of it when not at the default, because each changes the
-     * fixtures: the legs, the leg strategy (by its identifier in
+     * events: the legs, the leg strategy (by its identifier in
      * RoundRobinOptions; a strategy of the application's is stated as
      * custom) with the seed of a shuffled one, the role assignment (the
      * same way), backtracking, and the seed of the engine.
      *
-     * Not part of it: the constraints, which change the fixtures and have
+     * Not part of it: the constraints, which change the events and have
      * no name (keeping them the same is the caller's to do, as for the Swiss
      * engine), and the standings calculator, from which nothing is paired.
      *
@@ -249,7 +249,7 @@ final readonly class RoundRobinEngine implements StageEngineInterface, Fingerpri
      *
      * The pairing carries the schedule's events of that round, in their
      * order, and the participant who sits the round out among its byes. It
-     * holds the fixtures of an entrant who has withdrawn, which await no
+     * holds the events of an entrant who has withdrawn, which await no
      * result. The call records nothing: pass the pairing to
      * StageState::withRoundPaired().
      *
@@ -293,14 +293,14 @@ final readonly class RoundRobinEngine implements StageEngineInterface, Fingerpri
 
     /**
      * Pair the next round now, whether or not the recorded rounds have all
-     * their results: the explicit way to go on while a fixture is postponed.
+     * their results: the explicit way to go on while an event is postponed.
      *
-     * The round is the one pairNextRound() gives, since no result changes a
-     * fixture. When an event did await a result the pairing is marked
+     * The round is the one pairNextRound() gives, since no result changes an
+     * event. When an event did await a result the pairing is marked
      * (RoundPairing::isPairedOnIncompleteResults()) with the events that
      * awaited one (RoundPairing::getUnresolvedWhenPaired()), as the Swiss
      * engine marks it, and both are recorded and stored with the round;
-     * this engine reads neither, since no result changes a fixture, and an
+     * this engine reads neither, since no result changes an event, and an
      * application's row may give the mark alone. The event still awaits its result
      * afterwards: the stage is not complete until it has one, and once the
      * round paired here is recorded, the result is supplied with the history
@@ -407,14 +407,14 @@ final readonly class RoundRobinEngine implements StageEngineInterface, Fingerpri
      * Every recorded round as this engine reads it (see RecordedRound).
      *
      * The derivation of a round is the round of the same number in the
-     * schedule: a round robin's fixtures depend on the entrant list alone,
+     * schedule: a round robin's events depend on the entrant list alone,
      * so it is what the engine paired, or would have paired, whatever was
      * recorded before it. A round is manual when some two participants meet
      * in it and not in the derivation, or the other way round. Roles, the
      * order of the events, the byes, labels and metadata are not compared
      * (who sits a round out follows from who plays), and neither is an event
      * that names an entrant who had withdrawn before the round was paired:
-     * a round recorded without the fixtures of a withdrawn entrant is not
+     * a round recorded without the events of a withdrawn entrant is not
      * manual for that.
      *
      * A recorded round with a number beyond the last round of the schedule
