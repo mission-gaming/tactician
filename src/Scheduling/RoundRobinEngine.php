@@ -29,7 +29,7 @@ use MissionGaming\Tactician\Stage\RoundRobinPlan;
 use MissionGaming\Tactician\Stage\StageEngineInterface;
 use MissionGaming\Tactician\Stage\StageOutcome;
 use MissionGaming\Tactician\Stage\StageState;
-use MissionGaming\Tactician\Standings\EntryOrder;
+use MissionGaming\Tactician\Stage\StageTable;
 use MissionGaming\Tactician\Standings\Standings;
 use MissionGaming\Tactician\Standings\StandingsCalculator;
 use Override;
@@ -510,43 +510,18 @@ final readonly class RoundRobinEngine implements StageEngineInterface, Fingerpri
      */
     private function table(StageState $state): Standings
     {
-        $listed = $this->tableList($state);
+        // field() refuses a state the league cannot be drawn again from;
+        // the list it checks is the entrant list the table starts with
+        $this->field($state);
 
-        return $this->standingsCalculator
-            ->calculateWith($listed, $state->getResults(), $state->getByeCounts(), $state->getAdjustments(), self::CREDITS_PER_REST)
-            ->withTiedSetsOrderedBy($listed);
-    }
-
-    /**
-     * The participants of the table, in the order that decides where
-     * results do not: the entrant list, then every other participant the
-     * state has seen, in the order of their IDs (the total order the
-     * standings calculator falls back on). The only such participant is
-     * one given an adjustment who withdrew before the draw: it is in no
-     * round, and its adjustment is in the table, as in every engine's.
-     *
-     * @return list<Participant>
-     *
-     * @throws InvalidConfigurationException For every case field() names
-     */
-    private function tableList(StageState $state): array
-    {
-        $field = $this->field($state);
-        $listed = [];
-        foreach ($field as $entrant) {
-            $listed[$entrant->getId()] = true;
-        }
-
-        $others = array_values(array_filter(
-            $state->getAllSeenParticipants(),
-            static fn(Participant $participant): bool => !isset($listed[$participant->getId()])
-        ));
-        usort(
-            $others,
-            static fn(Participant $first, Participant $second): int => EntryOrder::compareIds($first->getId(), $second->getId())
+        return StageTable::calculate(
+            $this->standingsCalculator,
+            StageTable::entrantsThenOthers($state),
+            $state->getResults(),
+            $state->getByeCounts(),
+            $state->getAdjustments(),
+            self::CREDITS_PER_REST
         );
-
-        return [...$field, ...$others];
     }
 
     /**
@@ -707,7 +682,8 @@ final readonly class RoundRobinEngine implements StageEngineInterface, Fingerpri
      * round that names one). It is refused, and so is a state
      * with a recorded event that does not have two participants. A
      * participant named by an adjustment alone, who withdrew before the
-     * draw, was drawn nowhere and is not refused (see tableList()).
+     * draw, was drawn nowhere and is not refused: the table lists it after
+     * the entrants (StageTable::entrantsThenOthers()).
      *
      * @return list<Participant>
      *

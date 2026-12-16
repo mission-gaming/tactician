@@ -37,6 +37,20 @@ heading **Output change (fix)**.
   `getParticipants()` or `toArray()['participants']` by those keys. To
   migrate, read by position (`getParticipants()[0]` is first-named), or
   keep the keys beside the event, for example in its metadata.
+- The table of a stage is assembled in one internal type (#266).
+  `Stage\StageTable` holds the list a table covers (the entrant list with
+  a withdrawn entrant in its place for a bracket and a league, the active
+  participants then the withdrawn for a Swiss stage, and everyone else the
+  state has seen after it in the order of their IDs), what a bye is
+  credited with, and the table itself: `StandingsCalculator::calculateWith()`
+  followed by `Standings::withTiedSetsOrderedBy()` with the same list. The
+  round-robin, Swiss and elimination engines and `StageOutcome` call it in
+  place of copies of their own; ADRs 0004, 0009, 0014, 0017 and 0019 are
+  still the rules. The Swiss list no longer relies on the order of
+  `StageState::getAllSeenParticipants()`, and that order is now documented
+  on the method: the active participants first, then the others where the
+  recorded rounds, results, adjustments and entrant list first name them.
+  Internal restructuring only. No output and no public signature changes.
 
 ## [0.5.0] - 2026-12-15
 
