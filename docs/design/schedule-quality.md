@@ -27,11 +27,17 @@ which metrics matter (and their weights) is application policy.
   imbalance (`RoleBalanceMetric`), broken role alternation
   (`RoleStreakMetric`), irregular appearance rhythm (`RestSpreadMetric`),
   and uneven repeat spacing across legs (`PairingSpacingMetric`). The
-  three that read roles or pairs skip an event that does not have exactly
-  two participants rather than guessing roles for it, and the three that
-  read rounds skip an event without a round. `RestSpreadMetric` reads
-  neither roles nor pairs and counts every participant of an event;
-  `RoleBalanceMetric` reads no rounds and counts a round-less event.
+  three that read roles or pairs refuse an event of more than two
+  participants (an `InvalidConfigurationException` with the reason
+  `NonPairwiseEvent`), wherever it is in the schedule, rather than guess
+  roles for it or leave it out of the measure: through 1.x events are
+  pairwise ([ADR 0003](../adr/0003-multi-participant-events-are-a-2-0-goal.md)).
+  This replaces the decision first recorded here, which was to skip such
+  an event; a skipped event made a schedule measure better than it was,
+  and said nothing. The three that read rounds skip an event without a
+  round. `RestSpreadMetric` reads neither roles nor pairs and counts every
+  participant of an event; `RoleBalanceMetric` reads no rounds and counts
+  a round-less event.
 - **`ScheduleScorer` composes metrics with weights** and reports
   per-metric values alongside the weighted score, so a chosen schedule is
   explainable, not just "best".

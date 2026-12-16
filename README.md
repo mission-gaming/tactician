@@ -178,6 +178,13 @@ the last one, which is about the library as a whole.
 - **Serialization**: `Schedule`, `StageState` and `ScheduledSchedule`
   round-trip JSON, and the value objects convert to and from arrays.
   [Serialization](docs/USAGE.md#serialization)
+- **Pairwise events**: through 1.x the library generates, records, ranks and
+  repacks events of two participants only. `Event` accepts more, and every
+  component that reads two sides refuses such an event (reason
+  `NonPairwiseEvent`) rather than read it as a pair; events of more
+  participants are a goal for 2.0
+  ([#95](https://github.com/mission-gaming/tactician/issues/95)).
+  [Pairwise events](docs/USAGE.md#pairwise-events)
 - **Schedules are plain collections**: a schedule holds its events in memory
   and is iterable, countable, and groupable by round.
   [Iterating and counting](docs/USAGE.md#iterating-and-counting)

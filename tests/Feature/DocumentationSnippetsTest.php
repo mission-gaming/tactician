@@ -215,6 +215,9 @@ describe('Documentation snippets', function () use ($extracted, $blocks, $skippe
 
     it('expects only the blocks listed here to throw', function () use ($extracted): void {
         expect(snippetsMarked($extracted, DocumentationSnippet::THROWS))->toBe([
+            // A result of an event of three, which the standings calculator
+            // refuses: events are pairwise through 1.x
+            'docs/USAGE.md / Participants and Events: ' . InvalidConfigurationException::class,
             // A timeline that declares the abbreviation BST as its timezone
             'docs/USAGE.md / Timeline Assignment: ' . InvalidConfigurationException::class,
             // A timeline that starts "tomorrow", which is read from the clock
@@ -1504,6 +1507,18 @@ describe('Documented values', function () use ($extracted, $autoload): void {
                 assert($report !== null);
                 assert(str_contains($report, "=== BLOCKED PAIRINGS ===\n• Team 1 vs Team 2 cannot join the generated schedule in any round (blocked by: Derby Ban)\n"));
                 assert(str_contains($report, "=== CONSTRAINT ATTRIBUTION ===\n• Derby Ban rejects Team 1 vs Team 2 in 3 of 3 rounds\n"));
+                PHP,
+        ],
+        'a plan reports an event of three as a violation of its own kind' => [
+            'docs/USAGE.md',
+            '$withThree = new Schedule(',
+            <<<'PHP'
+                // The event first, then the pairings the schedule is short of
+                $found = $plan->validateIntegrity($withThree);
+                assert(count(array_filter($found, fn($violation) => $violation->getKind() === PlanViolationKind::NonPairwiseEvent)) === 1);
+                assert($found[0] instanceof MissionGaming\Tactician\Stage\PlanViolation);
+                assert($found[0]->getKind() === PlanViolationKind::NonPairwiseEvent);
+                assert((string) $found[0] === 'Event 1 has 3 participants; round robin events must have exactly 2 participants.');
                 PHP,
         ],
         'stage plan shape' => [
