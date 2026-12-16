@@ -7,7 +7,9 @@ namespace MissionGaming\Tactician\RoleAssignment;
 use MissionGaming\Tactician\Constraints\ConstraintInterface;
 use MissionGaming\Tactician\DTO\Event;
 use MissionGaming\Tactician\DTO\Participant;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
 use MissionGaming\Tactician\Scheduling\SchedulingContext;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 use Override;
 
 /**
@@ -32,18 +34,30 @@ use Override;
  */
 final readonly class LegBalanceRule implements ConstraintInterface
 {
+    /** What refuses an event of more than two participants, in the message of the refusal. */
+    private const string COMPONENT = 'The balanced role assignment\'s rule';
+
     /**
      * False when the candidate would name one of its participants first,
      * or second, more often in its leg than half the events of a leg
-     * rounded up. An event that does not have exactly two participants is
-     * accepted, and such events in the context are not counted.
+     * rounded up. Two roles are a reading of an event between two: a
+     * candidate of more participants is refused, and so is such an event
+     * among the events of the candidate's participants in the context that
+     * the verdict reads, not left uncounted (through 1.x events are
+     * pairwise). The second participant's events are not read when the
+     * first one's count already refuses the candidate.
+     *
+     * @throws InvalidConfigurationException When the candidate, or an event of one of its
+     *                                       participants in the context that the verdict reads,
+     *                                       has more than two participants (reason
+     *                                       `NonPairwiseEvent`)
      */
     #[Override]
     public function isSatisfied(Event $event, SchedulingContext $context): bool
     {
         $participants = $event->getParticipants();
         if (count($participants) !== 2) {
-            return true;
+            throw PairwiseEvents::refusal($event, self::COMPONENT);
         }
 
         // Each participant plays n - 1 events in a leg, and half of that
@@ -70,13 +84,20 @@ final readonly class LegBalanceRule implements ConstraintInterface
      * How many of the context's events of the leg name the participant in
      * this position (0 for first-named). Every event counts when the leg is
      * not known.
+     *
+     * @throws InvalidConfigurationException When an event of the participant in the context has
+     *                                       more than two participants
      */
     private function timesInRole(Participant $participant, int $position, ?int $leg, int $roundsPerLeg, SchedulingContext $context): int
     {
         $times = 0;
         foreach ($context->getEventsForParticipant($participant) as $existing) {
             $pair = $existing->getParticipants();
-            if (count($pair) !== 2 || $pair[$position]->getId() !== $participant->getId()) {
+            if (count($pair) !== 2) {
+                throw PairwiseEvents::refusal($existing, self::COMPONENT);
+            }
+
+            if ($pair[$position]->getId() !== $participant->getId()) {
                 continue;
             }
 

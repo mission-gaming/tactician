@@ -56,16 +56,18 @@ final readonly class ConsecutiveRoleConstraint implements ConstraintInterface
      *
      * The two roles of byPosition() (and of the deprecated homeAway()) are a
      * reading of an event between two: built by either factory, the
-     * constraint refuses a candidate of more participants, or such an event
-     * among its participants' events in the context, rather than read
-     * everyone but the first-named as `second` (through 1.x events are
-     * pairwise). position() has a role for every
-     * position and reads an event of any size; an extractor of yours reads
-     * what it reads.
+     * constraint refuses a candidate of more participants, and such an
+     * event among the events of the candidate's participants in the context
+     * that the verdict reads, rather than read everyone but the first-named
+     * as `second` (through 1.x events are pairwise). A later participant's
+     * events are not read when an earlier one's streak already refuses the
+     * candidate. position() has a role for every position and reads an
+     * event of any size; an extractor of yours reads what it reads.
      *
-     * @throws InvalidConfigurationException When the constraint was built by byPosition() or homeAway() and the
-     *                                       candidate, or an event of one of its participants in
-     *                                       the context, has more than two participants (reason
+     * @throws InvalidConfigurationException When the constraint was built by byPosition() or
+     *                                       homeAway() and the candidate, or an event of one of
+     *                                       its participants in the context that the verdict
+     *                                       reads, has more than two participants (reason
      *                                       `NonPairwiseEvent`)
      */
     #[\Override]

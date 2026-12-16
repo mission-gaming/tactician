@@ -84,13 +84,16 @@ final readonly class RoleBalanceConstraint implements ConstraintInterface
      * The totals are taken over all the context's events of the
      * participant, in every leg, with participants matched by ID. Only
      * events of exactly two participants have these roles: a candidate of
-     * more, or such an event among the participants' events in the
-     * context, is refused, not accepted or left uncounted (through 1.x
-     * events are pairwise).
+     * more is refused, and so is such an event among the events of the
+     * candidate's participants in the context that the verdict reads, not
+     * left uncounted (through 1.x events are pairwise). The second
+     * participant's events are not read when the first one's totals
+     * already refuse the candidate.
      *
      * @throws InvalidConfigurationException When the candidate, or an event of one of its
-     *                                       participants in the context, has more than two
-     *                                       participants (reason `NonPairwiseEvent`)
+     *                                       participants in the context that the verdict reads,
+     *                                       has more than two participants (reason
+     *                                       `NonPairwiseEvent`)
      */
     #[\Override]
     public function isSatisfied(Event $event, SchedulingContext $context): bool

@@ -5,6 +5,8 @@ declare(strict_types=1);
 use MissionGaming\Tactician\DTO\Event;
 use MissionGaming\Tactician\DTO\Participant;
 use MissionGaming\Tactician\DTO\Round;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationReason;
 use MissionGaming\Tactician\RoleAssignment\BalancedRoleAssignment;
 use MissionGaming\Tactician\RoleAssignment\RoleAssignmentContext;
 use MissionGaming\Tactician\RoleAssignment\RoundParityRoleAssignment;
@@ -618,8 +620,45 @@ describe('the rule of a role assignment', function (): void {
         // Round 4 opens the second leg, in which a has played nothing yet
         $secondLeg = new SchedulingContext([$a, $b, $c], $plan, $firstLeg, 2);
         expect($rule->isSatisfied(new Event([$a, $c], new Round(4)), $secondLeg))->toBeTrue();
+    });
 
-        // An event that is not a pairing has no two roles to count
-        expect($rule->isSatisfied(new Event([$a, $b, $c], new Round(2)), $context))->toBeTrue();
+    // Two roles are a reading of an event between two, and through 1.x
+    // events are pairwise: the rule refuses an event of three, as a
+    // candidate and in the history it reads, rather than accept it or
+    // leave it uncounted (ADR 0003)
+    it('refuses an event of more than two participants, as the candidate and in the context', function (): void {
+        $a = new Participant('a', 'A');
+        $b = new Participant('b', 'B');
+        $c = new Participant('c', 'C');
+        $d = new Participant('d', 'D');
+        $plan = new RoundRobinPlan([$a, $b, $c, $d], 1);
+        $rule = new BalancedRoleAssignment()->rule();
+
+        $refusal = static function (Closure $call): InvalidConfigurationException {
+            try {
+                $call();
+            } catch (InvalidConfigurationException $refusal) {
+                return $refusal;
+            }
+
+            throw new RuntimeException('The rule did not refuse the event of three.');
+        };
+
+        $candidate = $refusal(fn() => $rule->isSatisfied(
+            new Event([$a, $b, $c], new Round(1)),
+            new SchedulingContext([$a, $b, $c, $d], $plan, [], 1)
+        ));
+        expect($candidate->getReason())->toBe(InvalidConfigurationReason::NonPairwiseEvent)
+            ->and($candidate->getContext())->toBe(['participants' => ['a', 'b', 'c'], 'round' => 1]);
+
+        // a's history holds the event of three: a pairing of a is refused
+        $withThree = new SchedulingContext([$a, $b, $c, $d], $plan, [new Event([$a, $b, $c], new Round(1))], 1);
+        $history = $refusal(fn() => $rule->isSatisfied(new Event([$a, $d], new Round(2)), $withThree));
+        expect($history->getReason())->toBe(InvalidConfigurationReason::NonPairwiseEvent)
+            ->and($history->getContext())->toBe(['participants' => ['a', 'b', 'c'], 'round' => 1]);
+
+        // So is one whose second participant's history holds it
+        expect($refusal(fn() => $rule->isSatisfied(new Event([$d, $c], new Round(2)), $withThree))->getReason())
+            ->toBe(InvalidConfigurationReason::NonPairwiseEvent);
     });
 });

@@ -32,6 +32,9 @@ use MissionGaming\Tactician\Quality\ScheduleOptimizer;
 use MissionGaming\Tactician\Quality\ScheduleScorer;
 use MissionGaming\Tactician\Repack\MovableEvent;
 use MissionGaming\Tactician\Repack\PinnedEvent;
+use MissionGaming\Tactician\RoleAssignment\BalancedRoleAssignment;
+use MissionGaming\Tactician\RoleAssignment\BalancedWherePossibleRoleAssignment;
+use MissionGaming\Tactician\RoleAssignment\RoleAssignmentInterface;
 use MissionGaming\Tactician\RoleAssignment\RoleFallback;
 use MissionGaming\Tactician\Scheduling\DoubleEliminationEngine;
 use MissionGaming\Tactician\Scheduling\RoundRobinEngine;
@@ -109,6 +112,10 @@ use PHPUnit\Framework\AssertionFailedError;
 // - The schedulers take participants, not events, and are not enumerated.
 //   The one way an event of three reaches a scheduler is from a leg
 //   strategy of the caller's, which is a case of its own below.
+// - A public method that takes no event but returns an object of an
+//   `@internal` class that does is not enumerated: the role assignments'
+//   rule() returns such a constraint, which a case of its own below puts
+//   the event of three to.
 // - Repack takes no event: `MovableEvent` and `PinnedEvent` have two
 //   participants by their constructors, so an event of three cannot be put
 //   to it, and a case below holds that fact.
@@ -749,4 +756,19 @@ describe('the pairwise scope through 1.x', function (): void {
 
         Assert::fail('The scheduler took an event of three participants from a leg strategy.');
     })->with(['greedy' => [false], 'backtracking' => [true]]);
+
+    // The rule of a role assignment is a constraint the caller can hold and
+    // ask, of a class that is not public API: it reads two roles, and
+    // refuses the event of three as RoleBalanceConstraint does
+    it('refuses an event of three in the rule of a role assignment', function (RoleAssignmentInterface $assignment): void {
+        $f = PairwiseScopeFixture::build();
+        $rule = $assignment->rule();
+        assert($rule !== null);
+
+        expectPairwiseRefusal(fn() => $rule->isSatisfied($f->three, $f->context), $rule::class . '::isSatisfied');
+        expectPairwiseRefusal(fn() => $rule->isSatisfied(new Event([$f->a, $f->d], new Round(2)), $f->context), $rule::class . '::isSatisfied');
+    })->with([
+        'balanced' => [new BalancedRoleAssignment()],
+        'balanced where possible' => [new BalancedWherePossibleRoleAssignment()],
+    ]);
 });

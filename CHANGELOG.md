@@ -75,8 +75,10 @@ heading **Output change (fix)**.
     `?Event`), and the round-robin scheduler, which now refuses such an
     event from a leg strategy of the caller's where its integrity check
     failed the schedule as incomplete;
-  - `RoleBalanceConstraint` and `ConsecutiveRoleConstraint::byPosition()`
-    (and the deprecated `homeAway()`),
+  - `RoleBalanceConstraint`, `ConsecutiveRoleConstraint::byPosition()`
+    (and the deprecated `homeAway()`) and the constraint that
+    `BalancedRoleAssignment::rule()` and
+    `BalancedWherePossibleRoleAssignment::rule()` return,
     which accepted such a candidate and left such events out of the
     history, or read everyone after the first-named as second
     (`ConsecutiveRoleConstraint::position()` has a role per position and

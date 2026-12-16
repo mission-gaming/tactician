@@ -385,6 +385,7 @@ failure channel it already has:
   engine (on every call that reads a state holding such an event), the leg
   strategies, the round-robin scheduler (given such an event by a leg
   strategy of yours), `RoleBalanceConstraint`, `ConsecutiveRoleConstraint::byPosition()`,
+  the rule of the balanced role assignments (`BalancedRoleAssignment::rule()`),
   the role balance, role streak and pairing spacing metrics,
   `MatchOutcomeSelector`, `TieDecision::advancer()` and
   `RoundRobinPlan::findUnplayedPairings()`;

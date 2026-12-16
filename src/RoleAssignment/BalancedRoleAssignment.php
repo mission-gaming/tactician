@@ -94,7 +94,10 @@ final readonly class BalancedRoleAssignment implements RoleAssignmentInterface
      * The rule of a balanced leg, one event at a time: an event is refused
      * when it would give one of its participants a role more often than
      * half the events of a leg, rounded up. A leg that is whole holds no
-     * refused event exactly when `assignRoles()` returns it unchanged.
+     * refused event exactly when `assignRoles()` returns it unchanged. An
+     * event of more than two participants has no two roles: the rule
+     * refuses it (reason `NonPairwiseEvent`; through 1.x events are
+     * pairwise).
      */
     #[Override]
     public function rule(): ConstraintInterface
