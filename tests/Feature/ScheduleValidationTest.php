@@ -23,7 +23,7 @@ describe('Schedule Validation Integration', function (): void {
     it('prevents silent incomplete schedule generation with consecutive role constraints', function (): void {
         // Given: The original problematic configuration from the user's example
         $constraints = ConstraintSet::create()
-            ->add(ConsecutiveRoleConstraint::homeAway(2))
+            ->add(ConsecutiveRoleConstraint::byPosition(2))
             ->build();
 
         $scheduler = new RoundRobinScheduler($constraints);
@@ -40,7 +40,7 @@ describe('Schedule Validation Integration', function (): void {
     it('provides comprehensive diagnostic information for failed schedules', function (): void {
         // Given: Configuration that will cause violations
         $constraints = ConstraintSet::create()
-            ->add(ConsecutiveRoleConstraint::homeAway(2))
+            ->add(ConsecutiveRoleConstraint::byPosition(2))
             ->build();
 
         $scheduler = new RoundRobinScheduler($constraints);
@@ -79,7 +79,7 @@ describe('Schedule Validation Integration', function (): void {
     it('allows complete schedule generation with relaxed constraints', function (): void {
         // Given: More permissive constraint configuration
         $constraints = ConstraintSet::create()
-            ->add(ConsecutiveRoleConstraint::homeAway(4)) // More relaxed limit
+            ->add(ConsecutiveRoleConstraint::byPosition(4)) // More relaxed limit
             ->build();
 
         $scheduler = new RoundRobinScheduler($constraints);
@@ -99,7 +99,7 @@ describe('Schedule Validation Integration', function (): void {
     it('tracks constraint violations with detailed information', function (): void {
         // Given: Very restrictive constraints
         $constraints = ConstraintSet::create()
-            ->add(ConsecutiveRoleConstraint::homeAway(1)) // Very restrictive
+            ->add(ConsecutiveRoleConstraint::byPosition(1)) // Very restrictive
             ->build();
 
         $scheduler = new RoundRobinScheduler($constraints);
@@ -128,7 +128,7 @@ describe('Schedule Validation Integration', function (): void {
 
             // Check violation grouping functionality
             $groupedByConstraint = $violationCollector->getViolationsByConstraint();
-            expect($groupedByConstraint)->toHaveKey('Home/Away consecutive limit (1)');
+            expect($groupedByConstraint)->toHaveKey('First/second consecutive limit (1)');
 
             $groupedByParticipant = $violationCollector->getViolationsByParticipant();
             expect($groupedByParticipant)->not->toBeEmpty();
@@ -170,7 +170,7 @@ describe('Schedule Validation Integration', function (): void {
         ];
 
         $constraints = ConstraintSet::create()
-            ->add(ConsecutiveRoleConstraint::homeAway(1))
+            ->add(ConsecutiveRoleConstraint::byPosition(1))
             ->build();
 
         $scheduler = new RoundRobinScheduler($constraints);
@@ -189,7 +189,7 @@ describe('Schedule Validation Integration', function (): void {
     it('provides contextual suggestions based on constraint types', function (): void {
         // Given: Different types of constraint violations
         $constraints = ConstraintSet::create()
-            ->add(ConsecutiveRoleConstraint::homeAway(1))
+            ->add(ConsecutiveRoleConstraint::byPosition(1))
             ->build();
 
         $scheduler = new RoundRobinScheduler($constraints);
@@ -215,7 +215,7 @@ describe('Schedule Validation Integration', function (): void {
     it('validates schedules correctly across different leg configurations', function (): void {
         // Given: Testing different leg counts
         $constraints = ConstraintSet::create()
-            ->add(ConsecutiveRoleConstraint::homeAway(2))
+            ->add(ConsecutiveRoleConstraint::byPosition(2))
             ->build();
 
         $testCases = [
@@ -248,7 +248,7 @@ describe('Schedule Validation Integration', function (): void {
     it('correctly identifies root cause of scheduling failures', function (): void {
         // Given: Configuration known to cause specific constraint violations
         $constraints = ConstraintSet::create()
-            ->add(ConsecutiveRoleConstraint::homeAway(2))
+            ->add(ConsecutiveRoleConstraint::byPosition(2))
             ->build();
 
         $scheduler = new RoundRobinScheduler($constraints);
@@ -265,10 +265,10 @@ describe('Schedule Validation Integration', function (): void {
             $violationCollector = $e->getViolationCollector();
             $violationsByConstraint = $violationCollector->getViolationsByConstraint();
 
-            expect($violationsByConstraint)->toHaveKey('Home/Away consecutive limit (2)');
+            expect($violationsByConstraint)->toHaveKey('First/second consecutive limit (2)');
 
             $report = $e->getDiagnosticReport();
-            expect($report)->toContain('Home/Away consecutive limit (2)');
+            expect($report)->toContain('First/second consecutive limit (2)');
         }
     });
 });

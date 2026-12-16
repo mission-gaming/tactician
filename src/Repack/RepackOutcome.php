@@ -34,17 +34,23 @@ final readonly class RepackOutcome
     public const string FINGERPRINT_SCHEME = 'v1';
 
     /**
-     * The version of the form toArray() writes. Version 2 added
-     * `lone_participant_sessions` to the metrics; version 1 is what 0.3.x
-     * wrote.
+     * The version of the form toArray() writes. Version 3 writes the start
+     * time of each assignment under `starts_at`, where version 2 had
+     * `kickoff`; version 2 added `lone_participant_sessions` to the
+     * metrics; version 1 is what 0.3.x wrote.
      */
-    private const int FORMAT_VERSION = 2;
+    private const int FORMAT_VERSION = 3;
 
     /*
      * The keys of each record in the canonical document of scheme v1. They
      * are written out, and not read from toArray(), so that a key added to
      * a toArray() later leaves every v1 fingerprint as it was. Changing a
      * list below changes the scheme.
+     *
+     * The start time of an assignment is `kickoff` in the scheme, the key
+     * the assignment's toArray() had when the scheme was made; it writes
+     * `starts_at` since 0.6.0, and fingerprint() puts the value back under
+     * the scheme's key, so that a v1 fingerprint is the one it always was.
      */
     private const array FINGERPRINT_ASSIGNMENT_KEYS = ['event_id', 'session', 'slot', 'kickoff'];
 
@@ -494,11 +500,15 @@ final readonly class RepackOutcome
      * Each key holds what toArray() of the record holds under it: an event
      * id as a string, a session, a slot and a count as integers, a
      * participant as its id or null, a kind and a reason as their backing
-     * strings, the lists as lists, and a kickoff as the string
+     * strings, the lists as lists, and a start time as the string
      * `2026-08-12T19:00:00Z`, or `2026-08-12T19:00:00.250000Z` when it has
      * a fraction of a second, or null. The keys are named here because
      * they are the scheme: a key that toArray() gains in a later version
-     * is not part of scheme v1 and does not change a v1 fingerprint. A
+     * is not part of scheme v1 and does not change a v1 fingerprint, and
+     * a key it renames keeps its name in the scheme. The start time is
+     * the one such key: the scheme names it `kickoff`, which toArray() of
+     * an assignment wrote before 0.6.0, and the value is the one
+     * toArray() writes under `starts_at` today. A
      * violation of any other class is the whole of what its toArray()
      * returns. And
      *
@@ -531,8 +541,8 @@ final readonly class RepackOutcome
      * - Every field the records have today is covered, so a change to any
      *   field of any assignment, unplaced event or violation changes the
      *   fingerprint. A participant is covered by its id and by nothing
-     *   else of it. The kickoff is covered to the microsecond (to the
-     *   second for a kickoff on a whole second, which is written as it
+     *   else of it. The start time is covered to the microsecond (to the
+     *   second for a start time on a whole second, which is written as it
      *   always was), and is null for a shape-only grid, so the same
      *   positions on a shape-only grid and on an instant-based one have
      *   different fingerprints, and so do two grids whose starts are a
@@ -550,7 +560,10 @@ final readonly class RepackOutcome
     {
         $assignments = [];
         foreach ($this->assignments as $assignment) {
-            $assignments[] = self::fields($assignment->toArray(), self::FINGERPRINT_ASSIGNMENT_KEYS);
+            $record = $assignment->toArray();
+            // The scheme's name for the start time
+            $record['kickoff'] = $record['starts_at'];
+            $assignments[] = self::fields($record, self::FINGERPRINT_ASSIGNMENT_KEYS);
         }
 
         $unplaced = [];
@@ -594,8 +607,10 @@ final readonly class RepackOutcome
      * always produces the same array, whatever order its lists were in.
      * isBudgetExhausted() is not part of it.
      *
-     * The first key is `format_version`, the version of this form (2;
-     * version 1, which 0.3.x wrote, has no `lone_participant_sessions`
+     * The first key is `format_version`, the version of this form (3;
+     * version 2, which 0.4.x and 0.5.x wrote, has the start time of each
+     * assignment under `kickoff` where version 3 has `starts_at`; version
+     * 1, which 0.3.x wrote, has besides no `lone_participant_sessions`
      * among the metrics). It
      * is written once, here: the records inside are written without the
      * one their own toArray() carries. It is another thing than the `v1`
@@ -612,7 +627,7 @@ final readonly class RepackOutcome
      * fingerprint does not cover them: they follow from the request and
      * the assignments, which it does cover.
      *
-     * @return array{format_version: int, assignments: array<array{event_id: string, session: int, slot: int, kickoff: string|null}>, unplaced: array<array{event_id: string, reason: string, participant: string|null}>, violations: array<array<string, mixed>>, metrics: array{unplaced: int, gap_slots: int, lone_event_sessions: list<int>, lone_participant_sessions: int, idle_sessions: int, moved: list<string>}}
+     * @return array{format_version: int, assignments: array<array{event_id: string, session: int, slot: int, starts_at: string|null}>, unplaced: array<array{event_id: string, reason: string, participant: string|null}>, violations: array<array<string, mixed>>, metrics: array{unplaced: int, gap_slots: int, lone_event_sessions: list<int>, lone_participant_sessions: int, idle_sessions: int, moved: list<string>}}
      */
     public function toArray(): array
     {

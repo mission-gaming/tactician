@@ -16,7 +16,7 @@ use MissionGaming\Tactician\Serialization\PlainData;
 use Override;
 
 /**
- * A schedule's events decorated with their assigned kickoff times.
+ * A schedule's events decorated with their assigned start times.
  *
  * Purely a decorated view: the underlying Schedule (and its pairing
  * logic, metadata, and serialization) is untouched, and re-assigning
@@ -28,6 +28,13 @@ use Override;
  */
 final readonly class ScheduledSchedule implements Countable, IteratorAggregate, JsonSerializable
 {
+    /**
+     * The version of the form toArray() writes. Version 2 writes the start
+     * time of each event under `starts_at`; version 1, which 0.2.x to 0.5.x
+     * wrote, has it under `kickoff`.
+     */
+    private const int FORMAT_VERSION = 2;
+
     /**
      * The entrants as given, or as getEntrants() derives them.
      *
@@ -43,7 +50,7 @@ final readonly class ScheduledSchedule implements Countable, IteratorAggregate, 
     /**
      * The list of events is kept as given: it is not sorted, and its
      * entries are not checked. The assigner gives it rounds ascending and,
-     * within a round, in slot order, which is kickoff order as long as one
+     * within a round, in slot order, which is start-time order as long as one
      * round's slots end before the next round starts.
      *
      * @param array<ScheduledEvent> $scheduledEvents
@@ -154,7 +161,7 @@ final readonly class ScheduledSchedule implements Countable, IteratorAggregate, 
 
     /**
      * Every scheduled event, in the order the schedule was built with (see
-     * the constructor); not sorted by kickoff.
+     * the constructor); not sorted by start time.
      *
      * @return array<ScheduledEvent>
      */
@@ -206,17 +213,18 @@ final readonly class ScheduledSchedule implements Countable, IteratorAggregate, 
     /**
      * Convert to a serializable array: participants listed once, in the
      * order they first appear, then any entrant that appears in no event,
-     * and referenced by ID; kickoffs as ISO 8601 UTC strings to the second
-     * (`2026-08-01T18:00:00Z`), with the fraction of a second when a
-     * kickoff has one (`2026-08-01T18:00:00.250000Z`), as
-     * ScheduledEvent::toArray() writes them; each event's resource, or null. The first
-     * key is `format_version`, the version of this form (1); the
-     * participants and the events inside carry none. The key `entrants`,
+     * and referenced by ID; start times under `starts_at`, as ISO 8601 UTC
+     * strings to the second (`2026-08-01T18:00:00Z`), with the fraction of
+     * a second when a start time has one (`2026-08-01T18:00:00.250000Z`),
+     * as ScheduledEvent::toArray() writes them; each event's resource, or
+     * null. The first key is `format_version`, the version of this form (2;
+     * version 1, which the releases before 0.6.0 wrote, has each start time under
+     * `kickoff`); the participants and the events inside carry none. The key `entrants`,
      * the IDs of the entrant list in its order, is written only for a
      * schedule that was given one, so one built from its events alone has
      * the keys it has always had.
      *
-     * @return array{format_version: int, participants: array<int, array{id: string, label?: string, seed: int|null, metadata: array<string, mixed>}>, events: array<int, array{event: array{participants: array<string>, round: array{number: int, metadata: array<string, mixed>}|null, metadata: array<string, mixed>}, kickoff: string, resource: string|null}>, entrants?: list<string>}
+     * @return array{format_version: int, participants: array<int, array{id: string, label?: string, seed: int|null, metadata: array<string, mixed>}>, events: array<int, array{event: array{participants: array<string>, round: array{number: int, metadata: array<string, mixed>}|null, metadata: array<string, mixed>}, starts_at: string, resource: string|null}>, entrants?: list<string>}
      */
     public function toArray(): array
     {
@@ -246,7 +254,7 @@ final readonly class ScheduledSchedule implements Countable, IteratorAggregate, 
         }
 
         $data = [
-            PlainData::VERSION_KEY => PlainData::VERSION,
+            PlainData::VERSION_KEY => self::FORMAT_VERSION,
             'participants' => $participants,
             'events' => $events,
         ];
@@ -260,7 +268,7 @@ final readonly class ScheduledSchedule implements Countable, IteratorAggregate, 
     /**
      * What `json_encode()` writes for the schedule: the array of toArray().
      *
-     * @return array{format_version: int, participants: array<int, array{id: string, label?: string, seed: int|null, metadata: array<string, mixed>}>, events: array<int, array{event: array{participants: array<string>, round: array{number: int, metadata: array<string, mixed>}|null, metadata: array<string, mixed>}, kickoff: string, resource: string|null}>, entrants?: list<string>}
+     * @return array{format_version: int, participants: array<int, array{id: string, label?: string, seed: int|null, metadata: array<string, mixed>}>, events: array<int, array{event: array{participants: array<string>, round: array{number: int, metadata: array<string, mixed>}|null, metadata: array<string, mixed>}, starts_at: string, resource: string|null}>, entrants?: list<string>}
      */
     #[Override]
     public function jsonSerialize(): array
@@ -289,20 +297,25 @@ final readonly class ScheduledSchedule implements Countable, IteratorAggregate, 
      * (toArray()), events in the order of the data. Every participant an
      * event names by ID must be in `participants`, and so must every ID of
      * `entrants`, which may be left out or null (the entrants are then the
-     * participants of the events). A kickoff states its date in full, as
+     * participants of the events). A start time states its date in full, as
      * ScheduledEvent::fromArray() requires.
+     *
+     * Both versions of the form are read: in version 2 each event has its
+     * start time under `starts_at`, in version 1 (an array without
+     * `format_version`) under `kickoff`. An event is read in the version of
+     * the schedule, unless it states a version of its own.
      *
      * @param array<string, mixed> $data
      * @throws InvalidInputException When the format version is not one this release reads,
      *                               a key is unknown (`participants`, `events` and
      *                               `entrants` are the keys), the data is malformed, an
      *                               event or the entrant list names a participant the data
-     *                               does not list, the entrant list names one twice, or a kickoff does not state an instant by
+     *                               does not list, the entrant list names one twice, or a start time does not state an instant by
      *                               itself
      */
     public static function fromArray(array $data): self
     {
-        PlainData::checkFields($data, ['participants', 'events', 'entrants'], 'scheduled schedule data');
+        $version = PlainData::checkFields($data, ['participants', 'events', 'entrants'], 'scheduled schedule data', self::FORMAT_VERSION);
 
         $participantsData = $data['participants'] ?? [];
         if (!is_array($participantsData)) {
@@ -331,7 +344,8 @@ final readonly class ScheduledSchedule implements Countable, IteratorAggregate, 
                 throw new InvalidInputException('Each scheduled schedule event must be an array');
             }
             /** @var array<string, mixed> $eventData */
-            $scheduledEvents[] = ScheduledEvent::fromArray($eventData, $participantsById);
+            // A nested event carries no version: it is the schedule's
+            $scheduledEvents[] = ScheduledEvent::fromArray($eventData + [PlainData::VERSION_KEY => $version], $participantsById);
         }
 
         if (($data['entrants'] ?? null) === null) {

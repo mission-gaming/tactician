@@ -46,7 +46,7 @@ constraint-satisfaction problem over perfect matchings:
   depends on the constraints. Measured (PHP 8.4, no OPcache, one core):
   spending all of it takes 0.5 to 0.8 seconds with a constraint that
   answers in constant time, at 8 participants and at 24, and 1.8 seconds
-  with `RoleBalanceConstraint::homeAway(2)` at 20 participants. The search
+  with `RoleBalanceConstraint::byPosition(2)` at 20 participants. The search
   keeps one path's state and changes it in place: it does not copy the
   placed events for every attempt, and a constraint that reads the history
   reads it through the context's index (see
@@ -226,7 +226,7 @@ sorts a participant's whole history for every question. A step of a role
 search with backtracking also costs more than a pairing attempt of the
 generator, because its context holds every leg and not one: spending the
 whole step budget in role searches took 5.5 seconds for four repeated legs
-of 16 participants under `RoleBalanceConstraint::homeAway(3)`, which no
+of 16 participants under `RoleBalanceConstraint::byPosition(3)`, which no
 roles satisfy there.
 
 Without backtracking a failing schedule pays the bound once for every

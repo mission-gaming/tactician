@@ -486,7 +486,7 @@ function pairwiseScopeCases(): array
         // the event's participants, or pairs of them, whatever their number
         'Constraints\RoleBalanceConstraint::isSatisfied' => pairwiseScopeRefuses(fn(PairwiseScopeFixture $f) => new RoleBalanceConstraint(1)->isSatisfied($f->three, $f->context)),
         'Constraints\ConsecutiveRoleConstraint::isSatisfied' => static function (PairwiseScopeFixture $f, string $entryPoint): void {
-            expectPairwiseRefusal(fn() => ConsecutiveRoleConstraint::homeAway(1)->isSatisfied($f->three, $f->context), $entryPoint);
+            expectPairwiseRefusal(fn() => ConsecutiveRoleConstraint::byPosition(1)->isSatisfied($f->three, $f->context), $entryPoint);
             // A role for each position reads an event of any size
             expect(ConsecutiveRoleConstraint::position(1)->isSatisfied(new Event([$f->b, $f->c, $f->a], new Round(2)), $f->context))
                 ->toBeTrue($entryPoint);
@@ -655,7 +655,7 @@ function pairwiseScopeCases(): array
                 new ScheduledEvent(new Event([$f->c, $f->d], new Round(2)), new DateTimeImmutable('2026-08-01 20:00 UTC')),
             ]);
             expect(new MinimumRestRule(new DateInterval('P1D'))->validate($scheduled))->toHaveCount(1, $entryPoint)
-                ->and(new MinimumRestRule(new DateInterval('P1D'))->validate($scheduled)[0])->toStartWith('C kicks off', $entryPoint);
+                ->and(new MinimumRestRule(new DateInterval('P1D'))->validate($scheduled)[0])->toStartWith('C has an event at 2026-08-01 19:00 UTC', $entryPoint);
         },
         'Timeline\BlackoutRule::validate' => static function (PairwiseScopeFixture $f, string $entryPoint): void {
             $scheduled = new ScheduledSchedule([new ScheduledEvent($f->three, new DateTimeImmutable('2026-08-01 19:00 UTC'))]);

@@ -245,7 +245,7 @@ final class Example
             foreach ($value->getScheduledEvents() as $scheduled) {
                 $rows[] = [
                     (string) ($scheduled->getEvent()->getRound()?->getNumber() ?? '-'),
-                    self::instant($scheduled->getKickoff()),
+                    self::instant($scheduled->getStartsAt()),
                     $scheduled->getResource() ?? '-',
                     self::eventText($scheduled->getEvent()),
                 ];
@@ -473,8 +473,8 @@ final class Example
      */
     private static function kickoffText(SlotAssignment $assignment): string
     {
-        return $assignment->hasKickoff()
-            ? self::instant($assignment->getKickoff())
+        return $assignment->hasStartsAt()
+            ? self::instant($assignment->getStartsAt())
             : '(none: shape-only grid)';
     }
 

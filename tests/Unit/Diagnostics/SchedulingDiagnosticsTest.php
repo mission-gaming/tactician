@@ -399,9 +399,9 @@ describe('SchedulingDiagnostics', function (): void {
                 new NoRepeatPairings(),
                 new NoRepeatPairings(acrossLegs: true),
                 new MinimumRestPeriodsConstraint($randomizer->getInt(1, 3)),
-                RoleBalanceConstraint::homeAway(1),
+                RoleBalanceConstraint::byPosition(1),
                 new SeedProtectionConstraint($randomizer->getInt(2, 3), 0.5),
-                ConsecutiveRoleConstraint::homeAway(1),
+                ConsecutiveRoleConstraint::byPosition(1),
             ];
             $chosen = [];
             foreach ($pool as $constraint) {

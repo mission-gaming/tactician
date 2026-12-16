@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MissionGaming\Tactician\Exceptions;
 
 /**
- * An object was asked for a value it does not hold: the kickoff of an
+ * An object was asked for a value it does not hold: the start time of an
  * assignment made on a grid that has no instants, the capacity of an
  * unbounded grid as a number.
  *

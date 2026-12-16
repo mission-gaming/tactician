@@ -741,7 +741,7 @@ describe('Documented values', function () use ($extracted, $autoload): void {
                 . "null\n"
                 . "{\"format_version\":1,\"session_count\":2,\"slots_per_session\":3,\"capacity_per_slot\":3,\"slots_per_session_overrides\":{\"1\":4}}\n",
             ],
-            ['kickoff'],
+            ['starts_at', 'kickoff'],
         ],
         'position of an instant' => [
             'docs/USAGE.md',
@@ -1466,19 +1466,19 @@ describe('Documented values', function () use ($extracted, $autoload): void {
                 }
                 PHP,
         ],
-        'timeline kickoffs' => [
+        'timeline start times' => [
             'docs/USAGE.md',
             '$scheduled = (new TimelineAssigner())->assign($schedule, $timeline);',
             <<<'PHP'
-                $kickoffs = [];
+                $startTimes = [];
                 foreach ($scheduled->getEventsByRound() as $round => $scheduledEvents) {
                     foreach ($scheduledEvents as $scheduledEvent) {
-                        assert($scheduledEvent->getKickoff()->getTimezone()->getName() === 'UTC');
-                        $kickoffs[] = $scheduledEvent->getKickoff()->format('Y-m-d H:i');
+                        assert($scheduledEvent->getStartsAt()->getTimezone()->getName() === 'UTC');
+                        $startTimes[] = $scheduledEvent->getStartsAt()->format('Y-m-d H:i');
                     }
                 }
                 // 18:00 and 19:00 in London in August are 17:00 and 18:00 UTC, a week apart per round
-                assert($kickoffs === ['2026-08-01 17:00', '2026-08-01 18:00', '2026-08-08 17:00', '2026-08-08 18:00', '2026-08-15 17:00', '2026-08-15 18:00']);
+                assert($startTimes === ['2026-08-01 17:00', '2026-08-01 18:00', '2026-08-08 17:00', '2026-08-08 18:00', '2026-08-15 17:00', '2026-08-15 18:00']);
                 PHP,
         ],
         'quality score and report' => [
@@ -1576,7 +1576,7 @@ describe('Documented values', function () use ($extracted, $autoload): void {
         // that repeated legs of round-parity roles fail for, and two more.
         'what the running role totals reach, and where a limit on them holds' => [
             'docs/USAGE.md',
-            '$balanceConstraint = RoleBalanceConstraint::homeAway(3);',
+            '$balanceConstraint = RoleBalanceConstraint::byPosition(3);',
             <<<'PHP'
                 $field = static function (int $size): array {
                     $field = [];
@@ -1601,7 +1601,7 @@ describe('Documented values', function () use ($extracted, $autoload): void {
                 $completes = static function (int $size, int $limit, \MissionGaming\Tactician\Scheduling\RoundRobinOptions $options) use ($field): bool {
                     try {
                         (new \MissionGaming\Tactician\Scheduling\RoundRobinScheduler(
-                            ConstraintSet::create()->add(RoleBalanceConstraint::homeAway($limit))->build()
+                            ConstraintSet::create()->add(RoleBalanceConstraint::byPosition($limit))->build()
                         ))->schedule($field($size), $options);
                     } catch (\MissionGaming\Tactician\Exceptions\IncompleteScheduleException) {
                         return false;
@@ -1931,7 +1931,7 @@ describe('Documented values', function () use ($extracted, $autoload): void {
                 );
                 $rebuilt = new Participant('a', 'A', 1);
 
-                $streak = \MissionGaming\Tactician\Constraints\ConsecutiveRoleConstraint::homeAway(1);
+                $streak = \MissionGaming\Tactician\Constraints\ConsecutiveRoleConstraint::byPosition(1);
                 assert(!$streak->isSatisfied(new \MissionGaming\Tactician\DTO\Event([$first, $third], new \MissionGaming\Tactician\DTO\Round(2)), $context));
                 assert(!$streak->isSatisfied(new \MissionGaming\Tactician\DTO\Event([$rebuilt, $third], new \MissionGaming\Tactician\DTO\Round(2)), $context));
 
@@ -2273,7 +2273,7 @@ describe('Documented values', function () use ($extracted, $autoload): void {
                 ));
                 $times = [];
                 foreach ($skipped->getEventsByRound() as $roundEvents) {
-                    $times[] = $roundEvents[0]->getKickoff()->setTimezone($londonTime)->format('j M H:i');
+                    $times[] = $roundEvents[0]->getStartsAt()->setTimezone($londonTime)->format('j M H:i');
                 }
                 assert($times === ['22 Mar 01:30', '29 Mar 02:30', '5 Apr 01:30']);
                 PHP,
@@ -2487,7 +2487,7 @@ describe('Documented values', function () use ($extracted, $autoload): void {
                     slotInterval: new DateInterval('PT2H'),
                 );
                 [$firstEvent, $secondEvent] = (new TimelineAssigner())->assign($clash, $twoSlots)->getScheduledEvents();
-                assert($firstEvent->getKickoff() < $secondEvent->getKickoff());
+                assert($firstEvent->getStartsAt() < $secondEvent->getStartsAt());
                 PHP,
         ],
         // "the participants who have had a bye are ordered ahead of the others, with or

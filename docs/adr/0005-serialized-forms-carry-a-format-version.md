@@ -236,7 +236,11 @@ the stamp where its rules changed.
   its own `fromArray()` is read as version 1 whatever array it came from,
   which is right only while the part's form is at version 1. That is the
   price of one key to an array, and it is to be paid in the release that
-  first changes a nested form.
+  first changes a nested form. 0.6.0 paid it: it renamed `kickoff` to
+  `starts_at` in the scheduled event (#102), so the scheduled schedule
+  that holds it took version 2 with it, and its reader hands each event
+  to `ScheduledEvent::fromArray()` with the schedule's version unless the
+  event states one of its own.
 - An array written by a later release fails loudly on an older one where
   its form has changed, and loads where it has not.
 - A reader that meets `format_version` under a key it does not otherwise

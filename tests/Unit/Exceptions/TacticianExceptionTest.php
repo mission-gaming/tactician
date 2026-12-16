@@ -496,7 +496,7 @@ describe('TacticianException', function (): void {
     });
 
     it('is caught as a TacticianException and as a LogicException when an object is asked for a value it does not hold', function (): void {
-        $outcome = tacticianOutcome(fn() => new SlotAssignment('e1', 0, 0, null)->getKickoff());
+        $outcome = tacticianOutcome(fn() => new SlotAssignment('e1', 0, 0, null)->getStartsAt());
 
         expect($outcome['thrown'])->toBeInstanceOf(UnavailableValueException::class);
         expect($outcome['caughtBy'])->toBe([TacticianException::class, LogicException::class]);

@@ -54,15 +54,16 @@ final readonly class ConsecutiveRoleConstraint implements ConstraintInterface
      * next to the candidate: a participant whose events in the context
      * already hold a longer streak has every further event rejected.
      *
-     * The two roles of homeAway() are a reading of an event between two:
-     * built by that factory, the constraint refuses a candidate of more
-     * participants, or such an event among its participants' events in the
-     * context, rather than read everyone but the first-named as away
-     * (through 1.x events are pairwise). position() has a role for every
+     * The two roles of byPosition() (and of the deprecated homeAway()) are a
+     * reading of an event between two: built by either factory, the
+     * constraint refuses a candidate of more participants, or such an event
+     * among its participants' events in the context, rather than read
+     * everyone but the first-named as `second` (through 1.x events are
+     * pairwise). position() has a role for every
      * position and reads an event of any size; an extractor of yours reads
      * what it reads.
      *
-     * @throws InvalidConfigurationException When the constraint was built by homeAway() and the
+     * @throws InvalidConfigurationException When the constraint was built by byPosition() or homeAway() and the
      *                                       candidate, or an event of one of its participants in
      *                                       the context, has more than two participants (reason
      *                                       `NonPairwiseEvent`)
@@ -83,7 +84,8 @@ final readonly class ConsecutiveRoleConstraint implements ConstraintInterface
     }
 
     /**
-     * Whether the role extractor is the one homeAway() and position() give,
+     * Whether the role extractor is the one byPosition(), position() and
+     * the deprecated homeAway() give,
      * which reads the participant's position in the event and nothing else,
      * and keeps no state. False for a constraint given a callable of the
      * caller's, whatever the callable does.
@@ -98,7 +100,7 @@ final readonly class ConsecutiveRoleConstraint implements ConstraintInterface
     /**
      * Validate that adding this event won't create too many consecutive roles for the participant.
      *
-     * @throws InvalidConfigurationException When the roles are home and away and an event read
+     * @throws InvalidConfigurationException When the roles are two labels and an event read
      *                                       has more than two participants
      */
     private function validateParticipantRoleHistory(Participant $participant, Event $newEvent, SchedulingContext $context): bool
@@ -114,7 +116,7 @@ final readonly class ConsecutiveRoleConstraint implements ConstraintInterface
 
         if ($this->roleExtractor instanceof PositionRole && $this->roleExtractor->readsTwoRoles()) {
             foreach ($allEvents as $event) {
-                PairwiseEvents::require($event, 'A home and away consecutive role constraint');
+                PairwiseEvents::require($event, 'A consecutive role constraint of two roles');
             }
         }
 
@@ -186,8 +188,9 @@ final readonly class ConsecutiveRoleConstraint implements ConstraintInterface
     }
 
     /**
-     * A limit on consecutive events as the first-named participant (home)
-     * or as any other (away), named `Home/Away consecutive limit (N)`.
+     * A limit on consecutive events as the first-named participant (the
+     * role `first`) or as any other (the role `second`), named
+     * `First/second consecutive limit (N)`.
      *
      * The participant is found in each event by its ID, so a copy of a
      * participant (one rebuilt with `Participant::fromArray()`, for
@@ -195,11 +198,32 @@ final readonly class ConsecutiveRoleConstraint implements ConstraintInterface
      *
      * @throws InvalidInputException When the limit is below 1
      */
+    public static function byPosition(int $maxConsecutive): self
+    {
+        return new self(
+            $maxConsecutive,
+            new PositionRole(['first', 'second']),
+            "First/second consecutive limit ({$maxConsecutive})"
+        );
+    }
+
+    /**
+     * The limit byPosition() builds, under the name `Home/Away consecutive
+     * limit (N)`, with the roles `home` and `away`.
+     *
+     * @deprecated since 0.6.0, removed in 1.0.0. Home and away are one
+     *             sport's words for the two positions of an event. Call
+     *             `byPosition()` instead, which limits the same streaks
+     *             under the name `First/second consecutive limit (N)`.
+     *
+     * @throws InvalidInputException When the limit is below 1
+     */
+    #[\Deprecated(message: 'home and away are one sport\'s words for the two positions; call byPosition() instead, which limits the same streaks', since: '0.6.0')]
     public static function homeAway(int $maxConsecutive): self
     {
         return new self(
             $maxConsecutive,
-            new PositionRole(homeAway: true),
+            new PositionRole(['home', 'away']),
             "Home/Away consecutive limit ({$maxConsecutive})"
         );
     }
@@ -208,9 +232,10 @@ final readonly class ConsecutiveRoleConstraint implements ConstraintInterface
      * A limit on consecutive events in the same position of the event's
      * participant list (0 for the first-named), named `Position consecutive
      * limit (N)`. For events of two participants it is the same rule as
-     * {@see self::homeAway()}; with more, each position is a role of its own.
+     * {@see self::byPosition()}; with more, each position is a role of its
+     * own.
      *
-     * The participant is found by its ID, as in homeAway().
+     * The participant is found by its ID, as in byPosition().
      *
      * @throws InvalidInputException When the limit is below 1
      */
@@ -218,7 +243,7 @@ final readonly class ConsecutiveRoleConstraint implements ConstraintInterface
     {
         return new self(
             $maxConsecutive,
-            new PositionRole(homeAway: false),
+            new PositionRole(null),
             "Position consecutive limit ({$maxConsecutive})"
         );
     }

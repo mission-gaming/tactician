@@ -38,9 +38,9 @@ use Throwable;
  * (`+01:00`, `-05:00`). An abbreviation (`BST`, `EST`, `CET`, and `GMT`
  * too) is refused: PHP reads one as a fixed offset all year (`BST` is
  * `+01:00` in January as well), so a caller who means a place would get
- * kickoffs an hour out for half the year and no error. A caller who does
+ * start times an hour out for half the year and no error. A caller who does
  * mean a fixed offset writes it as one. The names of UTC itself are not
- * refused, in any case: `Z`, the designator ISO 8601 and every kickoff the
+ * refused, in any case: `Z`, the designator ISO 8601 and every start time the
  * library writes end with, `UTC` and `UCT`, because they name no place
  * and no clock change. The rule is ADR 0023.
  *
@@ -51,7 +51,7 @@ final readonly class ZonedTime
 {
     /**
      * The abbreviations that name UTC itself, in upper case: they name no
-     * place and no clock change, and `Z` is what every kickoff the library
+     * place and no clock change, and `Z` is what every start time the library
      * writes ends with. `GMT` is not one of them, being the winter time of
      * a place.
      */
@@ -162,7 +162,7 @@ final readonly class ZonedTime
     }
 
     /**
-     * Write an instant as a kickoff is written: ISO 8601 in UTC, to the
+     * Write an instant as a start time is written: ISO 8601 in UTC, to the
      * second (`2026-08-01T18:00:00Z`), with the fraction of a second after
      * the seconds when there is one (`2026-08-01T18:00:00.250000Z`, six
      * digits, as PHP holds it). A time in another timezone is converted

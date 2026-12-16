@@ -20,7 +20,7 @@ describe('IncompleteScheduleException', function (): void {
 
         $this->participants = [$this->participant1, $this->participant2, $this->participant3, $this->participant4];
         $this->plan = new RoundRobinPlan($this->participants, 2);
-        $this->constraint = ConsecutiveRoleConstraint::homeAway(2);
+        $this->constraint = ConsecutiveRoleConstraint::byPosition(2);
     });
 
     // Tests that exception properly stores all diagnostic information
@@ -82,7 +82,7 @@ describe('IncompleteScheduleException', function (): void {
         expect($report)->toContain('Missing Events: 10');
         expect($report)->toContain('Participants: 4');
         expect($report)->toContain('Legs: 2');
-        expect($report)->toContain('Home/Away consecutive limit (2): 1 violations');
+        expect($report)->toContain('First/second consecutive limit (2): 1 violations');
     });
 
     // The report is text an application logs and may match; it must read the
@@ -229,21 +229,21 @@ describe('IncompleteScheduleException', function (): void {
         // Given: Multiple violations of different types
         $violationCollector = new ConstraintViolationCollector();
 
-        $homeAwayConstraint = ConsecutiveRoleConstraint::homeAway(2);
+        $byPositionConstraint = ConsecutiveRoleConstraint::byPosition(2);
         $positionConstraint = ConsecutiveRoleConstraint::position(3);
 
         $violation1 = new ConstraintViolation(
-            constraint: $homeAwayConstraint,
+            constraint: $byPositionConstraint,
             rejectedEvent: new Event([$this->participant1, $this->participant2]),
-            reason: 'Home/away violation 1',
+            reason: 'First/second violation 1',
             affectedParticipants: [$this->participant1],
             roundNumber: 2
         );
 
         $violation2 = new ConstraintViolation(
-            constraint: $homeAwayConstraint,
+            constraint: $byPositionConstraint,
             rejectedEvent: new Event([$this->participant2, $this->participant3]),
-            reason: 'Home/away violation 2',
+            reason: 'First/second violation 2',
             affectedParticipants: [$this->participant2],
             roundNumber: 3
         );
@@ -273,11 +273,11 @@ describe('IncompleteScheduleException', function (): void {
 
         // Then: Should aggregate violations correctly
         expect($report)->toContain('CONSTRAINT VIOLATIONS');
-        expect($report)->toContain('Home/Away consecutive limit (2): 2 violations');
+        expect($report)->toContain('First/second consecutive limit (2): 2 violations');
         expect($report)->toContain('Position consecutive limit (3): 1 violations');
         expect($report)->toContain('Most affected participants');
         // Rounds are now grouped by constraint type
-        expect($report)->toContain('Affected rounds: 2 (1), 3 (1)'); // Home/Away violations
+        expect($report)->toContain('Affected rounds: 2 (1), 3 (1)'); // First/second violations
         expect($report)->toContain('Affected rounds: 4 (1)'); // Position violations
     });
 
@@ -368,7 +368,7 @@ describe('IncompleteScheduleException', function (): void {
     it('suggests rounds rather than legs for formats without legs', function (): void {
         $violationCollector = new ConstraintViolationCollector();
         $violationCollector->recordViolation(new ConstraintViolation(
-            MissionGaming\Tactician\Constraints\ConsecutiveRoleConstraint::homeAway(1),
+            MissionGaming\Tactician\Constraints\ConsecutiveRoleConstraint::byPosition(1),
             new Event([$this->participant1, $this->participant2]),
             'violated',
             [$this->participant1]

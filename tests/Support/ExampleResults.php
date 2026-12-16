@@ -190,7 +190,7 @@ final class ExampleResults
             $lines = [];
             foreach ($value->getScheduledEvents() as $scheduled) {
                 $lines[] = self::round($scheduled->getEvent()) . ': ' . GoldenText::event($scheduled->getEvent())
-                    . ' @ ' . self::instant($scheduled->getKickoff())
+                    . ' @ ' . self::instant($scheduled->getStartsAt())
                     . ($scheduled->getResource() === null ? '' : ' on ' . $scheduled->getResource());
             }
 

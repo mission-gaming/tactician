@@ -104,7 +104,7 @@ describe('LegRoleSearch', function (): void {
     // verdict depends on the events of the two participants alone, and
     // once as a closure, about which the search can assume nothing.
     $streakOfTwo = [
-        'the constraint class' => [static fn(): ConstraintSet => ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(2))->build()],
+        'the constraint class' => [static fn(): ConstraintSet => ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(2))->build()],
         'a closure' => [static fn(): ConstraintSet => ConstraintSet::create()->custom(
             static function (Event $event, SchedulingContext $context): bool {
                 foreach ($event->getParticipants() as $role => $participant) {
@@ -156,10 +156,10 @@ describe('LegRoleSearch', function (): void {
 
         $attempts = [];
         foreach ($streakOfTwoSets = [
-            'directed' => ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(2))->build(),
+            'directed' => ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(2))->build(),
             // The same constraint in a set the search knows nothing about
             'one at a time' => ConstraintSet::create()
-                ->add(ConsecutiveRoleConstraint::homeAway(2))
+                ->add(ConsecutiveRoleConstraint::byPosition(2))
                 ->custom(static fn(): bool => true, 'Accepts everything')
                 ->build(),
         ] as $name => $constraints) {
@@ -557,7 +557,7 @@ describe('LegRoleSearch over a first leg', function (): void {
         $field = roleSearchField(12);
         $plan = new RoundRobinPlan($field, 2, true);
         $legOne = array_values(new RoundRobinScheduler()->schedule($field)->getEvents());
-        $constraints = ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(2))->build();
+        $constraints = ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(2))->build();
 
         // The premise: mirrored as they are, the legs break the limit
         $mirrored = [];
@@ -597,9 +597,9 @@ describe('LegRoleSearch over a first leg', function (): void {
         $slots = roleSearchWholeSlots($legOne, 2, 13);
         $start = new SchedulingContext($field, $plan, [], 1);
         $rule = new BalancedRoleAssignment()->rule();
-        $limit = static fn(): ConstraintSet => ConstraintSet::create()->add(RoleBalanceConstraint::homeAway(1))->build();
+        $limit = static fn(): ConstraintSet => ConstraintSet::create()->add(RoleBalanceConstraint::byPosition(1))->build();
         $besideAClosure = static fn(): ConstraintSet => ConstraintSet::create()
-            ->add(RoleBalanceConstraint::homeAway(1))
+            ->add(RoleBalanceConstraint::byPosition(1))
             ->custom(static fn(): bool => true, 'Accepts everything')
             ->build();
 

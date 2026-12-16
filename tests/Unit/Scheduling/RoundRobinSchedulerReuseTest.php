@@ -73,7 +73,7 @@ describe('RoundRobinScheduler called again', function (): void {
         // three steps, and the limit on streaks gives the balanced search
         // work, which in a league of twelve over two legs it does not get
         // through within the allowance of a schedule in hand.
-        $limit = ConsecutiveRoleConstraint::homeAway(2);
+        $limit = ConsecutiveRoleConstraint::byPosition(2);
         $constraints = ConstraintSet::create()
             ->custom(static function (Event $event): bool {
                 $ids = array_map(static fn(Participant $participant): string => $participant->getId(), $event->getParticipants());

@@ -13,6 +13,19 @@ heading **Output change (fix)**.
 
 ## [Unreleased]
 
+### Added
+
+- **Neutral names for the start time of an event and for the two-position
+  role presets** (#102). `ScheduledEvent::getStartsAt()`,
+  `SlotAssignment::getStartsAt()` and `SlotAssignment::hasStartsAt()`
+  answer as the kickoff getters did; `ConsecutiveRoleConstraint::byPosition()`
+  and `RoleBalanceConstraint::byPosition()` build the limits `homeAway()`
+  built, with the roles `first` and `second` and the names `First/second
+  consecutive limit (N)` and `First/second balance limit (N)`, which a
+  failure report shows. The glossary states the two senses of "draw" (a
+  level result, and drawing pairings or positions) and that a "tie" is a
+  knockout pairing.
+
 ### Changed
 
 - **Breaking: an event holds its participants as a list** (#147).
@@ -40,7 +53,8 @@ heading **Output change (fix)**.
 - **Breaking: every pairwise component refuses an event of more than two
   participants** (#63). Through 1.x the library generates, records, ranks
   and repacks pairwise events only, and now says so wherever such an event
-  can be given to it ([ADR 0003](docs/adr/0003-multi-participant-events-are-a-2-0-goal.md);
+  can be given to it (ADR 0003,
+  `docs/adr/0003-multi-participant-events-are-a-2-0-goal.md`;
   events of more participants are a goal for 2.0, #95). `Event` still
   accepts two or more participants, and so do the containers, the
   timeline and the constraints that compare participants or their
@@ -61,9 +75,10 @@ heading **Output change (fix)**.
     `?Event`), and the round-robin scheduler, which now refuses such an
     event from a leg strategy of the caller's where its integrity check
     failed the schedule as incomplete;
-  - `RoleBalanceConstraint` and `ConsecutiveRoleConstraint::homeAway()`,
+  - `RoleBalanceConstraint` and `ConsecutiveRoleConstraint::byPosition()`
+    (and the deprecated `homeAway()`),
     which accepted such a candidate and left such events out of the
-    history, or read everyone after the first-named as away
+    history, or read everyone after the first-named as second
     (`ConsecutiveRoleConstraint::position()` has a role per position and
     still reads any event);
   - `RoleBalanceMetric`, `RoleStreakMetric` and `PairingSpacingMetric`,
@@ -111,6 +126,62 @@ heading **Output change (fix)**.
   on the method: the active participants first, then the others where the
   recorded rounds, results, adjustments and entrant list first name them.
   Internal restructuring only. No output and no public signature changes.
+
+- **The start time is written under `starts_at`** (#102). Each form that
+  wrote `kickoff` takes its next format version and writes `starts_at` in
+  its place: a scheduled event (`ScheduledEvent::toArray()`) and a scheduled
+  schedule (`ScheduledSchedule::toArray()`, `toJson()`, for each event) go
+  from version 1 to 2, a slot assignment (`SlotAssignment::toArray()`) from 1
+  to 2, and a repack outcome (`RepackOutcome::toArray()`, for each
+  assignment) from 2 to 3. Nothing else in the forms changes. `fromArray()`
+  of a scheduled event and of a scheduled schedule still reads version 1,
+  with `kickoff`, and an array without `format_version` is version 1, so
+  rows stored by earlier releases load unchanged; an event of a scheduled
+  schedule is read in the schedule's version. Each version refuses the key
+  of the other. The fingerprint of a repack outcome is unchanged: scheme
+  `v1` names the time `kickoff` in its canonical document, as it did, and
+  takes the value written under `starts_at`.
+  - **What to change.** Code that reads a stored `toArray()` of these forms
+    reads `starts_at` where it read `kickoff`. An earlier release refuses
+    an array of the new versions as written by a later release.
+- **Messages that said "kickoff" say "start time"**: the
+  `UnavailableValueException` of `SlotAssignment::getStartsAt()` on a
+  shape-only grid (`... has no start time: its grid is shape-only. Check
+  hasStartsAt() before asking for one.`) and the `ValueOutOfRange` refusal
+  of a minimum rest too long to add (`... too long to be added to a start
+  time ...`). A scheduled event of version 2 with a start time that is not
+  a string, or that does not parse, names the key `starts_at` in the
+  message (`Scheduled event starts_at is not parseable`); one of version 1
+  names `kickoff`, as before. The context of the exception a double-booked
+  round raises keeps its key `kickoff`.
+- **The violations of the two time rules no longer say "kicks off"**: a
+  `BlackoutRule` violation reads `Alice vs Bob starts at 2026-11-12 18:00
+  UTC, inside ...` and a `MinimumRestRule` violation `Alice has an event at
+  2026-08-01 18:00 UTC and another at 2026-08-02 18:00 UTC; the minimum
+  rest is PT48H.`, where each said "kicks off" before. Code that matches
+  the text of a violation matches the new wording.
+
+### Deprecated
+
+Each method below still works and returns what it returned before, and is
+removed in `1.0.0`, with the `@deprecated` tag and the `#[\Deprecated]`
+attribute as the earlier deprecations have (#102). The usage guide lists them
+under "Deprecations".
+
+- `ScheduledEvent::getKickoff()`: call `getStartsAt()` instead.
+- `SlotAssignment::getKickoff()` and `SlotAssignment::hasKickoff()`: call
+  `getStartsAt()` and `hasStartsAt()` instead.
+- `ConsecutiveRoleConstraint::homeAway()` and
+  `RoleBalanceConstraint::homeAway()`: call `byPosition()` instead. A limit
+  `homeAway()` builds keeps its name (`Home/Away consecutive limit (N)`,
+  `Home/Away balance limit (N)`) and its roles, so a failure report that
+  names it reads as before; the limit `byPosition()` builds is the same
+  rule under the name `First/second ...`.
+
+The constructors of `ScheduledEvent` and `SlotAssignment` keep their
+parameter `$kickoff`, which is the start time, so that a call with named
+arguments still works; it is not deprecated, and its name is not changed
+before `1.0.0`.
 
 ## [0.5.0] - 2026-12-15
 

@@ -32,14 +32,14 @@ describe('RoleBalanceConstraint', function (): void {
             new Event([$this->carol, $this->alice], new Round(2)),
         ]);
 
-        $constraint = RoleBalanceConstraint::homeAway(1);
+        $constraint = RoleBalanceConstraint::byPosition(1);
         $event = new Event([$this->alice, $this->dave], new Round(3)); // 2 home, 1 away
 
         expect($constraint->isSatisfied($event, $context))->toBeTrue();
     });
 
     it('rejects an event that pushes a participant past the home limit', function (): void {
-        $constraint = RoleBalanceConstraint::homeAway(2);
+        $constraint = RoleBalanceConstraint::byPosition(2);
 
         // Alice: 1 home, 0 away so far -> a second home game reaches the limit
         $context = roundRobinContext($this->participants, [
@@ -63,7 +63,7 @@ describe('RoleBalanceConstraint', function (): void {
             new Event([$this->carol, $this->bob], new Round(2)),
         ]);
 
-        $constraint = RoleBalanceConstraint::homeAway(2);
+        $constraint = RoleBalanceConstraint::byPosition(2);
         $event = new Event([$this->dave, $this->bob], new Round(3)); // would be 0 home, 3 away
 
         expect($constraint->isSatisfied($event, $context))->toBeFalse();
@@ -73,7 +73,7 @@ describe('RoleBalanceConstraint', function (): void {
     // is refused, not accepted unread (ADR 0003)
     it('refuses events with more than two participants', function (): void {
         $context = roundRobinContext($this->participants, []);
-        $constraint = RoleBalanceConstraint::homeAway(1);
+        $constraint = RoleBalanceConstraint::byPosition(1);
 
         $event = new Event([$this->alice, $this->bob, $this->carol], new Round(1));
 
@@ -82,12 +82,12 @@ describe('RoleBalanceConstraint', function (): void {
     });
 
     it('exposes a descriptive name', function (): void {
-        expect(RoleBalanceConstraint::homeAway(2)->getName())->toBe('Home/Away balance limit (2)');
+        expect(RoleBalanceConstraint::byPosition(2)->getName())->toBe('First/second balance limit (2)');
     });
 
     it('bounds home/away drift in a generated mirrored two-leg schedule', function (): void {
         $constraints = ConstraintSet::create()
-            ->add(RoleBalanceConstraint::homeAway(3))
+            ->add(RoleBalanceConstraint::byPosition(3))
             ->build();
 
         $schedule = new RoundRobinScheduler($constraints)->schedule($this->participants, new RoundRobinOptions(legs: 2));
@@ -123,7 +123,7 @@ describe('RoleBalanceConstraint', function (): void {
         }
 
         $constraints = ConstraintSet::create()
-            ->add(RoleBalanceConstraint::homeAway($limit))
+            ->add(RoleBalanceConstraint::byPosition($limit))
             ->build();
 
         foreach ([1, 2] as $legs) {

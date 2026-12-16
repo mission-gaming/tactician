@@ -97,7 +97,7 @@ describe('the forms read from plain data', function (): void {
         $outcome = plainDataOutcome(fn(): object => $form['read']($form['sample'], PlainDataForms::registry()));
 
         expect($outcome)->toHaveKey('value')
-            ->and(array_diff(array_keys($form['sample']), $form['keys']))->toBe([]);
+            ->and(array_values(array_diff(array_keys($form['sample']), [...$form['keys'], 'format_version'])))->toBe([]);
 
         // The session grid has two forms that share one list of keys
         $sampled = [];
@@ -117,6 +117,12 @@ describe('a key the form does not have', function (): void {
         $checked = 0;
 
         foreach (array_keys($form['sample']) as $key) {
+            // The version decides which keys are known; its own mistyping
+            // leaves an array of version 1, whose keys may be others
+            if ($key === 'format_version') {
+                continue;
+            }
+
             foreach (PlainDataForms::typosOf($key, $known) as $typo) {
                 $mistyped = PlainDataForms::withKeyRenamed($form['sample'], $key, $typo);
 
@@ -228,7 +234,7 @@ describe('a known key given as null', function (): void {
 
         $compared = 0;
         foreach (array_keys($sample) as $key) {
-            if (in_array($key, $refusesNull[$name] ?? [], true)) {
+            if (in_array($key, $refusesNull[$name] ?? [], true) || $key === 'format_version') {
                 continue;
             }
 
@@ -240,7 +246,7 @@ describe('a known key given as null', function (): void {
             ++$compared;
         }
 
-        expect($compared)->toBe(count($sample) - count($refusesNull[$name] ?? []));
+        expect($compared)->toBe(count(array_diff(array_keys($sample), ['format_version'])) - count($refusesNull[$name] ?? []));
     })->with(fn(): array => array_keys(PlainDataForms::all()));
 
     it('is refused where it always was', function () use ($refusesNull): void {
@@ -259,16 +265,39 @@ describe('the format version of an array that is read', function (): void {
     it('may be left out, and the array is then version 1', function (string $name): void {
         $form = PlainDataForms::all()[$name];
         $read = fn(array $data): object => $form['read']($data, PlainDataForms::registry());
+        $sample = PlainDataForms::sampleOfVersion($name, 1);
 
-        expect($read(['format_version' => 1, ...$form['sample']]))->toEqual($read($form['sample']));
+        expect($read(['format_version' => 1, ...$sample]))->toEqual($read($sample));
     })->with(fn(): array => array_keys(PlainDataForms::all()));
 
     it('may be the newest version of the form, and the sample then reads as it does without it', function (string $name): void {
         $form = PlainDataForms::all()[$name];
         $read = fn(array $data): object => $form['read']($data, PlainDataForms::registry());
+        $newest = PlainDataForms::versionOf($name);
 
-        expect($read(['format_version' => PlainDataForms::versionOf($name), ...$form['sample']]))->toEqual($read($form['sample']));
+        expect($read(['format_version' => $newest, ...PlainDataForms::sampleOfVersion($name, $newest)]))->toEqual($read($form['sample']));
     })->with(fn(): array => array_keys(PlainDataForms::all()));
+
+    // A form whose keys were renamed reads each version under its own
+    // names, and the same value from both
+    it('may be version 1 of a form whose keys were renamed since, which reads as the newest does', function (string $name): void {
+        $form = PlainDataForms::all()[$name];
+        $read = fn(array $data): object => $form['read']($data, PlainDataForms::registry());
+        $versionOne = PlainDataForms::sampleOfVersion($name, 1);
+        $newest = PlainDataForms::sampleOfVersion($name, PlainDataForms::versionOf($name));
+
+        expect(PlainDataForms::keysRenamedSinceVersionOne($name))->not->toBe([])
+            ->and($versionOne)->not->toBe($newest)
+            ->and($read($versionOne))->toEqual($read($form['sample']));
+
+        // Each version refuses the names of the other
+        expect(plainDataOutcome(fn(): object => $read(['format_version' => PlainDataForms::versionOf($name), ...$versionOne])))->toHaveKey('error')
+            ->and(plainDataOutcome(fn(): object => $read(['format_version' => 1, ...$newest])))->toHaveKey('error');
+    })->with(fn(): array => array_keys(array_filter(
+        PlainDataForms::all(),
+        static fn(array $form, string $name): bool => PlainDataForms::keysRenamedSinceVersionOne($name) !== [],
+        ARRAY_FILTER_USE_BOTH
+    )));
 
     it('is refused when it is not a version this release reads', function (string $name, mixed $version, string $fault): void {
         $form = PlainDataForms::all()[$name];
@@ -280,7 +309,7 @@ describe('the format version of an array that is read', function (): void {
         }
 
         try {
-            $form['read'](['format_version' => $version, ...$form['sample']], PlainDataForms::registry());
+            $form['read']([...$form['sample'], 'format_version' => $version], PlainDataForms::registry());
         } catch (InvalidConfigurationException $exception) {
             expect($form['kind'])->toBe(PlainDataForms::CONFIGURATION)
                 ->and($exception->getReason())->toBe(InvalidConfigurationReason::UnsupportedFormatVersion)

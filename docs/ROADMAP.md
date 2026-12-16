@@ -46,9 +46,9 @@ The work before 0.1.0 was planned in five phases. All five were complete in
 Design note: [phase-3-algorithm-neutral-core.md](design/phase-3-algorithm-neutral-core.md)
 
 ### Phase 4: Timeline assignment (0.1.0)
-- Slot-based time assignment, round-aligned or staggered, from one declarative slot model (`TimelineDefinition`, `TimelineAssigner`, serializable `ScheduledEvent`/`ScheduledSchedule`), with kickoffs in UTC and a bridge for results-driven stages (`assignRound()`)
+- Slot-based time assignment, round-aligned or staggered, from one declarative slot model (`TimelineDefinition`, `TimelineAssigner`, serializable `ScheduledEvent`/`ScheduledSchedule`), with start times in UTC and a bridge for results-driven stages (`assignRound()`)
 - Time-aware validation after assignment (`TimelineRule` with `MinimumRestRule` and `BlackoutRule`)
-- Named resources: concurrent kickoffs per slot, each scheduled event carrying its resource
+- Named resources: concurrent start times per slot, each scheduled event carrying its resource
 - Scope: mechanism only. Slot patterns in, timestamped events out; config parsing, persistence, and notification policy stay application-side
 
 Design note: [timeline-assignment.md](design/timeline-assignment.md)
@@ -101,7 +101,7 @@ their migration notes, and the output changes.
 
 - **Repack**: objectives ranked ahead of gap slots (`RepackObjective::FewestGapSlots`), lone participant-sessions as a figure of every outcome and as an objective, more events placed and fewer gap slots on seasons with their first rounds pinned and on requests with scattered pins, and a search for fewer gap slots that stops at a bound no placement goes below
 - **Session grids** of up to 200,000 positions, with position lookups that no longer walk the grid
-- **Timeline**: the slot times of any round (`getRoundSlotTimes()`), `assignRound()` told the round played before, kickoffs written with their fraction of a second, a declared timezone that is a region or an offset and never an abbreviation, rests and intervals refused where they would wrap round, and assignment linear in its rounds under a relative round interval
+- **Timeline**: the slot times of any round (`getRoundSlotTimes()`), `assignRound()` told the round played before, start times written with their fraction of a second, a declared timezone that is a region or an offset and never an abbreviation, rests and intervals refused where they would wrap round, and assignment linear in its rounds under a relative round interval
 - **Brackets**: a round drawn by hand read as drawn ([ADR 0025](adr/0025-a-round-drawn-by-hand-is-read-as-drawn.md)), and only a winners tie its results decided drops its loser ([ADR 0026](adr/0026-only-a-winners-tie-its-results-decided-drops-its-loser.md))
 - **Composition**: the yield of a knockout round counted with the byes of the bracket
 - **Swiss**: a pre-drawn schedule of a field of odd size gives nobody a second bye
@@ -167,8 +167,8 @@ where a link is given.
 
 **Timeline and quality**
 
-- **An interval in hours is elapsed time.** `PT24H` and `PT168H` shift by an hour across a daylight-saving change; `P1D` and `P7D` keep the time of day, except that a kickoff in the hour the clocks skip is moved on by that hour, for the round it falls in and no later one ([usage guide](USAGE.md#timeline-assignment)).
-- **The assigner checks who plays within a round only.** It refuses a round that has one participant in two events at one instant. Rest between kickoffs at different times, and a clash between two stages whose timelines overlap in time, are checked by a `MinimumRestRule` and not otherwise.
+- **An interval in hours is elapsed time.** `PT24H` and `PT168H` shift by an hour across a daylight-saving change; `P1D` and `P7D` keep the time of day, except that a start time in the hour the clocks skip is moved on by that hour, for the round it falls in and no later one ([usage guide](USAGE.md#timeline-assignment)).
+- **The assigner checks who plays within a round only.** It refuses a round that has one participant in two events at one instant. Rest between start times at different times, and a clash between two stages whose timelines overlap in time, are checked by a `MinimumRestRule` and not otherwise.
 - **Some intervals have no plain-data form.** A timeline or a grid built with an interval from `DateInterval::createFromDateString()`, with one from `diff()` that has hours, minutes or seconds, or with one that has a fraction of a second or a sign, works and cannot be written by `toArray()` ([usage guide](USAGE.md#timeline-assignment)).
 - **`ScheduleOptimizer` samples; it does not search.** It keeps the best of N seeded candidates and works with whole-schedule generators only ([design note](design/schedule-quality.md)).
 

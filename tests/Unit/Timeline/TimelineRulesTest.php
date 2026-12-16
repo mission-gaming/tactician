@@ -67,9 +67,9 @@ describe('MinimumRestRule', function (): void {
 
         $violations = $rule->validate($scheduled);
 
-        expect($violations)->toHaveCount(1);
-        expect($violations[0])->toContain('Alice');
-        expect($violations[0])->toContain('minimum rest is PT48H');
+        expect($violations)->toBe([
+            'Alice has an event at 2026-08-01 18:00 UTC and another at 2026-08-02 18:00 UTC; the minimum rest is PT48H.',
+        ]);
     });
 
     // Rest compares UTC instants, so any positive rest forbids two
@@ -188,7 +188,7 @@ describe('MinimumRestRule', function (): void {
 
     it('refuses a rest too long to be added from plain data, where it is read', function (): void {
         expect(fn() => MinimumRestRule::fromArray(['rest' => 'P999999999999Y']))
-            ->toThrow(InvalidConfigurationException::class, 'too long to be added to a kickoff');
+            ->toThrow(InvalidConfigurationException::class, 'too long to be added to a start time');
     });
 
     it('enforces the longest rest it accepts', function (): void {
@@ -287,8 +287,9 @@ describe('BlackoutRule', function (): void {
 
         $inside = scheduledFixtures([[$this->alice, $this->bob, '2026-11-12 18:00']]);
         $violations = $rule->validate($inside);
-        expect($violations)->toHaveCount(1);
-        expect($violations[0])->toContain('international break');
+        expect($violations)->toBe([
+            'Alice vs Bob starts at 2026-11-12 18:00 UTC, inside international break (2026-11-09 00:00 to 2026-11-17 00:00 UTC).',
+        ]);
 
         // Half-open: the window start is blacked out, its end is not
         expect($rule->validate(scheduledFixtures([[$this->alice, $this->bob, '2026-11-09 00:00']])))->toHaveCount(1);
@@ -532,7 +533,7 @@ describe('TimelineAssigner with rules', function (): void {
             {
                 $violations = [];
                 foreach ($scheduled->getScheduledEvents() as $scheduledEvent) {
-                    if ((int) $scheduledEvent->getKickoff()->format('H') === 13) {
+                    if ((int) $scheduledEvent->getStartsAt()->format('H') === 13) {
                         $violations[] = 'A 13:00 kickoff is assigned.';
                     }
                 }

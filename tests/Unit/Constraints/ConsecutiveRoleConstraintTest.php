@@ -39,14 +39,14 @@ describe('ConsecutiveRoleConstraint', function (): void {
     });
 
     it('rejects invalid construction', function (): void {
-        expect(fn() => ConsecutiveRoleConstraint::homeAway(0))
+        expect(fn() => ConsecutiveRoleConstraint::byPosition(0))
             ->toThrow(InvalidArgumentException::class, 'at least 1');
         expect(fn() => new ConsecutiveRoleConstraint(2, 'not callable'))
             ->toThrow(InvalidArgumentException::class, 'callable');
     });
 
     it('is satisfied for participants with no history', function (): void {
-        $constraint = ConsecutiveRoleConstraint::homeAway(1);
+        $constraint = ConsecutiveRoleConstraint::byPosition(1);
         $context = roundRobinContext($this->participants, []);
 
         expect($constraint->isSatisfied(new Event([$this->alice, $this->bob], new Round(1)), $context))
@@ -60,8 +60,8 @@ describe('ConsecutiveRoleConstraint', function (): void {
     it('finds a participant in an event by ID, not as the same object', function (string $rule): void {
         $aliceAsStored = Participant::fromArray($this->alice->toArray());
         $bobAsStored = Participant::fromArray($this->bob->toArray());
-        $constraint = $rule === 'home and away'
-            ? ConsecutiveRoleConstraint::homeAway(2)
+        $constraint = $rule === 'by position'
+            ? ConsecutiveRoleConstraint::byPosition(2)
             : ConsecutiveRoleConstraint::position(2);
         $context = roundRobinContext($this->participants, [
             new Event([$aliceAsStored, $bobAsStored], new Round(1)),
@@ -72,15 +72,15 @@ describe('ConsecutiveRoleConstraint', function (): void {
             ->and($constraint->isSatisfied(new Event([$this->alice, $this->bob], new Round(3)), $context))->toBeFalse()
             ->and($constraint->isSatisfied(new Event([$aliceAsStored, $bobAsStored], new Round(3)), $context))->toBeFalse()
             ->and($constraint->isSatisfied(new Event([$this->bob, $this->alice], new Round(3)), $context))->toBeTrue();
-    })->with([['home and away'], ['position']]);
+    })->with([['by position'], ['position']]);
 
     // With more than two participants in an event the two factories differ:
-    // homeAway() has two roles, which are a reading of an event between two,
-    // and refuses the event (ADR 0003) where it read every participant after
-    // the first-named as `away`; position() gives each position a role of
-    // its own. Carol is third-named and then second-named, which is no
-    // streak of positions; nobody else repeats a position.
-    it('refuses an event of three under homeAway() and gives each position its own role under position()', function (): void {
+    // byPosition() has two roles, which are a reading of an event between
+    // two, and refuses the event (ADR 0003) where it read every participant
+    // after the first-named as `second`; position() gives each position a
+    // role of its own. Carol is third-named and then second-named, which is
+    // no streak of positions; nobody else repeats a position.
+    it('refuses an event of three under byPosition() and gives each position its own role under position()', function (): void {
         $carol = new Participant('p3', 'Carol');
         $participants = [$this->alice, $this->bob, $carol];
         $context = roundRobinContext($participants, [
@@ -88,9 +88,9 @@ describe('ConsecutiveRoleConstraint', function (): void {
         ]);
         $candidate = new Event([$this->bob, $carol, $this->alice], new Round(2));
 
-        expect(fn() => ConsecutiveRoleConstraint::homeAway(1)->isSatisfied($candidate, $context))
-            ->toThrow(InvalidConfigurationException::class, 'A home and away consecutive role constraint reads events of two')
-            ->and(fn() => ConsecutiveRoleConstraint::homeAway(1)->isSatisfied(new Event([$this->bob, $carol], new Round(2)), $context))
+        expect(fn() => ConsecutiveRoleConstraint::byPosition(1)->isSatisfied($candidate, $context))
+            ->toThrow(InvalidConfigurationException::class, 'A consecutive role constraint of two roles reads events of two')
+            ->and(fn() => ConsecutiveRoleConstraint::byPosition(1)->isSatisfied(new Event([$this->bob, $carol], new Round(2)), $context))
             ->toThrow(InvalidConfigurationException::class, 'an event of round 1 holds 3')
             ->and(ConsecutiveRoleConstraint::position(1)->isSatisfied($candidate, $context))->toBeTrue();
     });
@@ -231,11 +231,11 @@ describe('ConsecutiveRoleConstraint', function (): void {
             'second' => new Event([$this->alice, $carol], new Round(2)),
         ];
         $candidate = new Event([$this->alice, $dave], new Round(3));
-        $constraint = ConsecutiveRoleConstraint::homeAway(2);
+        $constraint = ConsecutiveRoleConstraint::byPosition(2);
 
         expect($constraint->isSatisfied($candidate, roundRobinContext($field, $history)))->toBeFalse()
             ->and($constraint->isSatisfied($candidate, roundRobinContext($field, array_values($history))))->toBeFalse()
-            ->and(ConsecutiveRoleConstraint::homeAway(3)->isSatisfied($candidate, roundRobinContext($field, $history)))->toBeTrue();
+            ->and(ConsecutiveRoleConstraint::byPosition(3)->isSatisfied($candidate, roundRobinContext($field, $history)))->toBeTrue();
     });
 
     // An event with no round sorts as round 0, before every numbered round
