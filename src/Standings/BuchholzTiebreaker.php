@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MissionGaming\Tactician\Standings;
 
 use MissionGaming\Tactician\DTO\Participant;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 use Override;
 
 /**
@@ -70,6 +72,13 @@ final readonly class BuchholzTiebreaker implements TiebreakerWithByeTreatment
      * under the other two. An opponent met twice is counted twice. An
      * event without a result adds nothing, and so does an opponent that
      * has no entry.
+     *
+     * An opponent is the other participant of an event between two: a
+     * result of the participant's whose event has more than two
+     * participants is refused (through 1.x events are pairwise).
+     *
+     * @throws InvalidConfigurationException When a result whose event the participant is in has
+     *                                       more than two participants (reason `NonPairwiseEvent`)
      */
     #[Override]
     public function calculate(Participant $participant, array $results, array $entries): float
@@ -81,6 +90,8 @@ final readonly class BuchholzTiebreaker implements TiebreakerWithByeTreatment
             if (!$event->hasParticipant($participant)) {
                 continue;
             }
+
+            PairwiseEvents::require($event, 'The Buchholz tiebreaker');
 
             foreach ($event->getParticipants() as $opponent) {
                 if ($opponent->getId() === $participant->getId()) {

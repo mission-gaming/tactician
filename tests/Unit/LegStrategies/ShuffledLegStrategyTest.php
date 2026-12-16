@@ -16,6 +16,8 @@ use Random\Randomizer;
  * and say, for each, whether it reversed the order it was given.
  *
  * @return list<bool>
+ *
+ * @throws InvalidConfigurationException
  */
 function shuffledLegReversals(ShuffledLegStrategy $strategy, int $draws): array
 {
@@ -25,7 +27,7 @@ function shuffledLegReversals(ShuffledLegStrategy $strategy, int $draws): array
     $reversals = [];
     for ($round = 2; $round < 2 + $draws; ++$round) {
         $event = $strategy->generateEventForLeg($pair, 2, $round, $context);
-        $reversals[] = $event?->getParticipants() === [$pair[1], $pair[0]];
+        $reversals[] = $event->getParticipants() === [$pair[1], $pair[0]];
     }
 
     return $reversals;
@@ -144,7 +146,7 @@ describe('ShuffledLegStrategy', function (): void {
         $strategy = new ShuffledLegStrategy(seed: 2026);
 
         for ($call = 0; $call < 10; ++$call) {
-            expect($strategy->generateEventForLeg($pair, 1, 1, $context)?->getParticipants())->toBe($pair);
+            expect($strategy->generateEventForLeg($pair, 1, 1, $context)->getParticipants())->toBe($pair);
         }
 
         expect(shuffledLegReversals($strategy, 32))

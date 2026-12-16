@@ -9,7 +9,9 @@ use MissionGaming\Tactician\Constraints\ConstraintInterface;
 use MissionGaming\Tactician\Constraints\ConstraintSet;
 use MissionGaming\Tactician\DTO\Event;
 use MissionGaming\Tactician\DTO\Participant;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
 use MissionGaming\Tactician\LegStrategies\LegStrategyInterface;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 
 /**
  * Searches the roles of a round robin whose pairings and rounds are given:
@@ -187,6 +189,9 @@ final class LegRoleSearch
      * @param int $attemptLimit Attempts allowed
      * @param int $rejectionLimit Rejected attempts allowed
      * @return list<Event>|null
+     *
+     * @throws InvalidConfigurationException When the strategy returns an event of more than two
+     *                                       participants (reason `NonPairwiseEvent`)
      */
     public function search(SchedulingContext $context, array $slots, int $attemptLimit, int $rejectionLimit): ?array
     {
@@ -501,6 +506,9 @@ final class LegRoleSearch
      * @param array{leg: int, round: int, pairing: array<Participant>, event?: Event, source?: int, fixed?: bool} $slot
      * @param array<int, Event> $placed
      * @return list<Event>|null
+     *
+     * @throws InvalidConfigurationException When the strategy returns an event of more than two
+     *                                       participants
      */
     private function candidates(array $slot, SchedulingContext $context, array $placed): ?array
     {
@@ -514,6 +522,8 @@ final class LegRoleSearch
         if (!$event instanceof Event) {
             return null;
         }
+
+        PairwiseEvents::require($event, 'The round-robin scheduler');
 
         return $this->rolesArePreferences ? $this->withReverse($event) : [$event];
     }

@@ -38,7 +38,8 @@ anything else that competes.
 | Term | Meaning |
 |------|---------|
 | **Participant** | An entity that competes. Identified by a unique string ID, with an optional display label (without one, it is named by its ID), optional seed, and metadata. The ID is any string and is compared exactly: see [Participant IDs](#participant-ids). |
-| **Event** | A single match/fixture between participants (usually two). Sports platforms often call this a fixture. |
+| **Event** | A single match/fixture between participants. Through 1.x events are pairwise, of two participants: see [Pairwise events](#pairwise-events). Sports platforms often call this a fixture. |
+| **Pairwise event** | An event of exactly two participants, the only kind the library generates, records, ranks and repacks through 1.x. `Event` accepts more, and every component that reads two sides refuses such an event (reason `NonPairwiseEvent`) rather than read it as a pair: [Pairwise events](#pairwise-events). |
 | **Pairing** | The unordered combination of participants in an event — "Alice vs Bob" regardless of who is first-named. |
 | **Round** | A set of events played at the same stage of the tournament. Round numbers are 1-based and continuous across legs (a two-leg, 4-participant round robin has rounds 1–6). |
 | **Round number** | The 1-based number of the round an event is in (`Event::getRoundNumber()`). Every event a scheduler or an engine produces has one; only an event built by hand without a round has none (`Event::hasRound()`). |
@@ -142,7 +143,8 @@ anything else that competes.
 | **Pin conflict** | One participant pinned in two events at the same session and slot of a repack request. The request is rejected with a `PinConflictException`, which carries the IDs of the two events; the caller moves or unpins one of them. Where the two events also exceed the capacity of the slot, the request reports that instead (`PinCapacityExceeded`). |
 | **Configuration error reason** | The kind of mistake behind an `InvalidConfigurationException`, as a case of the `InvalidConfigurationReason` enum (`getReason()`). It says what was wrong, not which component found it, and its backing string is a stable identifier. Code branches on the reason and never on the message text. See [Configuration Errors](#configuration-errors). |
 | **Failure analysis** | What the round-robin scheduler finds when it cannot complete a schedule under constraints (`DiagnosticReport`, from `IncompleteScheduleException::getAnalysis()`): the missing pairings, what each constraint rejects, the **blocked pairings** that no round of the generated schedule accepts, and the pairings allowed only in rounds that are already full (**at capacity**). Each finding is there as a line of text and as typed data by participant ID. |
-| **Stage plan** | An algorithm's declaration of a stage's shape (`StagePlan`): stable algorithm identifier, total rounds, legs, rounds per leg, and expected event count, plus format-specific integrity validation. Built before generation; context, validation, diagnostics, and constraints read shape facts from it instead of inferring them. Null values are meaningful — legs are null where the concept does not apply (Swiss), totals are null when unknowable up front. |
+| **Stage plan** | An algorithm's declaration of a stage's shape (`StagePlan`): stable algorithm identifier, total rounds, legs, rounds per leg, and expected event count, plus format-specific integrity validation, which reports each finding as a plan violation. Built before generation; context, validation, diagnostics, and constraints read shape facts from it instead of inferring them. Null values are meaningful — legs are null where the concept does not apply (Swiss), totals are null when unknowable up front. |
+| **Plan violation** | One finding of a stage plan's integrity check (`Stage\PlanViolation`): a kind code can branch on (`PlanViolationKind`), the values involved, and a sentence for people, which is its string. |
 | **Algorithm identifier** | The stable string by which a stage plan names its algorithm (`StagePlan::getAlgorithm()`): `round-robin`, `swiss`, `pot-draw`, `single-elimination`, `double-elimination`. The cases of `Stage\Algorithm` are backed by them, and a generated schedule records its one under the `algorithm` key of its metadata. |
 | **Metadata key** | A key of the free-form metadata of a schedule, round or event that the library itself writes (`algorithm`, `byes`, `label`, `tie_leg`...), held as a constant that says which object carries it and when. `DTO\MetadataKey` holds the keys whose meaning the stable surface owns, those the round-robin scheduler writes, and their values do not change between releases; `Stage\FormatMetadataKey` holds the keys only the experimental formats write (the Swiss preset's `rounds`, the pot draw's, the round label, `tie_leg`, `bracket_tie`), which change with those formats. |
 
@@ -358,6 +360,53 @@ has a round, the events of a round-robin schedule included, so
 `getRoundNumber()` gives the number as an `int` with no null to handle. On
 an event built without a round it throws an `UnavailableValueException`;
 `hasRound()` says beforehand which kind of event it is.
+
+### Pairwise events
+
+Through 1.x the library generates, records, ranks and repacks **pairwise
+events** only: events of two participants. Events of more participants (a
+race, a lobby, a heat) are a goal for 2.0
+([#95](https://github.com/mission-gaming/tactician/issues/95),
+[ADR 0003](adr/0003-multi-participant-events-are-a-2-0-goal.md)).
+
+`Event` accepts two or more participants all the same, so that the type
+does not have to change again when such events arrive, and so do the
+containers that hold events (`Schedule`, `Result`, `RoundPairing`,
+`StageState`, `ScheduledSchedule`), the timeline, and the constraints that
+compare participants or their metadata. Every component that reads two
+sides, a winner and a loser, an opponent or two roles refuses an event of
+more participants rather than read it as a pair of two of them, through the
+failure channel it already has:
+
+- an `InvalidConfigurationException` with the reason `NonPairwiseEvent`,
+  whose context holds the event's participant IDs under `participants` and
+  its round number under `round`: the standings calculator, the win, draw
+  and loss ranking, the Buchholz and Sonneborn–Berger tiebreakers, every
+  engine (on every call that reads a state holding such an event), the leg
+  strategies, the round-robin scheduler (given such an event by a leg
+  strategy of yours), `RoleBalanceConstraint`, `ConsecutiveRoleConstraint::byPosition()`,
+  the rule of the balanced role assignments (`BalancedRoleAssignment::rule()`),
+  the role balance, role streak and pairing spacing metrics,
+  `MatchOutcomeSelector`, `TieDecision::advancer()` and
+  `RoundRobinPlan::findUnplayedPairings()`;
+- a plan violation of the kind `PlanViolationKind::NonPairwiseEvent`, from a
+  plan's `validateIntegrity()`, which reports instead of throwing.
+
+Repack takes no `Event`: a `MovableEvent` and a `PinnedEvent` have two
+participants by their constructors.
+
+<!-- snippet: throws="MissionGaming\Tactician\Exceptions\InvalidConfigurationException" -->
+```php
+use MissionGaming\Tactician\DTO\Result;
+use MissionGaming\Tactician\Standings\StandingsCalculator;
+
+$third = new Participant('player-3', 'Player 3');
+$heat = new Event([$participant, $seededPlayer, $third], new Round(1)); // accepted
+
+// Refused: a win, a draw and a loss are outcomes of an event between two.
+// The reason is InvalidConfigurationReason::NonPairwiseEvent
+new StandingsCalculator()->calculate([$participant, $seededPlayer, $third], [new Result($heat, $participant)]);
+```
 
 ## Constraint System
 
@@ -9012,6 +9061,7 @@ identifier for logs and stored data):
 |------|------|------|
 | `TooFewParticipants` | `too_few_participants` | Fewer participants than the format, or one pool of it, needs |
 | `DuplicateParticipantIds` | `duplicate_participant_ids` | Two participants in one list share an ID |
+| `NonPairwiseEvent` | `non_pairwise_event` | An event of more than two participants was given to a component that reads events of two ([Pairwise events](#pairwise-events)) |
 | `InvalidLegCount` | `invalid_leg_count` | The number of legs is not an integer the format accepts |
 | `InvalidRoundCount` | `invalid_round_count` | The number of rounds is not a positive integer, or is more than the format can provide |
 | `UnsupportedOptions` | `unsupported_options` | A scheduler was given the options object of another format |
@@ -9056,7 +9106,7 @@ identifier for logs and stored data):
 | `RoundSuperseded` | `round_superseded` | A result was to be replaced in a round that a later round was paired from |
 | `EmptyEngineFingerprint` | `empty_engine_fingerprint` | A stage state was to be stamped with an empty engine fingerprint |
 | `EngineFingerprintMismatch` | `engine_fingerprint_mismatch` | A stage state carries the fingerprint of another engine or configuration than the one reading it |
-| `RecordedRoundMismatch` | `recorded_round_mismatch` | A round recorded on a stage state cannot be a round of the bracket reading it: it holds a third-place tie and the single elimination engine has none, it leaves another number of entrants in a double elimination stage than the stage has places for, or it is a round of a re-seeded bracket that an entrant had withdrawn before, in a state that holds an adjustment which does not say after which round it was made ([When a Withdrawal or an Adjustment Happened](#when-a-withdrawal-or-an-adjustment-happened)). A round-robin engine refuses a state that names a participant outside its entrant list, from which it could not draw the league again, and one with an event of other than two participants; and `pairNextRound()` and `getReadiness()` refuse a next round that would pair two participants more often than the league has legs, where the recorded rounds are not the schedule's ([Leagues Run Round by Round](#leagues-run-round-by-round)). A round that only pairs the entrants otherwise is read and reported as manual |
+| `RecordedRoundMismatch` | `recorded_round_mismatch` | A round recorded on a stage state cannot be a round of the bracket reading it: it holds a third-place tie and the single elimination engine has none, it leaves another number of entrants in a double elimination stage than the stage has places for, or it is a round of a re-seeded bracket that an entrant had withdrawn before, in a state that holds an adjustment which does not say after which round it was made ([When a Withdrawal or an Adjustment Happened](#when-a-withdrawal-or-an-adjustment-happened)). A round-robin engine refuses a state that names a participant outside its entrant list, from which it could not draw the league again (one with an event of more than two participants is `NonPairwiseEvent`); and `pairNextRound()` and `getReadiness()` refuse a next round that would pair two participants more often than the league has legs, where the recorded rounds are not the schedule's ([Leagues Run Round by Round](#leagues-run-round-by-round)). A round that only pairs the entrants otherwise is read and reported as manual |
 | `EmptyEventId` | `empty_event_id` | A movable or pinned event has an empty ID |
 | `IdenticalParticipants` | `identical_participants` | An event names the same participant on both sides |
 | `DuplicateEventId` | `duplicate_event_id` | Two events of one repack request share an ID |
@@ -9223,9 +9273,29 @@ $swissPlan->getLegs();          // null
 ```
 
 A plan also validates a complete schedule against its declared shape:
-`$plan->validateIntegrity($schedule)` returns human-readable violation
-strings (duplicate pairings, foreign participants, short rounds), and the
-schedulers run it automatically before returning a schedule.
+`$plan->validateIntegrity($schedule)` returns one `Stage\PlanViolation` per
+finding (duplicate pairings, foreign participants, short rounds, an event of
+more than two participants), and the schedulers run it automatically before
+returning a schedule. A violation has a kind to branch on
+(`getKind()`, a `PlanViolationKind`), the values involved (`getContext()`,
+keyed as the kind's docblock says, with an event named by its position in the
+schedule, counted from 1, under `event`), and a sentence for people
+(`getMessage()`), which is also its string: `echo` and `implode()` read a
+violation as the text the check returned before 0.6.0.
+
+```php
+use MissionGaming\Tactician\DTO\Event;
+use MissionGaming\Tactician\DTO\Round;
+use MissionGaming\Tactician\DTO\Schedule;
+use MissionGaming\Tactician\Stage\PlanViolationKind;
+
+$withThree = new Schedule([new Event([$participants[0], $participants[1], $participants[2]], new Round(1))]);
+foreach ($plan->validateIntegrity($withThree) as $violation) {
+    if ($violation->getKind() === PlanViolationKind::NonPairwiseEvent) {
+        echo $violation, "\n"; // Event 1 has 3 participants; round robin events must have exactly 2 participants.
+    }
+}
+```
 
 ### Scheduling Context
 

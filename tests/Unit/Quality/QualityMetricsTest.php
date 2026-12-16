@@ -6,12 +6,15 @@ use MissionGaming\Tactician\DTO\Event;
 use MissionGaming\Tactician\DTO\Participant;
 use MissionGaming\Tactician\DTO\Round;
 use MissionGaming\Tactician\DTO\Schedule;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationReason;
 use MissionGaming\Tactician\Quality\PairingSpacingMetric;
 use MissionGaming\Tactician\Quality\RestSpreadMetric;
 use MissionGaming\Tactician\Quality\RoleBalanceMetric;
 use MissionGaming\Tactician\Quality\RoleStreakMetric;
 use MissionGaming\Tactician\Scheduling\RoundRobinOptions;
 use MissionGaming\Tactician\Scheduling\RoundRobinScheduler;
+use PHPUnit\Framework\Assert;
 
 /**
  * @return array<Participant>
@@ -44,13 +47,13 @@ describe('RoleBalanceMetric', function (): void {
         expect(new RoleBalanceMetric()->measure($lopsided))->toBe(2.0);
     });
 
-    it('skips non-pairwise events and is zero for empty schedules', function (): void {
+    it('refuses non-pairwise events and is zero for empty schedules', function (): void {
         [$a, $b, $c] = qualityField(3);
 
         expect(new RoleBalanceMetric()->measure(new Schedule([])))->toBe(0.0);
-        expect(new RoleBalanceMetric()->measure(new Schedule([
+        expect(fn() => new RoleBalanceMetric()->measure(new Schedule([
             new Event([$a, $b, $c], new Round(1)),
-        ])))->toBe(0.0);
+        ])))->toThrow(InvalidConfigurationException::class, 'The role balance metric reads events of two participants');
     });
 });
 
@@ -76,18 +79,31 @@ describe('RoleStreakMetric', function (): void {
 });
 
 describe('metric edges', function (): void {
-    it('names every metric and skips what it cannot judge', function (): void {
+    // A role or a pairing is a reading of an event between two. The metrics
+    // that read them refuse an event of more, wherever it is in the
+    // schedule, rather than leave it out of the measure (ADR 0003); the
+    // rest spread reads rounds played and measures an event of any size.
+    it('names every metric and refuses what it cannot judge', function (): void {
         [$a, $b, $c] = qualityField(3);
         $nonPairwise = new Schedule([
-            new Event([$a, $b, $c], new Round(1)),
-            new Event([$a, $b], new Round(2)),
-            new Event([$b, $a], new Round(3)),
+            new Event([$a, $b], new Round(1)),
+            new Event([$b, $a], new Round(2)),
+            new Event([$a, $b, $c], new Round(3)),
         ]);
+        $roundless = new Schedule([new Event([$a, $b, $c])]);
 
-        // Non-pairwise events carry no role or pairing reading: only the
-        // two pairwise events count, and they alternate cleanly
-        expect(new RoleStreakMetric()->measure($nonPairwise))->toBe(0.0);
-        expect(new PairingSpacingMetric()->measure($nonPairwise))->toBeGreaterThan(0.0);
+        foreach ([new RoleStreakMetric(), new PairingSpacingMetric(), new RoleBalanceMetric()] as $metric) {
+            foreach ([$nonPairwise, $roundless] as $schedule) {
+                try {
+                    $metric->measure($schedule);
+                    Assert::fail($metric->getName() . ' measured an event of three participants');
+                } catch (InvalidConfigurationException $refusal) {
+                    expect($refusal->getReason())->toBe(InvalidConfigurationReason::NonPairwiseEvent)
+                        ->and($refusal->getContext()['participants'])->toBe(['q1', 'q2', 'q3']);
+                }
+            }
+        }
+        expect(new RestSpreadMetric()->measure($nonPairwise))->toBe(0.0);
 
         expect(new RestSpreadMetric()->getName())->toBe('Rest Spread');
         expect(new RestSpreadMetric()->measure(new Schedule([])))->toBe(0.0);

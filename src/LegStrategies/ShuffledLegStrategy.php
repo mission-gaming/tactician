@@ -9,7 +9,9 @@ use MissionGaming\Tactician\DTO\Event;
 use MissionGaming\Tactician\DTO\Round;
 use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
 use MissionGaming\Tactician\Exceptions\InvalidConfigurationReason;
+use MissionGaming\Tactician\Exceptions\InvalidInputException;
 use MissionGaming\Tactician\Scheduling\SchedulingContext;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 use Override;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
@@ -160,7 +162,14 @@ final readonly class ShuffledLegStrategy implements LegStrategyInterface
      * call (since construction, when there was none). The context is not
      * read.
      *
-     * @return Event|null Null when not given exactly two participants
+     * Given more than two participants, it refuses them rather than make
+     * no event: a leg strategy decides the roles of a pairing, and through
+     * 1.x events are pairwise.
+     *
+     * @throws InvalidConfigurationException When given more than two participants (reason
+     *                                       `NonPairwiseEvent`)
+     * @throws InvalidInputException When given fewer than two participants, of whom no event
+     *                               can be made
      */
     #[Override]
     public function generateEventForLeg(
@@ -168,9 +177,13 @@ final readonly class ShuffledLegStrategy implements LegStrategyInterface
         int $leg,
         int $round,
         SchedulingContext $context
-    ): ?Event {
-        if (count($participants) !== 2) {
-            return null; // Shuffled strategy only works with 2 participants
+    ): Event {
+        if (count($participants) > 2) {
+            throw PairwiseEvents::refusalOf($participants, $round, 'The shuffled leg strategy');
+        }
+
+        if (count($participants) < 2) {
+            throw new InvalidInputException('The shuffled leg strategy makes an event of a pairing of two participants, and was given ' . count($participants));
         }
 
         $roundObject = new Round($round);

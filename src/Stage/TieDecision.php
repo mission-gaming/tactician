@@ -93,7 +93,9 @@ final readonly class TieDecision
      * @param int $legsPerTie How many legs the tie is played over
      *
      * @return Participant|null The advancer, or null while there are fewer results than legs
-     * @throws InvalidConfigurationException When a completed tie is level and carries no decider
+     * @throws InvalidConfigurationException When a result's event has more than two participants
+     *                                       (reason `NonPairwiseEvent`): a tie is between two;
+     *                                       when a completed tie is level and carries no decider
      *                                       and no tie_winner decision (reason `UndecidedTie`);
      *                                       and, each with the reason `InvalidResult`, when a
      *                                       result has a winner outside the tie, whatever the
@@ -110,6 +112,8 @@ final readonly class TieDecision
         Participant $second,
         int $legsPerTie
     ): ?Participant {
+        PairwiseEvents::requireOfResults($legResults, 'A tie decision');
+
         $resolution = TieResolution::of($legResults, $first, $second, $legsPerTie);
 
         if ($resolution->readTieWinnerMetadata) {

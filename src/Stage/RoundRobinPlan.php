@@ -211,16 +211,22 @@ final readonly class RoundRobinPlan implements PairwisePlan
      * A pairing counts as played once one result names its two
      * participants, in either order. With two or more legs an empty list
      * therefore does not mean that every leg has been played: a pairing
-     * with one result of two is not reported. Results of events that do
-     * not have exactly 2 participants are ignored. The list is in field
-     * order (the first participant against each later one, then the
+     * with one result of two is not reported. A result whose event has
+     * more than two participants is refused, not left out: a round robin
+     * is of pairings, and through 1.x events are pairwise. The list is in
+     * field order (the first participant against each later one, then the
      * second, and so on).
      *
      * @param array<\MissionGaming\Tactician\DTO\Result> $results
      * @return array<string> Human-readable 'A vs B' descriptions
+     *
+     * @throws InvalidConfigurationException When a result's event has more than two participants
+     *                                       (reason `NonPairwiseEvent`)
      */
     public function findUnplayedPairings(array $results): array
     {
+        PairwiseEvents::requireOfResults($results, 'A round-robin plan');
+
         $playedPairings = [];
         foreach ($results as $result) {
             $eventParticipants = $result->getEvent()->getParticipants();
@@ -258,7 +264,7 @@ final readonly class RoundRobinPlan implements PairwisePlan
      * are not reported. The participants of an event are read in the
      * order it holds them, whatever keys its array was given.
      *
-     * @return array<string>
+     * @return list<PlanViolation>
      */
     #[Override]
     public function validateIntegrity(Schedule $schedule): array
@@ -279,11 +285,7 @@ final readonly class RoundRobinPlan implements PairwisePlan
         foreach ($schedule->getEvents() as $index => $event) {
             $eventParticipants = $event->getParticipants();
             if (count($eventParticipants) !== 2) {
-                $violations[] = sprintf(
-                    'Event %d has %d participants; round robin events must have exactly 2 participants.',
-                    $index + 1,
-                    count($eventParticipants)
-                );
+                $violations[] = PairwiseEvents::violation($index + 1, $event, 'round robin');
                 continue;
             }
 
@@ -291,14 +293,19 @@ final readonly class RoundRobinPlan implements PairwisePlan
             $secondId = $eventParticipants[1]->getId();
 
             if ($firstId === $secondId) {
-                $violations[] = sprintf('Event %d contains participant %s twice.', $index + 1, $firstId);
+                $violations[] = new PlanViolation(
+                    PlanViolationKind::ParticipantListedTwice,
+                    sprintf('Event %d contains participant %s twice.', $index + 1, $firstId),
+                    ['event' => $index + 1, 'participant' => $firstId]
+                );
                 continue;
             }
 
             if (!isset($participantLabels[$firstId]) || !isset($participantLabels[$secondId])) {
-                $violations[] = sprintf(
-                    'Event %d contains a participant that is not in the tournament.',
-                    $index + 1
+                $violations[] = new PlanViolation(
+                    PlanViolationKind::ParticipantNotInStage,
+                    sprintf('Event %d contains a participant that is not in the tournament.', $index + 1),
+                    ['event' => $index + 1]
                 );
                 continue;
             }
@@ -332,12 +339,16 @@ final readonly class RoundRobinPlan implements PairwisePlan
                 if ($actualCount !== $expectedCount) {
                     // Named in key order, as a pairing is everywhere else
                     [$firstId, $secondId] = PairKey::order([$id, $otherId]);
-                    $violations[] = sprintf(
-                        'Pairing %s vs %s appears %d time(s), expected %d.',
-                        $participantLabels[$firstId],
-                        $participantLabels[$secondId],
-                        $actualCount,
-                        $expectedCount
+                    $violations[] = new PlanViolation(
+                        PlanViolationKind::PairingCountMismatch,
+                        sprintf(
+                            'Pairing %s vs %s appears %d time(s), expected %d.',
+                            $participantLabels[$firstId],
+                            $participantLabels[$secondId],
+                            $actualCount,
+                            $expectedCount
+                        ),
+                        ['participants' => [$firstId, $secondId], 'actual' => $actualCount, 'expected' => $expectedCount]
                     );
                 }
             }

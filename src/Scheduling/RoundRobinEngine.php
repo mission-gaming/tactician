@@ -23,6 +23,7 @@ use MissionGaming\Tactician\Stage\FingerprintedEngine;
 use MissionGaming\Tactician\Stage\HistoryReadingEngine;
 use MissionGaming\Tactician\Stage\PairingReadiness;
 use MissionGaming\Tactician\Stage\PairKey;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 use MissionGaming\Tactician\Stage\RecordedRound;
 use MissionGaming\Tactician\Stage\RoundPairing;
 use MissionGaming\Tactician\Stage\RoundRobinPlan;
@@ -124,8 +125,8 @@ use Random\Randomizer;
  * marked as paired that way.
  *
  * Pairwise through 1.x, as the scheduler is: a state that holds an event of
- * other than two participants is refused by every call
- * (`RecordedRoundMismatch`), never read as if it were a pairing.
+ * more than two participants is refused by every call (`NonPairwiseEvent`),
+ * never read as if it were a pairing.
  *
  * @experimental
  */
@@ -427,8 +428,8 @@ final readonly class RoundRobinEngine implements StageEngineInterface, Fingerpri
      *
      * @throws InvalidConfigurationException When the state is stamped with another engine's
      *                                       fingerprint, or names a participant outside its entrant
-     *                                       list or holds an event of other than two participants
-     *                                       (`RecordedRoundMismatch`), and when the scheduler refuses
+     *                                       list (`RecordedRoundMismatch`) or holds an event of more
+     *                                       than two participants (`NonPairwiseEvent`), and when the scheduler refuses
      *                                       the entrants or the options (fewer than 2 entrants,
      *                                       `TooFewParticipants`), as every call of the engine does
      */
@@ -492,8 +493,8 @@ final readonly class RoundRobinEngine implements StageEngineInterface, Fingerpri
      *
      * @throws InvalidConfigurationException When the state is stamped with another engine's
      *                                       fingerprint, names a participant outside its entrant
-     *                                       list or holds an event of other than two participants
-     *                                       (`RecordedRoundMismatch`)
+     *                                       list (`RecordedRoundMismatch`) or holds an event of more
+     *                                       than two participants (`NonPairwiseEvent`)
      */
     #[Override]
     public function getStandings(StageState $state): Standings
@@ -679,8 +680,9 @@ final readonly class RoundRobinEngine implements StageEngineInterface, Fingerpri
      * kept (0.2.x) in which a participant has withdrawn, or stored data
      * whose first round names a participant who is no entrant, which
      * StageState::fromArray() reads as such a withdrawal (the verbs refuse a
-     * round that names one). It is refused, and so is a state
-     * with a recorded event that does not have two participants. A
+     * round that names one). It is refused (`RecordedRoundMismatch`),
+     * and so is a state with a recorded event of more than two participants
+     * (`NonPairwiseEvent`). A
      * participant named by an adjustment alone, who withdrew before the
      * draw, was drawn nowhere and is not refused: the table lists it after
      * the entrants (StageTable::entrantsThenOthers()).
@@ -723,22 +725,7 @@ final readonly class RoundRobinEngine implements StageEngineInterface, Fingerpri
 
         // A round robin pairs: an event of another size is refused, never
         // read as if it were a pairing (ADR 0003)
-        foreach ($state->getPlayedEvents() as $event) {
-            if (count($event->getParticipants()) !== 2) {
-                throw new InvalidConfigurationException(
-                    'A round-robin stage holds events of two participants; round ' . ($event->getRound()?->getNumber() ?? 0)
-                        . ' holds an event of ' . count($event->getParticipants()),
-                    [
-                        'round' => $event->getRound()?->getNumber(),
-                        'participants' => array_map(
-                            static fn(Participant $participant): string => $participant->getId(),
-                            $event->getParticipants()
-                        ),
-                    ],
-                    reason: InvalidConfigurationReason::RecordedRoundMismatch
-                );
-            }
-        }
+        PairwiseEvents::requireOfState($state, 'A round-robin engine');
 
         return $field;
     }

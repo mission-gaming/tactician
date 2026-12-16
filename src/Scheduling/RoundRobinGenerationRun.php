@@ -27,6 +27,7 @@ use MissionGaming\Tactician\RoleAssignment\RoleAssignmentInterface;
 use MissionGaming\Tactician\RoleAssignment\RoleFallback;
 use MissionGaming\Tactician\RoleAssignment\RoundParityRoleAssignment;
 use MissionGaming\Tactician\Stage\PairKey;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 use MissionGaming\Tactician\Stage\RoundRobinPlan;
 use MissionGaming\Tactician\Validation\ConstraintViolation;
 use MissionGaming\Tactician\Validation\ConstraintViolationCollector;
@@ -2007,6 +2008,11 @@ final class RoundRobinGenerationRun
                 }
 
                 if ($event !== null) {
+                    // A leg strategy of yours that answers with an event of
+                    // more participants is refused, as the library's own
+                    // strategies refuse to make one (ADR 0003)
+                    PairwiseEvents::require($event, 'The round-robin scheduler');
+
                     // Check constraints with full tournament context (all previous events)
                     if ($this->shouldAddEventWithFullConstraints($event, $context)) {
                         $legEvents[] = $event;

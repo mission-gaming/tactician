@@ -13,7 +13,9 @@ use MissionGaming\Tactician\DTO\Participant;
  * either as that index (position()) or as one of two labels, the first for
  * the first-named participant and the second for any other: `first` and
  * `second` (byPosition()), or `home` and `away` (the deprecated
- * homeAway(), which keeps the labels it always had). False for an event
+ * homeAway(), which keeps the labels it always had). Two labels are a
+ * reading of an event between two, and ConsecutiveRoleConstraint refuses
+ * an event of more than two participants before it asks. False for an event
  * that does not hold the participant.
  *
  * It is a class of its own, and not a closure, so that a constraint built
@@ -30,6 +32,16 @@ final readonly class PositionRole
      *                                           that of any other, or null for the index itself
      */
     public function __construct(private ?array $labels) {}
+
+    /**
+     * Whether the roles are two labels (byPosition() and the deprecated
+     * homeAway()): two roles, which are a reading of an event between two
+     * participants.
+     */
+    public function readsTwoRoles(): bool
+    {
+        return $this->labels !== null;
+    }
 
     public function __invoke(Event $event, Participant $participant): int|string|false
     {

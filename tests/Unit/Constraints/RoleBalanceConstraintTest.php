@@ -7,6 +7,7 @@ use MissionGaming\Tactician\Constraints\RoleBalanceConstraint;
 use MissionGaming\Tactician\DTO\Event;
 use MissionGaming\Tactician\DTO\Participant;
 use MissionGaming\Tactician\DTO\Round;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
 use MissionGaming\Tactician\Scheduling\RoundRobinOptions;
 use MissionGaming\Tactician\Scheduling\RoundRobinScheduler;
 
@@ -68,13 +69,16 @@ describe('RoleBalanceConstraint', function (): void {
         expect($constraint->isSatisfied($event, $context))->toBeFalse();
     });
 
-    it('ignores events with more than two participants', function (): void {
+    // Two roles are a reading of an event between two: a candidate of more
+    // is refused, not accepted unread (ADR 0003)
+    it('refuses events with more than two participants', function (): void {
         $context = roundRobinContext($this->participants, []);
         $constraint = RoleBalanceConstraint::byPosition(1);
 
         $event = new Event([$this->alice, $this->bob, $this->carol], new Round(1));
 
-        expect($constraint->isSatisfied($event, $context))->toBeTrue();
+        expect(fn() => $constraint->isSatisfied($event, $context))
+            ->toThrow(InvalidConfigurationException::class, 'A role balance constraint reads events of two participants');
     });
 
     it('exposes a descriptive name', function (): void {
@@ -132,15 +136,17 @@ describe('RoleBalanceConstraint', function (): void {
         // Limit 3 for even fields; the bye shifts one parity, so odd fields need 4
         ->with([[4, 3], [6, 3], [12, 3], [5, 4], [9, 4]]);
 
-    it('ignores non-pairwise events in the history', function (): void {
+    // An event of more than two participants in the history is refused
+    // too, not left out of the counts
+    it('refuses non-pairwise events in the history', function (): void {
         $constraint = new RoleBalanceConstraint(1);
         $context = roundRobinContext($this->participants, [
             new Event([$this->participants[0], $this->participants[1], $this->participants[2]], new Round(1)),
         ]);
 
-        expect($constraint->isSatisfied(
-            new Event([$this->participants[0], $this->participants[1]], new Round(2)),
+        expect(fn() => $constraint->isSatisfied(
+            new Event([$this->participants[0], $this->participants[3]], new Round(2)),
             $context
-        ))->toBeTrue();
+        ))->toThrow(InvalidConfigurationException::class, 'an event of round 1 holds 3');
     });
 });

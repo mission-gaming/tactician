@@ -19,6 +19,7 @@ use MissionGaming\Tactician\Stage\FingerprintedEngine;
 use MissionGaming\Tactician\Stage\FormatMetadataKey;
 use MissionGaming\Tactician\Stage\HistoryReadingEngine;
 use MissionGaming\Tactician\Stage\PairingReadiness;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 use MissionGaming\Tactician\Stage\RecordedRound;
 use MissionGaming\Tactician\Stage\RoundLabel;
 use MissionGaming\Tactician\Stage\RoundPairing;
@@ -103,6 +104,11 @@ use Override;
  * left at times nobody knows: it is void, nobody advances from it, the
  * table has nobody in its first tier, and the selector names nobody.
  *
+ * Pairwise through 1.x: every method that reads a state refuses one that
+ * holds an event of more than two participants, in a recorded round or as
+ * the event of a result (`NonPairwiseEvent`), never read as if it were a
+ * pairing.
+ *
  * @experimental
  *
  * @phpstan-import-type WalkedNode from BracketReading
@@ -184,6 +190,7 @@ final readonly class SingleEliminationEngine implements StageEngineInterface, Fi
     public function getPlan(StageState $state): EliminationPlan
     {
         $state->requireEngineFingerprint($this->getFingerprint());
+        PairwiseEvents::requireOfState($state, 'A single elimination engine');
 
         return new EliminationPlan(
             $state->getAllSeenParticipants(),
@@ -536,6 +543,7 @@ final readonly class SingleEliminationEngine implements StageEngineInterface, Fi
     private function resolveBracket(StageState $state, bool $capture = false): BracketReading
     {
         $state->requireEngineFingerprint($this->getFingerprint());
+        PairwiseEvents::requireOfState($state, 'A single elimination engine');
 
         $entrants = $state->getEntrants();
         $this->validateParticipants($entrants);

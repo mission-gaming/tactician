@@ -164,9 +164,10 @@ final readonly class MatchOutcomeSelector implements ProgressionSelector
      *
      * @return array<Participant>
      * @throws InvalidConfigurationException When the outcome carries no settled ties and: it has
-     *                                       no final round, as a pooled
-     *                                       outcome has none, or its final round holds an event of
-     *                                       more than two participants (`IncompatibleOutcome`); when a
+     *                                       no final round, as a pooled outcome has none
+     *                                       (`IncompatibleOutcome`), or its final round holds an
+     *                                       event of more than two participants
+     *                                       (`NonPairwiseEvent`); when a
      *                                       tie of the round lacks a result, or is level with no
      *                                       tie decision (`UndecidedTie`); when a tie decision or a
      *                                       leg's winner names a participant outside the tie, or a
@@ -201,16 +202,10 @@ final readonly class MatchOutcomeSelector implements ProgressionSelector
         }
 
         // A winner and a loser are a reading of two participants. An event
-        // of more is refused, never read as if it were a tie of its first two.
+        // of more is refused, never read as if it were a tie of its first two
+        // (ADR 0003).
         foreach ($finalRound->getEvents() as $event) {
-            if (count($event->getParticipants()) !== 2) {
-                throw new InvalidConfigurationException(
-                    'Match outcome selection reads events of two participants; the final round holds an event of '
-                        . count($event->getParticipants()),
-                    ['mode' => $this->mode, 'participants' => $this->participantIds($event)],
-                    reason: InvalidConfigurationReason::IncompatibleOutcome
-                );
-            }
+            PairwiseEvents::require($event, 'Match outcome selection');
         }
 
         $resultsByEvent = $this->indexResultsByEvent($outcome);

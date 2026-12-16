@@ -187,6 +187,9 @@ describe('every type in src/', function () use ($policy, $sourceFiles, $sourceTy
             'Stage\EngineFingerprint',
             'Stage\EventKey',
             'Stage\PairKey',
+            // New in 0.6.0 and never public: the one refusal of an event of
+            // more than two participants, shared by the pairwise components (#63)
+            'Stage\PairwiseEvents',
             'Stage\SelectionTies',
             // New in 0.6.0 and never public: the table of a stage, which
             // the engines and StageOutcome assemble through it (#266)

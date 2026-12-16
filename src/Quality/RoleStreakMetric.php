@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MissionGaming\Tactician\Quality;
 
 use MissionGaming\Tactician\DTO\Schedule;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 use Override;
 
 /**
@@ -14,8 +16,10 @@ use Override;
  *
  * Appearances are ordered by round; the measure is the mean over
  * appearing participants of (longest streak − 1), so perfect alternation
- * scores zero. Round-less and non-pairwise events carry no ordered role
- * reading and are skipped.
+ * scores zero. Round-less events carry no ordered role reading and are
+ * skipped. Two roles are a reading of an event between two: an event of
+ * more participants is refused, not left out (through 1.x events are
+ * pairwise).
  *
  * @experimental
  */
@@ -38,17 +42,24 @@ final readonly class RoleStreakMetric implements QualityMetric
      * A participant has one role per round: of two of its events in the
      * same round, the later in schedule order is the one read. 0.0 for a
      * schedule with no such event.
+     *
+     * @throws InvalidConfigurationException When an event of the schedule has more than two
+     *                                       participants (reason `NonPairwiseEvent`)
      */
     #[Override]
     public function measure(Schedule $schedule): float
     {
+        foreach ($schedule->getEvents() as $event) {
+            PairwiseEvents::require($event, 'The role streak metric');
+        }
+
         /** @var array<string, array<int, int>> $roles participant => round => role index */
         $roles = [];
         foreach ($schedule->getEventsByRound() as $round => $events) {
             foreach ($events as $event) {
                 $participants = $event->getParticipants();
                 if (count($participants) !== 2) {
-                    continue;
+                    continue; // Refused above
                 }
 
                 $roles[$participants[0]->getId()][$round] = 0;

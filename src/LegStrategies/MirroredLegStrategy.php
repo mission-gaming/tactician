@@ -7,7 +7,10 @@ namespace MissionGaming\Tactician\LegStrategies;
 use MissionGaming\Tactician\Constraints\ConstraintSet;
 use MissionGaming\Tactician\DTO\Event;
 use MissionGaming\Tactician\DTO\Round;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
+use MissionGaming\Tactician\Exceptions\InvalidInputException;
 use MissionGaming\Tactician\Scheduling\SchedulingContext;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 use Override;
 
 /**
@@ -72,7 +75,14 @@ final readonly class MirroredLegStrategy implements LegStrategyInterface
      * odd-numbered leg, reversed for an even-numbered one. Deterministic,
      * and the context is not read.
      *
-     * @return Event|null Null when not given exactly two participants
+     * Given more than two participants, it refuses them rather than make
+     * no event: a leg strategy decides the roles of a pairing, and through
+     * 1.x events are pairwise.
+     *
+     * @throws InvalidConfigurationException When given more than two participants (reason
+     *                                       `NonPairwiseEvent`)
+     * @throws InvalidInputException When given fewer than two participants, of whom no event
+     *                               can be made
      */
     #[Override]
     public function generateEventForLeg(
@@ -80,9 +90,13 @@ final readonly class MirroredLegStrategy implements LegStrategyInterface
         int $leg,
         int $round,
         SchedulingContext $context
-    ): ?Event {
-        if (count($participants) !== 2) {
-            return null; // Mirrored strategy only works with 2 participants
+    ): Event {
+        if (count($participants) > 2) {
+            throw PairwiseEvents::refusalOf($participants, $round, 'The mirrored leg strategy');
+        }
+
+        if (count($participants) < 2) {
+            throw new InvalidInputException('The mirrored leg strategy makes an event of a pairing of two participants, and was given ' . count($participants));
         }
 
         $roundObject = new Round($round);

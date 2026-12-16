@@ -50,6 +50,72 @@ heading **Output change (fix)**.
   `getParticipants()` or `toArray()['participants']` by those keys. To
   migrate, read by position (`getParticipants()[0]` is first-named), or
   keep the keys beside the event, for example in its metadata.
+- **Breaking: every pairwise component refuses an event of more than two
+  participants** (#63). Through 1.x the library generates, records, ranks
+  and repacks pairwise events only, and now says so wherever such an event
+  can be given to it (ADR 0003,
+  `docs/adr/0003-multi-participant-events-are-a-2-0-goal.md`;
+  events of more participants are a goal for 2.0, #95). `Event` still
+  accepts two or more participants, and so do the containers, the
+  timeline and the constraints that compare participants or their
+  metadata. Each component that reads two sides refuses such an event
+  through the channel its contract already had, with the new reason
+  `InvalidConfigurationReason::NonPairwiseEvent` (context: the event's
+  participant IDs under `participants`, its round under `round`), where
+  before it answered as if the event were pairwise or left it out without
+  saying so:
+  - `StandingsCalculator::calculate()` and `calculateWith()`, which gave the
+    winner a win and every other participant a loss;
+    `WinDrawLossRanking::rank()`, `BuchholzTiebreaker` and
+    `SonnebornBergerTiebreaker`, which read every other participant as an
+    opponent; `TieDecision::advancer()`; and
+    `RoundRobinPlan::findUnplayedPairings()`, which ignored such a result;
+  - the leg strategies' `generateEventForLeg()`, which returned no event
+    for more than two participants (its return type is now `Event`, not
+    `?Event`; given fewer than two, of whom no event can be made, it
+    throws an `InvalidInputException` where it returned no event), and the
+    round-robin scheduler, which now refuses such an event from a leg
+    strategy of the caller's where its integrity check failed the
+    schedule as incomplete;
+  - `RoleBalanceConstraint`, `ConsecutiveRoleConstraint::byPosition()`
+    (and the deprecated `homeAway()`) and the constraint that
+    `BalancedRoleAssignment::rule()` and
+    `BalancedWherePossibleRoleAssignment::rule()` return,
+    which accepted such a candidate and left such events out of the
+    history, or read everyone after the first-named as second
+    (`ConsecutiveRoleConstraint::position()` has a role per position and
+    still reads any event);
+  - `RoleBalanceMetric`, `RoleStreakMetric` and `PairingSpacingMetric`,
+    which skipped such an event (so through them `ScheduleScorer` and
+    `ScheduleOptimizer`);
+  - the Swiss engine, which read the state and paired from it, on every
+    method that reads a state; and the round-robin and elimination
+    engines and `MatchOutcomeSelector`, which refused already, with the
+    reason `RecordedRoundMismatch`, `InvalidResult` or
+    `IncompatibleOutcome` (an elimination engine also refused only an
+    event with a result, and now refuses one awaiting it, and in
+    `getPlan()`).
+  Golden output does not change: nothing the library generates has more
+  than two participants. Who is affected: code that records results of
+  events of three or more participants and ranks them with the library,
+  measures or constrains schedules that hold such events, or catches the
+  earlier reasons for such an event. To migrate, keep events of more
+  participants out of the library's pairwise components and rank them
+  with your own code until 2.0; catch `NonPairwiseEvent` where you caught
+  `RecordedRoundMismatch`, `InvalidResult` or `IncompatibleOutcome` for
+  one. The schedule quality design note recorded the skipping as settled,
+  and is corrected.
+- **Breaking: a plan's integrity violations are typed** (#63).
+  `StagePlan::validateIntegrity()` returns one `Stage\PlanViolation` per
+  finding, where it returned strings: a `Stage\PlanViolationKind` to branch
+  on (`getKind()`, among them `NonPairwiseEvent`), the values involved
+  (`getContext()`) and the sentence it returned before (`getMessage()`,
+  and its string). Who is affected: code that compares a violation with a
+  string strictly (`===`, `in_array(..., true)`, `assertSame`) or passes
+  one where a `string` type is declared. To migrate, branch on the kind,
+  or read the old text with `(string) $violation`; `echo`, `implode()` and
+  string interpolation read it as before. A plan of your own may still
+  return strings: the schedulers read every entry as its string.
 - The table of a stage is assembled in one internal type (#266).
   `Stage\StageTable` holds the list a table covers (the entrant list with
   a withdrawn entrant in its place for a bracket and a league, the active

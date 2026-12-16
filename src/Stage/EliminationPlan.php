@@ -233,7 +233,7 @@ final readonly class EliminationPlan implements StagePlan
      * results, so the number of events, the rounds and the path through
      * the bracket are not compared with anything.
      *
-     * @return array<string>
+     * @return list<PlanViolation>
      */
     #[Override]
     public function validateIntegrity(Schedule $schedule): array
@@ -243,19 +243,16 @@ final readonly class EliminationPlan implements StagePlan
         foreach ($schedule->getEvents() as $index => $event) {
             $eventParticipants = $event->getParticipants();
             if (count($eventParticipants) !== 2) {
-                $violations[] = sprintf(
-                    'Event %d has %d participants; elimination events must have exactly 2 participants.',
-                    $index + 1,
-                    count($eventParticipants)
-                );
+                $violations[] = PairwiseEvents::violation($index + 1, $event, 'elimination');
                 continue;
             }
 
             foreach ($eventParticipants as $participant) {
                 if (!isset($this->participantIds[$participant->getId()])) {
-                    $violations[] = sprintf(
-                        'Event %d contains a participant that is not in the tournament.',
-                        $index + 1
+                    $violations[] = new PlanViolation(
+                        PlanViolationKind::ParticipantNotInStage,
+                        sprintf('Event %d contains a participant that is not in the tournament.', $index + 1),
+                        ['event' => $index + 1]
                     );
                     break;
                 }

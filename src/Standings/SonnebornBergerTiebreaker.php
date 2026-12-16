@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MissionGaming\Tactician\Standings;
 
 use MissionGaming\Tactician\DTO\Participant;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 use Override;
 
 /**
@@ -74,6 +76,13 @@ final readonly class SonnebornBergerTiebreaker implements TiebreakerWithByeTreat
      * earned, byes included, under the other two. An opponent beaten twice
      * is counted twice. An event without a result adds nothing, and so
      * does an opponent that has no entry.
+     *
+     * An opponent is the other participant of an event between two: a
+     * result of the participant's whose event has more than two
+     * participants is refused (through 1.x events are pairwise).
+     *
+     * @throws InvalidConfigurationException When a result whose event the participant is in has
+     *                                       more than two participants (reason `NonPairwiseEvent`)
      */
     #[Override]
     public function calculate(Participant $participant, array $results, array $entries): float
@@ -85,6 +94,8 @@ final readonly class SonnebornBergerTiebreaker implements TiebreakerWithByeTreat
             if (!$event->hasParticipant($participant)) {
                 continue;
             }
+
+            PairwiseEvents::require($event, 'The Sonneborn-Berger tiebreaker');
 
             $factor = match (true) {
                 $result->isDraw() => 0.5,

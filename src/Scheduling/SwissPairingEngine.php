@@ -19,6 +19,7 @@ use MissionGaming\Tactician\Stage\FingerprintedEngine;
 use MissionGaming\Tactician\Stage\HistoryReadingEngine;
 use MissionGaming\Tactician\Stage\PairingReadiness;
 use MissionGaming\Tactician\Stage\PairKey;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 use MissionGaming\Tactician\Stage\RecordedRound;
 use MissionGaming\Tactician\Stage\RoundPairing;
 use MissionGaming\Tactician\Stage\StageEngineInterface;
@@ -131,6 +132,11 @@ use Random\Randomizer;
  * Constraints that reason about the tournament length (e.g.
  * SeedProtectionConstraint) need to know the planned number of rounds;
  * provide it via the plannedRounds constructor argument.
+ *
+ * Pairwise through 1.x: every method that reads a state refuses one that
+ * holds an event of more than two participants, in a recorded round or as
+ * the event of a result (`NonPairwiseEvent`), never read as if it were a
+ * pairing.
  *
  * @experimental
  */
@@ -263,6 +269,7 @@ final readonly class SwissPairingEngine implements StageEngineInterface, Fingerp
     public function getPlan(StageState $state): SwissPlan
     {
         $state->requireEngineFingerprint($this->getFingerprint());
+        PairwiseEvents::requireOfState($state, 'A Swiss engine');
 
         return new SwissPlan($state->getAllSeenParticipants(), $this->plannedRounds);
     }
@@ -308,6 +315,7 @@ final readonly class SwissPairingEngine implements StageEngineInterface, Fingerp
     public function pairNextRound(StageState $state): RoundPairing
     {
         $state->requireEngineFingerprint($this->getFingerprint());
+        PairwiseEvents::requireOfState($state, 'A Swiss engine');
         $this->validateParticipants(array_values($state->getParticipants()));
 
         $unresolved = $this->unresolvedEvents($state);
@@ -352,6 +360,7 @@ final readonly class SwissPairingEngine implements StageEngineInterface, Fingerp
     public function pairNextRoundOnIncompleteResults(StageState $state): RoundPairing
     {
         $state->requireEngineFingerprint($this->getFingerprint());
+        PairwiseEvents::requireOfState($state, 'A Swiss engine');
         $this->validateParticipants(array_values($state->getParticipants()));
 
         return $this->pair($state, $this->unresolvedEvents($state));
@@ -439,6 +448,7 @@ final readonly class SwissPairingEngine implements StageEngineInterface, Fingerp
     public function getRecordedRounds(StageState $state): array
     {
         $state->requireEngineFingerprint($this->getFingerprint());
+        PairwiseEvents::requireOfState($state, 'A Swiss engine');
 
         $unresolvedByRound = [];
         foreach ($this->unresolvedEvents($state) as $event) {
@@ -474,6 +484,7 @@ final readonly class SwissPairingEngine implements StageEngineInterface, Fingerp
     public function getStandings(StageState $state): Standings
     {
         $state->requireEngineFingerprint($this->getFingerprint());
+        PairwiseEvents::requireOfState($state, 'A Swiss engine');
 
         return $this->table($state);
     }
@@ -719,6 +730,7 @@ final readonly class SwissPairingEngine implements StageEngineInterface, Fingerp
     public function isComplete(StageState $state): bool
     {
         $state->requireEngineFingerprint($this->getFingerprint());
+        PairwiseEvents::requireOfState($state, 'A Swiss engine');
 
         if (count($state->getParticipants()) < 2) {
             return true;
