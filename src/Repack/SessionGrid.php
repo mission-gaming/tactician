@@ -27,7 +27,7 @@ use MissionGaming\Tactician\Timeline\ZonedTime;
  *
  * Time convention matches the timeline family: session starts are
  * declared in an explicit timezone, the slot interval is added in that
- * zone, and emitted kickoffs are UTC. Every session start is an instant
+ * zone, and emitted start times are UTC. Every session start is an instant
  * the caller states, so a 20:15 session is at 20:15 whatever daylight
  * saving does between sessions. Within a session, a slot interval written
  * in hours, minutes or seconds (`PT25M`, `PT1H`) is elapsed time: the
@@ -458,8 +458,8 @@ final readonly class SessionGrid
      * times in another form, and needs positions back. The repacker treats
      * the grid exactly as it treats an instant-based grid of the same
      * shape, so the same request gets the same (session, slot) for every
-     * event; the assignments carry no kickoff
-     * ({@see SlotAssignment::hasKickoff()}).
+     * event; the assignments carry no start time
+     * ({@see SlotAssignment::hasStartsAt()}).
      *
      * @param int $sessions How many sessions the grid has, from 1 to MAX_POSITIONS
      * @param int $slotsPerSession Default slot count for every session, from 1 to
@@ -961,7 +961,7 @@ final readonly class SessionGrid
     }
 
     /**
-     * The kickoff time of one slot, in UTC.
+     * The start time of one slot, in UTC.
      *
      * The session's start plus the slot interval once for each slot before
      * this one, added to the start as one step in the grid's declared

@@ -601,7 +601,7 @@ $demonstrations = [
             $matchDay = new DateTimeImmutable('2026-08-01', new DateTimeZone('UTC'))->modify('+' . (($round - 1) * 7) . ' days');
 
             foreach ($events as $event) {
-                $kickoff = $event->getKickoff();
+                $kickoff = $event->getStartsAt();
 
                 // 18:00 and 20:00 in London during summer time
                 expect($kickoff->format('Y-m-d'))->toBe($matchDay->format('Y-m-d'))
@@ -978,7 +978,7 @@ $demonstrations = [
             ->and($preview->getViolations())->toBe($preview->getLateStartViolations())
             ->and(exampleArray($results, 'Late starts in the second preview'))->toHaveCount(count($preview->getLateStartViolations()));
         foreach ($preview->getAssignments() as $assignment) {
-            expect($assignment->hasKickoff())->toBeFalse();
+            expect($assignment->hasStartsAt())->toBeFalse();
         }
         expect($results['Reading the second preview'])->toBe([
             'Clean' => $preview->isClean(),
@@ -1363,7 +1363,7 @@ $demonstrations = [
         foreach ($keeping->getAssignments() as $assignment) {
             $at = $was[$assignment->getEventId()];
             if ($at instanceof DateTimeImmutable) {
-                expect($assignment->getKickoff()->getTimestamp())->toBe($at->getTimestamp());
+                expect($assignment->getStartsAt()->getTimestamp())->toBe($at->getTimestamp());
             }
         }
 

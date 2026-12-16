@@ -46,7 +46,7 @@ use MissionGaming\Tactician\Scheduling\SchedulingContext;
  * three are taken only for a `ConstraintSet` that holds nothing but
  * `NoRepeatPairings`, `MinimumRestPeriodsConstraint`,
  * `RoleBalanceConstraint` and `SeedProtectionConstraint` objects and
- * `ConsecutiveRoleConstraint` objects built by `homeAway()` or
+ * `ConsecutiveRoleConstraint` objects built by `byPosition()` (or the deprecated `homeAway()`) or
  * `position()`, which run no code of the caller's and keep no state. Any
  * other set, one that holds a `CallableConstraint`, a `MetadataConstraint`,
  * a `ConsecutiveRoleConstraint` given a role extractor of your own or a

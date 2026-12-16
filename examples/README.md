@@ -51,7 +51,7 @@ with an error.
 | [12-performance-patterns.php](12-performance-patterns.php) | How a round robin grows with the field, and measured generation times |
 | [13-swiss-stage-engine.php](13-swiss-stage-engine.php) | A Swiss stage paired round by round from the results |
 | [14-groups-to-knockout.php](14-groups-to-knockout.php) | Pools, qualification and a single-elimination bracket composed together |
-| [15-timeline-assignment.php](15-timeline-assignment.php) | Kickoff times and resources for every event, under time rules |
+| [15-timeline-assignment.php](15-timeline-assignment.php) | Start times and resources for every event, under time rules |
 | [16-backtracking-generation.php](16-backtracking-generation.php) | Constraints the default generator cannot solve, solved by the opt-in search |
 | [17-schedule-optimization.php](17-schedule-optimization.php) | Scoring schedule quality and keeping the best of many samples |
 | [18-stateless-web-flow.php](18-stateless-web-flow.php) | A stage kept as JSON between stateless requests |

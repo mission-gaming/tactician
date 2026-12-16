@@ -189,7 +189,7 @@ describe('assign() compares the rounds the schedule holds', function (): void {
         // A schedule that ends with round 2 has no round 3 to run into
         $scheduled = $assigner->assign(roundsHeldSchedule(1, 2), $timeline);
         expect(array_map(
-            static fn($scheduledEvent): string => $scheduledEvent->getKickoff()->format('Y-m-d H:i'),
+            static fn($scheduledEvent): string => $scheduledEvent->getStartsAt()->format('Y-m-d H:i'),
             $scheduled->getScheduledEvents()
         ))->toBe(['2026-12-31 19:00', '2027-01-31 19:00']);
 
@@ -522,7 +522,7 @@ describe('No two rounds of an assigned schedule overlap', function (): void {
             // at the round's first slot, each after the one before it
             $kickoffs = [];
             foreach ($scheduled->getScheduledEvents() as $scheduledEvent) {
-                $kickoffs[(int) $scheduledEvent->getEvent()->getRound()?->getNumber()] = $scheduledEvent->getKickoff();
+                $kickoffs[(int) $scheduledEvent->getEvent()->getRound()?->getNumber()] = $scheduledEvent->getStartsAt();
             }
             Assert::assertSame($rounds, array_keys($kickoffs), (string) $described);
             $previous = null;

@@ -486,12 +486,12 @@ function singleChangeMutants(RepackOutcome $outcome): array
     $mutants = [];
 
     foreach ($assignments as $i => $a) {
-        $kickoff = $a->hasKickoff() ? $a->getKickoff() : null;
+        $kickoff = $a->hasStartsAt() ? $a->getStartsAt() : null;
         $changed = [
             'event id' => new SlotAssignment($a->getEventId() . '~', $a->getSession(), $a->getSlot(), $kickoff),
             'session' => new SlotAssignment($a->getEventId(), $a->getSession() + 1, $a->getSlot(), $kickoff),
             'slot' => new SlotAssignment($a->getEventId(), $a->getSession(), $a->getSlot() + 1, $kickoff),
-            'kickoff' => new SlotAssignment(
+            'start time' => new SlotAssignment(
                 $a->getEventId(),
                 $a->getSession(),
                 $a->getSlot(),
@@ -672,11 +672,11 @@ describe('Repacking onto a shape-only grid', function (): void {
         // The one difference: no kickoff, stated as none
         expect($timed->getAssignments())->not->toBe([]);
         foreach ($timed->getAssignments() as $assignment) {
-            expect($assignment->hasKickoff())->toBeTrue();
+            expect($assignment->hasStartsAt())->toBeTrue();
         }
         foreach ($shaped->getAssignments() as $assignment) {
-            expect($assignment->hasKickoff())->toBeFalse();
-            expect($assignment->toArray()['kickoff'])->toBeNull();
+            expect($assignment->hasStartsAt())->toBeFalse();
+            expect($assignment->toArray()['starts_at'])->toBeNull();
         }
         expect($shaped->fingerprint())->not->toBe($timed->fingerprint());
     })->with(range(1, 12));

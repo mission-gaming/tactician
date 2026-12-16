@@ -53,8 +53,8 @@ describe('TimelineAssigner', function (): void {
 
         // Round 2 kickoffs: a week after round 1, staggered 2h apart in
         // schedule order
-        expect($byRound[2][0]->getKickoff()->format('Y-m-d H:i'))->toBe('2026-08-08 19:00');
-        expect($byRound[2][1]->getKickoff()->format('Y-m-d H:i'))->toBe('2026-08-08 21:00');
+        expect($byRound[2][0]->getStartsAt()->format('Y-m-d H:i'))->toBe('2026-08-08 19:00');
+        expect($byRound[2][1]->getStartsAt()->format('Y-m-d H:i'))->toBe('2026-08-08 21:00');
     });
 
     it('assigns a truly round-aligned timeline for single-event rounds', function (): void {
@@ -67,7 +67,7 @@ describe('TimelineAssigner', function (): void {
         $scheduled = new TimelineAssigner()->assign($schedule, $timeline);
 
         expect($scheduled)->toHaveCount(1);
-        expect($scheduled->getScheduledEvents()[0]->getKickoff()->format('Y-m-d H:i'))
+        expect($scheduled->getScheduledEvents()[0]->getStartsAt()->format('Y-m-d H:i'))
             ->toBe('2026-08-01 19:00');
     });
 
@@ -84,7 +84,7 @@ describe('TimelineAssigner', function (): void {
         $second = new TimelineAssigner()->assign($schedule, $timeline);
 
         $kickoffs = fn(ScheduledSchedule $s) => array_map(
-            fn(ScheduledEvent $e) => $e->getKickoff()->format(DATE_ATOM),
+            fn(ScheduledEvent $e) => $e->getStartsAt()->format(DATE_ATOM),
             $s->getScheduledEvents()
         );
 
@@ -131,8 +131,8 @@ describe('TimelineAssigner', function (): void {
         $scheduledEvents = new TimelineAssigner()->assignRound($pairing, $timeline);
 
         expect($scheduledEvents)->toHaveCount(2);
-        expect($scheduledEvents[0]->getKickoff()->format('H:i'))->toBe('18:00');
-        expect($scheduledEvents[1]->getKickoff()->format('H:i'))->toBe('19:00');
+        expect($scheduledEvents[0]->getStartsAt()->format('H:i'))->toBe('18:00');
+        expect($scheduledEvents[1]->getStartsAt()->format('H:i'))->toBe('19:00');
         // Decoration, not mutation: the wrapped events are the pairing's own
         expect($scheduledEvents[0]->getEvent())->toBe($pairing->getEvents()[0]);
     });
@@ -221,7 +221,7 @@ describe('TimelineAssigner', function (): void {
 
         $scheduled = new TimelineAssigner()->assign($schedule, $timeline);
 
-        expect($scheduled->getScheduledEvents()[1]->getKickoff()->format('Y-m-d'))->toBe('2026-08-15');
+        expect($scheduled->getScheduledEvents()[1]->getStartsAt()->format('Y-m-d'))->toBe('2026-08-15');
     });
 });
 
@@ -245,7 +245,7 @@ describe('ScheduledSchedule', function (): void {
         $original = $scheduled->getScheduledEvents()[0];
         $restored = $rebuilt->getScheduledEvents()[0];
         expect($restored->getResource())->toBe('Centre Court');
-        expect($restored->getKickoff()->format(DATE_ATOM))->toBe($original->getKickoff()->format(DATE_ATOM));
+        expect($restored->getStartsAt()->format(DATE_ATOM))->toBe($original->getStartsAt()->format(DATE_ATOM));
         expect($restored->getEvent()->getRound()?->getNumber())
             ->toBe($original->getEvent()->getRound()?->getNumber());
         expect($restored->getEvent()->getParticipants()[0]->getId())
@@ -320,6 +320,47 @@ describe('ScheduledSchedule', function (): void {
         ]))->toThrow(InvalidArgumentException::class, 'non-empty');
     });
 
+    // A scheduled schedule nests scheduled events, which are written without
+    // a version of their own: each is read in the schedule's version, and
+    // an event that states a version is read in that one (ADR 0005)
+    it('reads each event in the version of the schedule unless the event states its own', function (): void {
+        $participants = [
+            ['id' => 'p1', 'label' => 'Alice', 'seed' => null, 'metadata' => []],
+            ['id' => 'p2', 'label' => 'Bob', 'seed' => null, 'metadata' => []],
+        ];
+        $event = ['participants' => ['p1', 'p2'], 'round' => ['number' => 1, 'metadata' => []], 'metadata' => []];
+        $startOf = static fn(array $data): string => ScheduledSchedule::fromArray($data)
+            ->getScheduledEvents()[0]->getStartsAt()->format(DATE_ATOM);
+        $schedule = static fn(?int $version, array $scheduledEvent): array => [
+            ...($version === null ? [] : ['format_version' => $version]),
+            'participants' => $participants,
+            'events' => [['event' => $event, 'resource' => null, ...$scheduledEvent]],
+        ];
+        $asKickoff = ['kickoff' => '2026-08-01T19:00:00Z'];
+        $asStartsAt = ['starts_at' => '2026-08-01T19:00:00Z'];
+
+        // In the schedule's version: unstated and 1 are kickoff, 2 starts_at
+        expect($startOf($schedule(null, $asKickoff)))->toBe('2026-08-01T19:00:00+00:00')
+            ->and($startOf($schedule(1, $asKickoff)))->toBe('2026-08-01T19:00:00+00:00')
+            ->and($startOf($schedule(2, $asStartsAt)))->toBe('2026-08-01T19:00:00+00:00')
+            // In a version the event states, whatever the schedule's
+            ->and($startOf($schedule(2, ['format_version' => 1, ...$asKickoff])))->toBe('2026-08-01T19:00:00+00:00')
+            ->and($startOf($schedule(null, ['format_version' => 2, ...$asStartsAt])))->toBe('2026-08-01T19:00:00+00:00');
+
+        // Each version refuses the key of the other, and an event refuses a
+        // version this release does not read
+        expect(fn() => ScheduledSchedule::fromArray($schedule(null, $asStartsAt)))
+            ->toThrow(InvalidArgumentException::class, "Unknown key in scheduled event data: 'starts_at'")
+            ->and(fn() => ScheduledSchedule::fromArray($schedule(2, $asKickoff)))
+            ->toThrow(InvalidArgumentException::class, "Unknown key in scheduled event data: 'kickoff'")
+            ->and(fn() => ScheduledSchedule::fromArray($schedule(2, ['format_version' => 1, ...$asStartsAt])))
+            ->toThrow(InvalidArgumentException::class, "Unknown key in scheduled event data: 'starts_at'")
+            ->and(fn() => ScheduledSchedule::fromArray($schedule(2, ['format_version' => 3, ...$asStartsAt])))
+            ->toThrow(InvalidArgumentException::class, 'scheduled event data')
+            ->and(fn() => ScheduledSchedule::fromArray($schedule(3, $asStartsAt)))
+            ->toThrow(InvalidArgumentException::class, 'scheduled schedule data');
+    });
+
     // The UTC invariant is enforced, not assumed: a zoned kickoff is
     // normalized on construction, so serialization's literal 'Z' suffix
     // is always truthful
@@ -329,9 +370,9 @@ describe('ScheduledSchedule', function (): void {
 
         $scheduledEvent = new ScheduledEvent(new Event([$a, $b], new Round(1)), $zoned);
 
-        expect($scheduledEvent->getKickoff()->getTimezone()->getName())->toBe('UTC');
-        expect($scheduledEvent->getKickoff()->format('H:i'))->toBe('18:00');
-        expect($scheduledEvent->toArray()['kickoff'])->toBe('2026-08-01T18:00:00Z');
+        expect($scheduledEvent->getStartsAt()->getTimezone()->getName())->toBe('UTC');
+        expect($scheduledEvent->getStartsAt()->format('H:i'))->toBe('18:00');
+        expect($scheduledEvent->toArray()['starts_at'])->toBe('2026-08-01T18:00:00Z');
     });
 
     it('hosts concurrent events per slot across named resources', function (): void {
@@ -349,7 +390,7 @@ describe('ScheduledSchedule', function (): void {
         $byRound = $scheduled->getEventsByRound();
         foreach ($byRound as $scheduledEvents) {
             // Same kickoff, distinct resources, in declared order
-            expect($scheduledEvents[0]->getKickoff())->toEqual($scheduledEvents[1]->getKickoff());
+            expect($scheduledEvents[0]->getStartsAt())->toEqual($scheduledEvents[1]->getStartsAt());
             expect($scheduledEvents[0]->getResource())->toBe('Pitch 1');
             expect($scheduledEvents[1]->getResource())->toBe('Pitch 2');
         }
@@ -370,7 +411,7 @@ describe('ScheduledSchedule', function (): void {
         $scheduled = new TimelineAssigner()->assign($schedule, $timeline);
         $round1 = $scheduled->getEventsByRound()[1];
 
-        expect(array_map(fn(ScheduledEvent $e) => [$e->getKickoff()->format('H:i'), $e->getResource()], $round1))
+        expect(array_map(fn(ScheduledEvent $e) => [$e->getStartsAt()->format('H:i'), $e->getResource()], $round1))
             ->toBe([
                 ['18:00', 'Pitch 1'],
                 ['18:00', 'Pitch 2'],

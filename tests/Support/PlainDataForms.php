@@ -93,7 +93,9 @@ final class PlainDataForms
     ];
 
     /**
-     * The forms that are read.
+     * The forms that are read. The sample of a form whose newest version is
+     * not 1 states that version under `format_version`, since an array
+     * without it is read as version 1 ({@see self::sampleOfVersion()}).
      *
      * @return array<string, array{
      *     class: class-string,
@@ -633,8 +635,8 @@ final class PlainDataForms
             'scheduled event' => [
                 'class' => ScheduledEvent::class,
                 'kind' => self::DATA,
-                'keys' => ['event', 'kickoff', 'resource'],
-                'sample' => ['event' => $event, 'kickoff' => '2026-08-01T18:00:00Z', 'resource' => 'Court 1'],
+                'keys' => ['event', 'starts_at', 'resource'],
+                'sample' => ['format_version' => 2, 'event' => $event, 'starts_at' => '2026-08-01T18:00:00Z', 'resource' => 'Court 1'],
                 'read' => static fn(array $data, array $registry): object => ScheduledEvent::fromArray(self::stringKeyed($data), $registry),
                 'generate' => self::scheduledEvent(...),
             ],
@@ -643,8 +645,9 @@ final class PlainDataForms
                 'kind' => self::DATA,
                 'keys' => ['participants', 'events', 'entrants'],
                 'sample' => [
+                    'format_version' => 2,
                     'participants' => $participants,
-                    'events' => [['event' => $event, 'kickoff' => '2026-08-01T18:00:00Z', 'resource' => null]],
+                    'events' => [['event' => $event, 'starts_at' => '2026-08-01T18:00:00Z', 'resource' => null]],
                     'entrants' => ['c', 'a', 'b'],
                 ],
                 'read' => static fn(array $data, array $registry): object => ScheduledSchedule::fromArray(self::stringKeyed($data)),
@@ -777,9 +780,82 @@ final class PlainDataForms
     public static function versionOf(string $name): int
     {
         return [
-            // 0.4.0: lone_participant_sessions among the metrics
-            'repack outcome' => 2,
+            // 0.4.0: lone_participant_sessions among the metrics; 0.6.0:
+            // starts_at for kickoff in each assignment
+            'repack outcome' => 3,
+            // 0.6.0: starts_at for kickoff
+            'slot assignment' => 2,
+            'scheduled event' => 2,
+            'scheduled schedule' => 2,
         ][$name] ?? 1;
+    }
+
+    /**
+     * The keys of a form that is read that were renamed after version 1,
+     * each from its name in version 1 to its name in the newest version:
+     * keys of the form or of the forms nested in it, never a key of the
+     * free-form metadata.
+     *
+     * @return array<string, string>
+     */
+    public static function keysRenamedSinceVersionOne(string $name): array
+    {
+        return in_array($name, ['scheduled event', 'scheduled schedule'], true)
+            ? ['kickoff' => 'starts_at']
+            : [];
+    }
+
+    /**
+     * The sample of a form that is read, as the given version of the form
+     * writes it, without `format_version`: the sample of the entry for the
+     * newest version, and the sample with its renamed keys given their
+     * version 1 names for version 1. A form whose keys have not changed has
+     * the one sample for every version.
+     *
+     * @return array<string, mixed>
+     */
+    public static function sampleOfVersion(string $name, int $version): array
+    {
+        $sample = self::all()[$name]['sample'];
+        unset($sample['format_version']);
+
+        return $version === 1 ? self::asVersionOne($name, $sample) : $sample;
+    }
+
+    /**
+     * An array a form wrote in its newest version, as version 1 of the form
+     * writes the same value: without `format_version`, and with every
+     * renamed key under its version 1 name (in the events of a scheduled
+     * schedule as in a scheduled event).
+     *
+     * @param array<array-key, mixed> $written
+     *
+     * @return array<string, mixed>
+     */
+    public static function asVersionOne(string $name, array $written): array
+    {
+        unset($written['format_version']);
+        $renamed = self::keysRenamedSinceVersionOne($name);
+
+        $rename = static function (array $record) use ($renamed): array {
+            $result = [];
+            foreach ($record as $key => $value) {
+                $earlierName = array_search($key, $renamed, true);
+                $result[$earlierName === false ? $key : $earlierName] = $value;
+            }
+
+            return $result;
+        };
+
+        if ($name === 'scheduled schedule' && is_array($written['events'] ?? null)) {
+            $written['events'] = array_map(static fn(mixed $event): mixed => is_array($event) ? $rename($event) : $event, $written['events']);
+
+            /** @var array<string, mixed> $written */
+            return $written;
+        }
+
+        /** @var array<string, mixed> */
+        return $rename($written);
     }
 
     /**

@@ -134,7 +134,7 @@ describe('ScheduleValidator', function (): void {
             $schedule = new Schedule([$event1]);
             $plan = fixedCountPlan(6);
 
-            $constraint = ConsecutiveRoleConstraint::homeAway(2);
+            $constraint = ConsecutiveRoleConstraint::byPosition(2);
             $violations->recordViolation(new ConstraintViolation(
                 $constraint,
                 $event2,
@@ -292,7 +292,7 @@ describe('ScheduleValidator', function (): void {
             $event2 = new Event([$participant2, $participant3]);
             $event3 = new Event([$participant1, $participant3]);
 
-            $consecutiveConstraint = ConsecutiveRoleConstraint::homeAway(2);
+            $consecutiveConstraint = ConsecutiveRoleConstraint::byPosition(2);
             $restConstraint = new MinimumRestPeriodsConstraint(3);
 
             $violation1 = new ConstraintViolation(
@@ -338,7 +338,7 @@ describe('ScheduleValidator', function (): void {
             expect($report)->toContain('Expected: 10 events');
             expect($report)->toContain('Generated: 6 events (4 missing)');
             expect($report)->toContain('Constraint violations:');
-            expect($report)->toContain('Home/Away consecutive limit (2): 2 violations in rounds [2,3]');
+            expect($report)->toContain('First/second consecutive limit (2): 2 violations in rounds [2,3]');
             expect($report)->toContain('Minimum Rest Periods (3 rounds): 1 violations in rounds [2]');
             expect($report)->toContain('Participant impact:');
             expect($report)->toContain('p1: 2 violations');
@@ -492,7 +492,7 @@ describe('ScheduleValidator', function (): void {
             $participant2 = new Participant('p2', 'Bob');
             $event1 = new Event([$participant1, $participant2]);
 
-            $constraint = ConsecutiveRoleConstraint::homeAway(2);
+            $constraint = ConsecutiveRoleConstraint::byPosition(2);
             $violation = new ConstraintViolation(
                 $constraint,
                 $event1,
@@ -724,7 +724,7 @@ describe('ScheduleValidator', function (): void {
             $participant2 = new Participant('p2', 'Bob');
             $event1 = new Event([$participant1, $participant2]);
 
-            $constraint = ConsecutiveRoleConstraint::homeAway(2);
+            $constraint = ConsecutiveRoleConstraint::byPosition(2);
             $violation = new ConstraintViolation(
                 $constraint,
                 $event1,
@@ -754,7 +754,7 @@ describe('ScheduleValidator', function (): void {
             $event2 = new Event([$participant2, $participant3]);
             $event3 = new Event([$participant1, $participant3]);
 
-            $consecutiveConstraint = ConsecutiveRoleConstraint::homeAway(1);
+            $consecutiveConstraint = ConsecutiveRoleConstraint::byPosition(1);
             $restConstraint = new MinimumRestPeriodsConstraint(2);
             $seedConstraint = new SeedProtectionConstraint(1, 0.3);
 

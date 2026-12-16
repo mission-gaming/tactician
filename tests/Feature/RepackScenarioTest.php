@@ -181,9 +181,9 @@ describe('Repack reference scenario', function (): void {
         // Kickoffs are UTC: August in Europe/London is BST, so the 20:15
         // wall-clock first slot emits as 19:15
         $first = $outcome->getAssignments()[0];
-        expect($first->getKickoff()->getTimezone()->getName())->toBe('UTC');
+        expect($first->getStartsAt()->getTimezone()->getName())->toBe('UTC');
         $slotZeroKickoffs = ['19:15', '19:40', '20:05', '20:30'];
-        expect(in_array($first->getKickoff()->format('H:i'), $slotZeroKickoffs, true))->toBeTrue();
+        expect(in_array($first->getStartsAt()->format('H:i'), $slotZeroKickoffs, true))->toBeTrue();
     });
 
     it('reports the mis-pinned variant as infeasible: CapacityExceeded naming Fallowmead, shortfall exactly 3', function (): void {

@@ -182,15 +182,19 @@ describe('every form as 0.2.3 wrote it', function (): void {
         };
 
         // In the newest version of its form, which is 1 for every form that
-        // has not changed since
+        // has not changed since, with a key renamed since under its new name
         $version = 1;
+        $stored = $case['stored'];
         foreach (PlainDataForms::all() as $form => $entry) {
             if ($entry['class'] === $read::class) {
                 $version = max($version, PlainDataForms::versionOf($form));
+                foreach (PlainDataForms::keysRenamedSinceVersionOne($form) as $from => $to) {
+                    $stored = str_replace('"' . $from . '":', '"' . $to . '":', $stored);
+                }
             }
         }
 
-        expect($written)->toBe('{"format_version":' . $version . ',' . substr($case['stored'], 1));
+        expect($written)->toBe('{"format_version":' . $version . ',' . substr($stored, 1));
     })->with(fn(): array => array_values(array_diff(array_keys(formsWrittenByZeroTwoThree()), array_keys(storedCasesNoLongerRead()))));
 
     it('is refused in the cases the changelogs of 0.3.0 and 0.4.0 state, and in no other', function (): void {

@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use MissionGaming\Tactician\Constraints\ConsecutiveRoleConstraint;
+use MissionGaming\Tactician\Constraints\ConstraintInterface;
+use MissionGaming\Tactician\Constraints\ConstraintSet;
+use MissionGaming\Tactician\Constraints\RoleBalanceConstraint;
 use MissionGaming\Tactician\DTO\Decider;
 use MissionGaming\Tactician\DTO\Event;
 use MissionGaming\Tactician\DTO\Participant;
@@ -10,8 +14,12 @@ use MissionGaming\Tactician\DTO\Round;
 use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
 use MissionGaming\Tactician\Exceptions\InvalidConfigurationReason;
 use MissionGaming\Tactician\Exceptions\SchedulingException;
+use MissionGaming\Tactician\Exceptions\UnavailableValueException;
+use MissionGaming\Tactician\Repack\SlotAssignment;
 use MissionGaming\Tactician\Scheduling\DoubleEliminationEngine;
 use MissionGaming\Tactician\Scheduling\EliminationOptions;
+use MissionGaming\Tactician\Scheduling\RoundRobinOptions;
+use MissionGaming\Tactician\Scheduling\RoundRobinScheduler;
 use MissionGaming\Tactician\Scheduling\SchedulingContext;
 use MissionGaming\Tactician\Scheduling\SingleEliminationEngine;
 use MissionGaming\Tactician\Stage\EliminationPlan;
@@ -25,6 +33,7 @@ use MissionGaming\Tactician\Tests\Support\DeprecatedCall;
 use MissionGaming\Tactician\Tests\Support\DeprecatedCallProbe;
 use MissionGaming\Tactician\Tests\Support\DocumentationSnippets;
 use MissionGaming\Tactician\Tests\Support\TieWinnerDeprecation;
+use MissionGaming\Tactician\Timeline\ScheduledEvent;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\AssertionFailedError;
 
@@ -60,26 +69,36 @@ $root = dirname(__DIR__, 2);
  * dates from. A method is written with its parentheses, a constant without.
  */
 const DEPRECATED_SINCE = [
+    'MissionGaming\Tactician\Constraints\ConsecutiveRoleConstraint::homeAway()' => '0.6.0',
+    'MissionGaming\Tactician\Constraints\RoleBalanceConstraint::homeAway()' => '0.6.0',
     'MissionGaming\Tactician\Diagnostics\SchedulingDiagnostics::identifyConstraintConflicts()' => '0.2.2',
     'MissionGaming\Tactician\Diagnostics\SchedulingDiagnostics::suggestConstraintAdjustments()' => '0.2.2',
     'MissionGaming\Tactician\Exceptions\SchedulingException::constraintViolation()' => '0.2.2',
     'MissionGaming\Tactician\Exceptions\SchedulingException::invalidParticipantCount()' => '0.2.2',
     'MissionGaming\Tactician\Exceptions\SchedulingException::invalidSchedule()' => '0.2.2',
+    'MissionGaming\Tactician\Repack\SlotAssignment::getKickoff()' => '0.6.0',
+    'MissionGaming\Tactician\Repack\SlotAssignment::hasKickoff()' => '0.6.0',
     'MissionGaming\Tactician\Scheduling\SchedulingContext::getTotalLegs()' => '0.2.2',
     'MissionGaming\Tactician\Stage\TieDecision::TIE_WINNER_KEY' => '0.3.0',
+    'MissionGaming\Tactician\Timeline\ScheduledEvent::getKickoff()' => '0.6.0',
     'MissionGaming\Tactician\Validation\ScheduleValidator::generateConstraintSuggestions()' => '0.2.2',
     'MissionGaming\Tactician\Validation\ScheduleValidator::generateDiagnosticReport()' => '0.2.2',
 ];
 
 /** Every deprecated symbol of the library. */
 const DEPRECATED_SYMBOLS = [
+    'MissionGaming\Tactician\Constraints\ConsecutiveRoleConstraint::homeAway()',
+    'MissionGaming\Tactician\Constraints\RoleBalanceConstraint::homeAway()',
     'MissionGaming\Tactician\Diagnostics\SchedulingDiagnostics::identifyConstraintConflicts()',
     'MissionGaming\Tactician\Diagnostics\SchedulingDiagnostics::suggestConstraintAdjustments()',
     'MissionGaming\Tactician\Exceptions\SchedulingException::constraintViolation()',
     'MissionGaming\Tactician\Exceptions\SchedulingException::invalidParticipantCount()',
     'MissionGaming\Tactician\Exceptions\SchedulingException::invalidSchedule()',
+    'MissionGaming\Tactician\Repack\SlotAssignment::getKickoff()',
+    'MissionGaming\Tactician\Repack\SlotAssignment::hasKickoff()',
     'MissionGaming\Tactician\Scheduling\SchedulingContext::getTotalLegs()',
     'MissionGaming\Tactician\Stage\TieDecision::TIE_WINNER_KEY',
+    'MissionGaming\Tactician\Timeline\ScheduledEvent::getKickoff()',
     'MissionGaming\Tactician\Validation\ScheduleValidator::generateConstraintSuggestions()',
     'MissionGaming\Tactician\Validation\ScheduleValidator::generateDiagnosticReport()',
 ];
@@ -556,6 +575,83 @@ describe('SchedulingContext::getTotalLegs()', function (): void {
         expect($context->getPlan()->getLegs())->toBeNull()
             ->and(DeprecatedCall::to($context, 'getTotalLegs'))->toBe(1);
     })->with(['swiss', 'single-elimination', 'double-elimination']);
+});
+
+// The names of 0.6.0 (issue #102): a start time is no kickoff, and the two
+// positions of an event are not home and away. The deprecated methods keep
+// what they did, and answer as their replacements do.
+describe('the start-time getters deprecated in 0.6.0', function (): void {
+    it('answer as getStartsAt() and hasStartsAt() do', function (): void {
+        $startsAt = new DateTimeImmutable('2026-08-12 20:15:00', new DateTimeZone('Europe/London'));
+        $event = new ScheduledEvent(new Event([new Participant('a', 'A'), new Participant('b', 'B')], new Round(1)), $startsAt);
+        $placed = new SlotAssignment('e1', 0, 1, $startsAt);
+        $shapeOnly = new SlotAssignment('e2', 0, 1, null);
+
+        expect(DeprecatedCall::to($event, 'getKickoff'))->toBe($event->getStartsAt())
+            ->and(DeprecatedCall::to($placed, 'getKickoff'))->toBe($placed->getStartsAt())
+            ->and(DeprecatedCall::to($placed, 'hasKickoff'))->toBeTrue()
+            ->and(DeprecatedCall::to($shapeOnly, 'hasKickoff'))->toBeFalse()
+            ->and(fn(): mixed => DeprecatedCall::to($shapeOnly, 'getKickoff'))->toThrow(
+                UnavailableValueException::class,
+                'The assignment of event "e2" has no start time: its grid is shape-only. Check hasStartsAt() before asking for one.'
+            );
+    });
+
+    // The constructor parameter keeps its name until 1.0.0, so that a call
+    // with named arguments still works
+    it('leave the constructors taking the start time under its earlier name', function (): void {
+        $startsAt = new DateTimeImmutable('2026-08-12 19:15:00', new DateTimeZone('UTC'));
+
+        expect(new ScheduledEvent(new Event([new Participant('a', 'A'), new Participant('b', 'B')]), kickoff: $startsAt)->getStartsAt())->toEqual($startsAt)
+            ->and(new SlotAssignment('e1', 0, 0, kickoff: $startsAt)->getStartsAt())->toBe($startsAt);
+    });
+});
+
+describe('the homeAway() presets deprecated in 0.6.0', function (): void {
+    /**
+     * The roles a constraint's own role extractor gives the first-named and
+     * the second-named participant of an event.
+     *
+     * @return list<mixed>
+     */
+    $rolesOf = static function (ConsecutiveRoleConstraint $constraint): array {
+        $alice = new Participant('a', 'Alice');
+        $bob = new Participant('b', 'Bob');
+        $event = new Event([$alice, $bob], new Round(1));
+        $extractor = (fn(): mixed => $this->roleExtractor)->call($constraint);
+        assert(is_callable($extractor));
+
+        return [$extractor($event, $alice), $extractor($event, $bob)];
+    };
+
+    it('keep the names and the roles they had, which byPosition() states in its own words', function () use ($rolesOf): void {
+        $streak = DeprecatedCall::to(ConsecutiveRoleConstraint::class, 'homeAway', 2);
+        $balance = DeprecatedCall::to(RoleBalanceConstraint::class, 'homeAway', 3);
+        assert($streak instanceof ConsecutiveRoleConstraint && $balance instanceof RoleBalanceConstraint);
+
+        expect($streak->getName())->toBe('Home/Away consecutive limit (2)')
+            ->and($rolesOf($streak))->toBe(['home', 'away'])
+            ->and($streak->extractsRolesByPosition())->toBeTrue()
+            ->and($balance->getName())->toBe('Home/Away balance limit (3)')
+            ->and(ConsecutiveRoleConstraint::byPosition(2)->getName())->toBe('First/second consecutive limit (2)')
+            ->and($rolesOf(ConsecutiveRoleConstraint::byPosition(2)))->toBe(['first', 'second'])
+            ->and(ConsecutiveRoleConstraint::byPosition(2)->extractsRolesByPosition())->toBeTrue()
+            ->and(RoleBalanceConstraint::byPosition(3)->getName())->toBe('First/second balance limit (3)');
+    });
+
+    it('build the schedule byPosition() builds', function (string $preset): void {
+        $field = array_map(static fn(int $n): Participant => new Participant("p{$n}", "P{$n}"), range(1, 8));
+        [$deprecated, $replacement] = $preset === 'streak'
+            ? [DeprecatedCall::to(ConsecutiveRoleConstraint::class, 'homeAway', 2), ConsecutiveRoleConstraint::byPosition(2)]
+            : [DeprecatedCall::to(RoleBalanceConstraint::class, 'homeAway', 2), RoleBalanceConstraint::byPosition(2)];
+        assert($deprecated instanceof ConstraintInterface);
+        $schedule = static fn(ConstraintInterface $limit): array => array_map(
+            static fn(Event $event): array => [$event->getRound()?->getNumber(), ...array_map(static fn(Participant $p): string => $p->getId(), $event->getParticipants())],
+            new RoundRobinScheduler(new ConstraintSet([$limit]))->schedule($field, new RoundRobinOptions(legs: 2))->getEvents()
+        );
+
+        expect($schedule($deprecated))->toBe($schedule($replacement));
+    })->with(['streak', 'balance']);
 });
 
 describe('the replacement the usage guide gives for a SchedulingException factory', function () use ($root): void {

@@ -17,7 +17,7 @@ use MissionGaming\Tactician\Serialization\PlainData;
  * The declarative slot model a stage's rounds map onto.
  *
  * Round-aligned assignment ("everyone plays round N at time T") is the
- * one-slot-per-round case; staggered kickoffs are the same model with
+ * one-slot-per-round case; staggered start times are the same model with
  * more slots. One definition per stage — a group stage playing weekly
  * slots and a finals weekend are two definitions, not one.
  *
@@ -30,7 +30,7 @@ use MissionGaming\Tactician\Serialization\PlainData;
  *
  * Its date part (years, months, weeks, days: `P7D`, `P1D`, `P1M`) is
  * calendar arithmetic and keeps the local time of day: a weekly 19:00
- * kickoff written as `P7D` stays 19:00 across a daylight-saving change.
+ * start time written as `P7D` stays 19:00 across a daylight-saving change.
  * Years and months keep the start's day of the month, and a month too short
  * for that day gives its last day: `P1M` from 31 January is 28 (or 29)
  * February, 31 March, 30 April; from 30 January it is the end of February
@@ -43,10 +43,10 @@ use MissionGaming\Tactician\Serialization\PlainData;
  * second where it does not.
  *
  * An interval's time part (hours, minutes, seconds: `PT168H`, `PT24H`) is
- * elapsed time: a weekly kickoff written as `PT168H` is 168 hours later,
+ * elapsed time: a weekly start time written as `PT168H` is 168 hours later,
  * which is 20:00 local after the clocks go forward and 18:00 after they go
  * back. A start in a fixed-offset timezone (`+01:00`) has no such change
- * and the two forms agree. Assigned kickoffs are emitted in UTC
+ * and the two forms agree. Assigned start times are emitted in UTC
  * (timezone-explicit in, UTC-normalized out).
  *
  * All of this is said of an interval built from an ISO 8601 duration
@@ -77,7 +77,7 @@ use MissionGaming\Tactician\Serialization\PlainData;
 final readonly class TimelineDefinition
 {
     /**
-     * The most slots a round can have. 10,000 are a kickoff every minute,
+     * The most slots a round can have. 10,000 are a start time every minute,
      * day and night, for a week, which no competition plays as one round;
      * a definition with more is refused when it is built (reason
      * `ValueOutOfRange`). The limit is what bounds the time a definition
@@ -111,7 +111,7 @@ final readonly class TimelineDefinition
      * @param DateInterval $roundInterval Time between one round's first slot and the next's
      *                                    (see the class description for date parts and time
      *                                    parts across a daylight-saving change)
-     * @param int $slotsPerRound How many kickoff slots each round has (1 = round-aligned),
+     * @param int $slotsPerRound How many slots each round has (1 = round-aligned),
      *                           from 1 to MAX_SLOTS_PER_ROUND
      * @param DateInterval|null $slotInterval Time between a round's slots; required when slotsPerRound > 1
      * @param array<string> $resources Named resources hosting concurrent events per slot
@@ -383,7 +383,7 @@ final readonly class TimelineDefinition
     }
 
     /**
-     * How many kickoff slots each round has; at least 1.
+     * How many slots each round has; at least 1.
      */
     public function getSlotsPerRound(): int
     {
@@ -445,7 +445,7 @@ final readonly class TimelineDefinition
     }
 
     /**
-     * The kickoff time of one slot, in UTC.
+     * The start time of one slot, in UTC.
      *
      * Round numbers are absolute offsets: round N lands at
      * start + (N−1) round intervals whether or not earlier rounds exist,
@@ -457,7 +457,7 @@ final readonly class TimelineDefinition
      * short month or a skipped local time moves the one slot it falls on
      * and no later one. An interval's date part keeps the local time of
      * day across a daylight-saving change (`P7D`: a weekly 19:00 stays
-     * 19:00) and its time part is elapsed time (`PT168H`: the same kickoff
+     * 19:00) and its time part is elapsed time (`PT168H`: the same start time
      * moves by the hour the clocks moved); see the class description.
      *
      * @param int $round 1-based round number

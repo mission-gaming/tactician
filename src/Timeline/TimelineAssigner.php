@@ -17,12 +17,12 @@ use MissionGaming\Tactician\Stage\RoundPairing;
  * The assigner owns the mechanism only: given the round-grouped view and
  * a declarative slot model, produce timestamped events. Round-aligned
  * assignment is the one-slot case, staggering the many-slot case — one
- * mechanism, no parallel scheduler for staggered kickoffs.
+ * mechanism, no parallel scheduler for staggered start times.
  *
  * Filling is deterministic with declared ordering: a round's events fill
  * its slots in schedule order against slot time order, and within a slot
  * the timeline's resources in declared order, so the same schedule and
- * timeline always produce the same kickoffs. A slot is filled to its
+ * timeline always produce the same start times. A slot is filled to its
  * capacity before the next one is used. Validation is loud: rounds with
  * more events than the timeline can hold (slots per round times capacity
  * per slot), and schedules carrying round-less events (which the
@@ -30,7 +30,7 @@ use MissionGaming\Tactician\Stage\RoundPairing;
  *
  * A round whose slots are not at rising times, all of them before the
  * first slot of the next round that is played, fails too: two slots would
- * be one kickoff, or the next round would start, on the same resources and
+ * be one start time, or the next round would start, on the same resources and
  * with the same participants, while this one is still being played. The
  * definition checks its first two rounds when it is built, and the
  * assigner the rounds it assigns, because the length of a month or a clock
@@ -92,7 +92,7 @@ final readonly class TimelineAssigner
     }
 
     /**
-     * Assign kickoff times to every event of a complete schedule.
+     * Assign start times to every event of a complete schedule.
      *
      * The result holds one scheduled event for each event of the schedule,
      * rounds ascending and each round's events in schedule order. The round
@@ -174,7 +174,7 @@ final readonly class TimelineAssigner
     }
 
     /**
-     * Assign kickoff times to one round of a results-driven stage.
+     * Assign start times to one round of a results-driven stage.
      *
      * The engine bridge: pair the round, assign its times, play it,
      * record it — the timeline definition stays the same object across
@@ -447,8 +447,8 @@ final readonly class TimelineAssigner
         $sentences = [];
 
         foreach ($scheduledEvents as $scheduledEvent) {
-            $kickoff = $scheduledEvent->getKickoff();
-            $instant = $kickoff->format('U.u');
+            $startsAt = $scheduledEvent->getStartsAt();
+            $instant = $startsAt->format('U.u');
 
             $seenInEvent = [];
             foreach ($scheduledEvent->getEvent()->getParticipants() as $participant) {
@@ -470,7 +470,7 @@ final readonly class TimelineAssigner
 
                 $doubleBookings[$instant . ' ' . $id] = [
                     'participant' => $id,
-                    'kickoff' => $kickoff->format(DATE_ATOM),
+                    'kickoff' => $startsAt->format(DATE_ATOM),
                     'events' => [$this->describeEvent($first, false), $this->describeEvent($scheduledEvent, false)],
                 ];
                 $sentences[] = sprintf(
@@ -478,7 +478,7 @@ final readonly class TimelineAssigner
                     $participant->getLabel(),
                     $this->describeEvent($first, true),
                     $this->describeEvent($scheduledEvent, true),
-                    $kickoff->format('Y-m-d H:i:s')
+                    $startsAt->format('Y-m-d H:i:s')
                 );
             }
         }

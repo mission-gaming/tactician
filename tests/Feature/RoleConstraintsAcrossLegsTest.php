@@ -160,11 +160,11 @@ function roleSweepRules(int $roundsPerLeg, int $legs): array
 
     return [
         'streak 1' => [
-            ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(1))->build(),
+            ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(1))->build(),
             RoleScheduleOracle::streakRule(1),
         ],
         'streak 2' => [
-            ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(2))->build(),
+            ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(2))->build(),
             RoleScheduleOracle::streakRule(2),
         ],
         'streak 3' => [
@@ -172,21 +172,21 @@ function roleSweepRules(int $roundsPerLeg, int $legs): array
             RoleScheduleOracle::streakRule(3),
         ],
         'balance 1' => [
-            ConstraintSet::create()->add(RoleBalanceConstraint::homeAway(1))->build(),
+            ConstraintSet::create()->add(RoleBalanceConstraint::byPosition(1))->build(),
             RoleScheduleOracle::balanceRule(1),
         ],
         'balance 2' => [
-            ConstraintSet::create()->add(RoleBalanceConstraint::homeAway(2))->build(),
+            ConstraintSet::create()->add(RoleBalanceConstraint::byPosition(2))->build(),
             RoleScheduleOracle::balanceRule(2),
         ],
         'balance 3' => [
-            ConstraintSet::create()->add(RoleBalanceConstraint::homeAway(3))->build(),
+            ConstraintSet::create()->add(RoleBalanceConstraint::byPosition(3))->build(),
             RoleScheduleOracle::balanceRule(3),
         ],
         'streak 2 and balance 2' => [
             ConstraintSet::create()
-                ->add(ConsecutiveRoleConstraint::homeAway(2))
-                ->add(RoleBalanceConstraint::homeAway(2))
+                ->add(ConsecutiveRoleConstraint::byPosition(2))
+                ->add(RoleBalanceConstraint::byPosition(2))
                 ->build(),
             RoleScheduleOracle::every(RoleScheduleOracle::streakRule(2), RoleScheduleOracle::balanceRule(2)),
         ],
@@ -210,7 +210,7 @@ function roleSweepRules(int $roundsPerLeg, int $legs): array
         ],
         'streak 2 and p1 first-named against p2 after leg 1' => [
             ConstraintSet::create()
-                ->add(ConsecutiveRoleConstraint::homeAway(2))
+                ->add(ConsecutiveRoleConstraint::byPosition(2))
                 ->custom($pinned, 'Pinned role')
                 ->build(),
             RoleScheduleOracle::every(
@@ -653,7 +653,7 @@ describe('roles over several legs of a larger field', function (): void {
     // default keep this limit over two repeated legs as they are.)
     it('repeats a first leg whose roles the search chose', function (int $size, bool $keepsTheCircleLayout): void {
         $field = roleSweepField($size);
-        $constraints = ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(2))->build();
+        $constraints = ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(2))->build();
         $options = static fn(bool $backtracking): RoundRobinOptions => new RoundRobinOptions(
             2,
             new RepeatedLegStrategy(),
@@ -694,7 +694,7 @@ describe('roles over several legs of a larger field', function (): void {
     ): void {
         $field = roleSweepField($size);
         $roundsPerLeg = $size % 2 === 0 ? $size - 1 : $size;
-        $constraints = ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway($limit))->build();
+        $constraints = ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition($limit))->build();
         $options = new RoundRobinOptions($legs);
 
         $unconstrained = new RoundRobinScheduler()->schedule($field, $options);
@@ -722,7 +722,7 @@ describe('roles over several legs of a larger field', function (): void {
 
     it('shuffles the later legs of a league within a limit of two in a row', function (int $size, int $legs): void {
         $field = roleSweepField($size);
-        $constraints = ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(2))->build();
+        $constraints = ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(2))->build();
         $unconstrained = new RoundRobinScheduler()->schedule($field, new RoundRobinOptions($legs, new ShuffledLegStrategy(seed: 7)));
 
         $schedule = new RoundRobinScheduler($constraints)->schedule($field, new RoundRobinOptions($legs, new ShuffledLegStrategy(seed: 7)));
@@ -1214,7 +1214,7 @@ describe('the default, balanced where possible', function (): void {
     // The case the review of the default found. A limit of two events in a
     // row in the same role, over two mirrored legs, written as a closure:
     // the caller's own constraint, which does what
-    // ConsecutiveRoleConstraint::homeAway(2) does. The roles of round parity
+    // ConsecutiveRoleConstraint::byPosition(2) does. The roles of round parity
     // keep it in every field of even size from six up, so these leagues
     // completed up to 0.2.x. The balanced roles break it where the two legs
     // meet, and the search for other balanced roles cannot know what a
@@ -1256,7 +1256,7 @@ describe('the default, balanced where possible', function (): void {
     it('completes a league under a limit written as a closure with the roles of round parity, marked, within the bound of a search with a schedule in hand', function (int $size): void {
         $field = roleSweepField($size);
         $asked = 0;
-        $limit = ConsecutiveRoleConstraint::homeAway(2);
+        $limit = ConsecutiveRoleConstraint::byPosition(2);
         $asAClosure = ConstraintSet::create()->custom(
             static function (Event $event, SchedulingContext $context) use ($limit, &$asked): bool {
                 ++$asked;
@@ -1314,7 +1314,7 @@ describe('the default, balanced where possible', function (): void {
     // an empty context, completes the league too.
     it('asks a constraint about an event of a later leg only with the first leg before it', function (int $size, ?RoleFallback $reason): void {
         $field = roleSweepField($size);
-        $limit = ConsecutiveRoleConstraint::homeAway(2);
+        $limit = ConsecutiveRoleConstraint::byPosition(2);
         $askedWithoutTheFirstMeeting = 0;
         $constraints = ConstraintSet::create()->custom(
             static function (Event $event, SchedulingContext $context) use ($limit, &$askedWithoutTheFirstMeeting): bool {
@@ -1415,11 +1415,11 @@ describe('the default, balanced where possible', function (): void {
         expect(roleSweepWithoutTheMark($schedule))->toBe($underRoundParity->toArray());
     })->with([
         'a closure' => [static fn(): ConstraintSet => ConstraintSet::create()->custom(
-            static fn(Event $event, SchedulingContext $context): bool => ConsecutiveRoleConstraint::homeAway(2)->isSatisfied($event, $context),
+            static fn(Event $event, SchedulingContext $context): bool => ConsecutiveRoleConstraint::byPosition(2)->isSatisfied($event, $context),
             'Two in a row, as a closure'
         )->build()],
         'a class of the caller\'s' => [static fn(): ConstraintSet => ConstraintSet::create()
-            ->add(new RoleSweepLimitOfTheCallers(ConsecutiveRoleConstraint::homeAway(2)))
+            ->add(new RoleSweepLimitOfTheCallers(ConsecutiveRoleConstraint::byPosition(2)))
             ->build()],
     ])->with([
         'eight participants: balanced' => [8, null],
@@ -1443,7 +1443,7 @@ describe('the default, balanced where possible', function (): void {
             $field[] = new Participant("p{$number}", "P{$number}", null, ['club' => $number]);
         }
         $constraints = ConstraintSet::create()
-            ->add(ConsecutiveRoleConstraint::homeAway(2))
+            ->add(ConsecutiveRoleConstraint::byPosition(2))
             ->add(MetadataConstraint::requireDifferentValues('club'))
             ->build();
         $outcome = static fn(?RoleAssignmentInterface $roleAssignment): Schedule => new RoundRobinScheduler($constraints)
@@ -1472,7 +1472,7 @@ describe('the default, balanced where possible', function (): void {
     // balanced roles and nothing else: the same league is refused, as it
     // was, and the failure says that a bound stopped the search.
     it('still refuses that league under the balanced role assignment, named', function (): void {
-        $limit = ConsecutiveRoleConstraint::homeAway(2);
+        $limit = ConsecutiveRoleConstraint::byPosition(2);
         $asAClosure = ConstraintSet::create()->custom(
             static fn(Event $event, SchedulingContext $context): bool => $limit->isSatisfied($event, $context),
             'Two in a row, as a closure'
@@ -2151,7 +2151,7 @@ describe('the default, balanced where possible', function (): void {
     })->with([
         'balanced roles that a search with a schedule in hand found' => [
             static fn(): ConstraintSet => ConstraintSet::create()->custom(
-                static fn(Event $event, SchedulingContext $context): bool => ConsecutiveRoleConstraint::homeAway(2)->isSatisfied($event, $context),
+                static fn(Event $event, SchedulingContext $context): bool => ConsecutiveRoleConstraint::byPosition(2)->isSatisfied($event, $context),
                 'Two in a row, as a closure'
             )->build(),
             8,
@@ -2162,7 +2162,7 @@ describe('the default, balanced where possible', function (): void {
         ],
         'a fall-back where that search spent its events' => [
             static fn(): ConstraintSet => ConstraintSet::create()->custom(
-                static fn(Event $event, SchedulingContext $context): bool => ConsecutiveRoleConstraint::homeAway(2)->isSatisfied($event, $context),
+                static fn(Event $event, SchedulingContext $context): bool => ConsecutiveRoleConstraint::byPosition(2)->isSatisfied($event, $context),
                 'Two in a row, as a closure'
             )->build(),
             12,
@@ -2171,7 +2171,7 @@ describe('the default, balanced where possible', function (): void {
             static fn(RoundRobinScheduler $scheduler, RoundRobinOptions $options): Schedule => $scheduler->schedule(roleSweepField(4), $options),
         ],
         'balanced roles that a search found' => [
-            static fn(): ConstraintSet => ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(2))->build(),
+            static fn(): ConstraintSet => ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(2))->build(),
             8,
             static fn(): RoundRobinOptions => new RoundRobinOptions(2),
             null,

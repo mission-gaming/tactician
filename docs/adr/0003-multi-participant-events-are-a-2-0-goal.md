@@ -87,7 +87,8 @@ passes. A redesign fails.
   [schedule quality note](../design/schedule-quality.md#settled-decisions)
   settled on, and that note is corrected with it.
 - Existing names that encode one sport's roles are not renamed one at a time.
-  They are settled together at 1.0.
+  They are settled together before 1.0: 0.6.0 settled them (#102), renaming
+  `homeAway()` and the kickoff getters and deprecating the old names.
 - The rule does not ask for speculative abstraction. Where meeting it would
   cost real complexity or speed now, the pairwise form is kept and 2.0 pays
   for the change.

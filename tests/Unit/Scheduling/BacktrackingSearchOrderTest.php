@@ -71,9 +71,9 @@ function searchOrderConstraints(int $size): array
 
     return [
         'none' => [],
-        'role streak of 1' => [ConsecutiveRoleConstraint::homeAway(1)],
-        'role balance of 1' => [RoleBalanceConstraint::homeAway(1)],
-        'no repeats and role streak of 2' => [new NoRepeatPairings(), ConsecutiveRoleConstraint::homeAway(2)],
+        'role streak of 1' => [ConsecutiveRoleConstraint::byPosition(1)],
+        'role balance of 1' => [RoleBalanceConstraint::byPosition(1)],
+        'no repeats and role streak of 2' => [new NoRepeatPairings(), ConsecutiveRoleConstraint::byPosition(2)],
         'first participant meets the others in order' => [new CallableConstraint(
             static function (Event $event): bool {
                 $ids = array_map(static fn(Participant $participant): int => (int) substr($participant->getId(), 1), $event->getParticipants());

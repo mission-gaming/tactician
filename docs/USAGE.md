@@ -39,11 +39,11 @@ anything else that competes.
 |------|---------|
 | **Participant** | An entity that competes. Identified by a unique string ID, with an optional display label (without one, it is named by its ID), optional seed, and metadata. The ID is any string and is compared exactly: see [Participant IDs](#participant-ids). |
 | **Event** | A single match/fixture between participants (usually two). Sports platforms often call this a fixture. |
-| **Pairing** | The unordered combination of participants in an event — "Alice vs Bob" regardless of who is home. |
+| **Pairing** | The unordered combination of participants in an event — "Alice vs Bob" regardless of who is first-named. |
 | **Round** | A set of events played at the same stage of the tournament. Round numbers are 1-based and continuous across legs (a two-leg, 4-participant round robin has rounds 1–6). |
 | **Round number** | The 1-based number of the round an event is in (`Event::getRoundNumber()`). Every event a scheduler or an engine produces has one; only an event built by hand without a round has none (`Event::hasRound()`). |
 | **Leg** | One complete cycle of pairings. The leg count is *the number of times each participant meets each other participant*: a home-and-away league is 2 legs. Swiss and elimination formats have no legs concept. |
-| **Home/Away roles** | The participant order within an event: the first participant is home, the second away. The round-robin generator proposes roles that alternate with round parity, which bounds how far a participant's home and away counts can drift apart and does not make them equal. The balanced **role assignment** does, as far as the number of events allows, and the default gives its roles wherever it finds a schedule with them. |
+| **First and second roles** | The participant order within an event: the first-named participant has the first role, the second-named the second (what a football league calls home and away). The round-robin generator proposes roles that alternate with round parity, which bounds how far a participant's two role counts can drift apart and does not make them equal. The balanced **role assignment** does, as far as the number of events allows, and the default gives its roles wherever it finds a schedule with them. The role presets of the constraints are `byPosition()`; `homeAway()`, their name before 0.6.0, is deprecated. |
 | **Role** | The position of a participant in an event: first-named (index 0 of `getParticipants()`) or second-named (index 1). The neutral name for what a sport calls home and away, white and black, or server and receiver. |
 | **Role assignment** | The rule that decides which participant of each round-robin pairing is first-named (`RoleAssignmentInterface`), one leg at a time, without changing who meets whom or when. `BalancedRoleAssignment` ends each leg with every participant's two role counts at most 1 apart in a field of even size and equal in a field of odd size, or the schedule is refused; `RoundParityRoleAssignment` (the default up to 0.2.x) alternates with round parity; `BalancedWherePossibleRoleAssignment` (the default) gives the balanced roles where the scheduler finds a schedule with them and otherwise the round-parity roles, with a **role fall-back** mark. A role assignment may state the rule it holds a leg to, and the scheduler then looks for other roles within that rule where a constraint rejects the ones it gave. See [Role Assignment](#role-assignment). |
 | **Role fall-back** | What the default role assignment of a round robin does where it finds no schedule with balanced roles: the schedule is generated with the roles the generator proposes, exactly as under `RoundParityRoleAssignment`, and its metadata says so under the key `role_fallback`, with the reason (`RoleFallback`): no balanced roles exist in what was searched, a bound stopped the search, or the search was cut short because a schedule was in hand. A schedule with balanced roles has no such key. See [Balanced where possible](#balanced-where-possible). |
@@ -54,6 +54,7 @@ anything else that competes.
 | **Seed** | A participant's ranking, as an optional attribute (`Participant::getSeed()`). Lower numbers are better; 1 is the top seed. The library reads it in two places: `SeedProtectionConstraint` takes the top seeds from it, and a standings table calculated on its own, with no entrant list, uses it in its last fallback, between scores-for and the ID (see **Tied set**). No stage reads it. Wherever an entrant list exists, the position in that list decides what results do not: bracket placement, serpentine pool distribution, pot membership, the pairing order and the byes of a Swiss stage, the survivors of a re-seeded elimination round, the table of an engine's outcome and a rank selection. Put the list in seeding order. Not the seed of a random draw (see [The seed and determinism](#the-seed-and-determinism)). |
 | **Schedule** | The complete, validated collection of generated events plus metadata. |
 | **Result** | The recorded outcome of an event: a winner or a draw, with optional per-participant scores. The event was played, unless the result is an **awarded result**. A result of a knockout tie that finished level may carry a **decider**. |
+| **Draw** | Two senses, told apart by context. A level result: an event that finished with no winner (`Result::isDraw()`, the draws of a table, `WinDrawLossRanking`); the established word in the sports and games that have level results, so the library keeps it. And drawing: settling pairings, positions or an order by lot, as in a **pot draw** or the order a decision settles "drawn by lot". A level knockout tie is not a draw of the second sense, and a draw of the first sense in a tie is decided by the application (see **Tie**). |
 | **Awarded result** | A result of an event that was not played, given to it by a decision of the application (`Result::isAwarded()`; the mark is an `Award` with an optional label and reason that the library never reads). It is a result in every respect: it counts for the winner it names, is the one result of its event, and settles what a result settles (who advances from a knockout tie). Two things are the caller's choice, on the standings calculator (`AwardedResultPolicy`): whether its scores count, and whether a tiebreaker computed between the tied participants only reads it. See [Awarded results](#awarded-results). |
 | **Decider** | The record of a decision made outside the results, where the results leave a knockout tie level (`DTO\Decider`, the `decider` argument of `Result`): the IDs of the participants who advance, as a list (one, for a tie between two), and an optional label and reason that the library never reads. The library records that the tie was decided and for whom, and never how. It holds no score and changes none: the result keeps the scores of the event as played. See [Recording a Level Event](#recording-a-level-event). The same type, given to a table or a rank selector, is a **decision**: its participants are then the level entries of a tied set, in the order decided. |
 | **Adjustment** | An amount added to, or taken from, one participant's ranking value for a reason that is no event (`Adjustment`: a participant ID, a signed amount, an optional label and reason that the library never reads). The amount is on the scale of the ranking strategy, whatever that is: points under `WinDrawLossRanking`. A table shows it as a figure of its own beside what was earned and is ordered by the two together; a stage state carries the adjustments of its stage. See [Adjustments](#adjustments). |
@@ -75,7 +76,7 @@ anything else that competes.
 | **Best of a rank** | The best few of the entrants that hold one rank in their pools, compared with each other across the pools and listed best first (`BestOfRankSelector`): the two best of those placed third. See [The best of a rank across pools](#the-best-of-a-rank-across-pools). |
 | **Qualifiers placed for a bracket** | The selected ranks of every pool and the best few of a lower rank, in an order in which no two entrants of one pool meet in the first round of a bracket (`BracketQualifiersSelector`). See [Qualifiers placed for a bracket](#qualifiers-placed-for-a-bracket). |
 | **Pool comparison** | How entrants of pools of unequal size are compared (`PoolComparison`): by raw totals, per event played, or without the results against the lowest-placed entrants of the larger pools. The caller's choice; a selection across pools of unequal size is refused until it is made. Pools are unequal when their tables do not have the same number of entries. |
-| **Tie (elimination)** | One knockout pairing, played over one event or two mirrored legs (`legsPerTie`). A tie that finishes level (a drawn single event, or two legs that do not decide) is decided by the application under its own rules, and the participant who advances is recorded as the **decider** of the event's result, or of one leg's result. Ties are not legs: brackets have no legs concept. |
+| **Tie (elimination)** | One knockout pairing, played over one event or two mirrored legs (`legsPerTie`). "Tie" means this pairing and nothing else: two entries that are equal on every figure of a table are **level**, and an event that finishes level is a **draw**. A tie that finishes level (a drawn single event, or two legs that do not decide) is decided by the application under its own rules, and the participant who advances is recorded as the **decider** of the event's result, or of one leg's result. Ties are not legs: brackets have no legs concept. |
 | **Third-place tie** | An opt-in second tie in the last round of a single elimination bracket (`EliminationOptions(thirdPlace: true)`), between the two entrants who went out in the round before it. It decides places 3 and 4, which the bracket otherwise leaves to the records. It is in the same round as the final and has the same round label, so each event of that round carries which tie it belongs to (**bracket tie**). See [A third-place tie](#a-third-place-tie). |
 | **Bracket tie** | The typed statement of which tie of a bracket's last round an event belongs to (`BracketTie`: `Final` or `ThirdPlace`), written by the engine as a string under `bracket_tie` in the event's metadata and read back with `BracketTie::of()`. Present only on the events of the last round of a bracket with a third-place tie option. |
 | **Bracket view** | The structured view of an elimination bracket as its engine reads a stage state (`Bracket`, from `BracketViewEngine::getBracket()`): every round of every side, the rounds still to come included, each with its nodes and slots. It is enough to draw the bracket, and the English round labels are a rendering of it. See [Drawing the Bracket](#drawing-the-bracket). |
@@ -107,20 +108,20 @@ anything else that competes.
 | **Stage outcome** | The uniform completion product (`StageOutcome`): standings, results, bye counts, the structural final round and the entrant list. Deliberately free of champion/winner vocabulary. The standings are the table of the whole stage: for an elimination stage the bracket placement, so rank 1 is the participant who advanced from its last tie (see [Who won the bracket](#who-won-the-bracket)). |
 | **Round pairing** | One round's product from a stage engine (`RoundPairing`): round number, optional label ('semifinal'; null for Swiss), events, and byes, and a mark when the round was paired, on request, before the results of the round before it were all in. |
 | **Round label** | The name an elimination engine gives a bracket round ('semifinal', 'round of 16', 'losers round 2'), from where the round stands in the bracket. It is typed data (`RoundLabel`): a kind (`RoundLabelKind`) and, for three kinds, a number, built from the round's side, structural round and slot count (`RoundLabel::ofBracketRound()`); `RoundPairing::getRoundLabel()` and `BracketRound::getRoundLabel()` give it, so an application can word a round its own way without parsing text. Its English text (`toString()`) is what the round pairing and the metadata of its round hold. Swiss and round-robin rounds have none. |
-| **Timeline** | A stage's declarative slot model (`TimelineDefinition`): a zoned start, a round interval, and optionally several slots per round. Round-aligned scheduling is the one-slot case; staggered kickoffs are more slots. One timeline per stage. |
-| **Slot** | One kickoff time within a round, holding one event per resource (one event total when no resources are declared). A round's events fill its slots deterministically: schedule order against slot time order, resource by resource within a slot. |
-| **Kickoff** | The assigned time of a scheduled event, always emitted in UTC (`ScheduledEvent::getKickoff()`); the timeline adds its intervals in the stage's declared timezone (see [Timeline Assignment](#timeline-assignment) for what that means across a daylight-saving change). |
+| **Timeline** | A stage's declarative slot model (`TimelineDefinition`): a zoned start, a round interval, and optionally several slots per round. Round-aligned scheduling is the one-slot case; staggered start times are more slots. One timeline per stage. |
+| **Slot** | One start time within a round, holding one event per resource (one event total when no resources are declared). A round's events fill its slots deterministically: schedule order against slot time order, resource by resource within a slot. |
+| **Start time** | The assigned time of a scheduled event, always emitted in UTC (`ScheduledEvent::getStartsAt()`, written as `starts_at`); the timeline adds its intervals in the stage's declared timezone (see [Timeline Assignment](#timeline-assignment) for what that means across a daylight-saving change). The position of a repack assignment has one too (`SlotAssignment::getStartsAt()`). Before 0.6.0 it was called the start time (`getStartsAt()`, `start time`). |
 | **Resource** | A named host of concurrent events within a slot (venue, pitch, court, board...). A slot holds one event per resource; no declared resources means one anonymous resource. Each scheduled event carries its assigned resource. |
 | **Quality metric** | A graded, lower-is-better measure of a valid schedule (`QualityMetric`): role balance, alternation streaks, rest rhythm, repeat spacing. Metrics measure defects — zero is ideal. Composed with weights by `ScheduleScorer`; policy (which metrics, what weights) stays application-side. |
 | **Optimization** | Best-of-N sampling (`ScheduleOptimizer`): generate N candidate schedules from one master seed, score each, keep the best. Deterministic when every randomness source uses the supplied child randomizer. Whole-schedule generators only. |
 | **Backtracking generation** | An opt-in round-robin search (`RoundRobinOptions(backtracking: true)`) over the round decompositions the circle method's rotations cannot reach, and over the roles of every leg. Greedy always runs first, and after it the search of first-leg roles that a role assignment's rule allows without the option; the search is deterministic and step-bounded, and failing it distinguishes a proven-unsatisfiable configuration from an exhausted budget. |
 | **Role search** | What the round-robin scheduler does when a constraint rejects a role that is free to change: it gives the event the other role and, when that is rejected too, changes the roles of earlier events, with the pairings and rounds held. Free are the roles of the later legs of a leg strategy that states them as preferences (the shuffled legs), always; the roles of the first leg within the rule its role assignment states, where it states one (the two balanced role assignments do, round parity does not), once every rotated order has failed with the roles as given; and the roles of the first leg of every layout that backtracking generation finds. Bounded by a count of rejected roles and of events put to the constraints; see [Leg Strategies and Role Constraints](#leg-strategies-and-role-constraints). |
-| **Timeline rule** | A time-aware rule (`TimelineRule`) validated over the assigned kickoffs — a minimum time between a participant's kickoffs (`MinimumRestRule`), blackout windows (`BlackoutRule`). Assignment is deterministic, so a violated rule fails loudly rather than being routed around; rules are not generation constraints. |
+| **Timeline rule** | A time-aware rule (`TimelineRule`) validated over the assigned start times — a minimum time between a participant's start times (`MinimumRestRule`), blackout windows (`BlackoutRule`). Assignment is deterministic, so a violated rule fails loudly rather than being routed around; rules are not generation constraints. |
 | **Session** | One match night (or day) on a repack grid: an ordered position in the grid's explicit session list, holding a fixed number of slots. Deliberately not a "round" — a round is a set of concurrent events, a session is a container of consecutive slots. |
 | **Session grid** | The declarative position model repacking assigns onto (`SessionGrid`): an explicit ordered list of zoned session starts, a slot interval, a per-session slot count (overridable — final sessions often run deeper), and a per-slot concurrency capacity. Irregular by design, unlike `TimelineDefinition`'s cadence. A grid built this way is instant-based; see **Shape-only grid** for the other form. |
 | **Position** | One assignable place on a session grid: a 0-based session and a 0-based slot within it. A position hosts as many concurrent events as the grid's capacity allows. |
 | **Position ordinal** | A position's 0-based index when the positions of a grid are counted in grid order, session by session and slot by slot (`SessionGrid::ordinalOf()`, reversed by `positionOf()`). What an application indexes its own slot records by. |
-| **Shape-only grid** | A session grid that knows which positions exist and not when they are (`SessionGrid::shapeOnly()`): a session count, the slot counts and a capacity. For an application that keeps its own times. It is repacked exactly as the instant-based grid of the same shape; its assignments carry no kickoff, and every accessor that would return a time throws an `UnavailableValueException`. |
+| **Shape-only grid** | A session grid that knows which positions exist and not when they are (`SessionGrid::shapeOnly()`): a session count, the slot counts and a capacity. For an application that keeps its own times. It is repacked exactly as the instant-based grid of the same shape; its assignments carry no start time, and every accessor that would return a time throws an `UnavailableValueException`. |
 | **Unbounded capacity** | A session grid whose slots host any number of concurrent events (`capacityPerSlot: null`; `'unbounded'` in plain data), so that the only limit is that no participant is in two events at once. Not the default, which is 1. |
 | **Repack** | Repairing an existing schedule (`ScheduleRepacker`): assigning every movable event a (session, slot) position so nobody is double-booked and each participant's events within a session run back to back where possible. Returns a `RepackOutcome` carrying the schedule plus itemised violations rather than throwing. |
 | **Movable event** | An existing event the repack may place (`MovableEvent`): an opaque caller-supplied stable id and two participants. The movable set is a multigraph — the same pairing may occur more than once. |
@@ -374,7 +375,7 @@ $constraints = ConstraintSet::create()
     ->noRepeatPairings()  // Prevent duplicate pairings within a leg
     ->add(new MinimumRestPeriodsConstraint(2))  // Two meetings of the same pair are at least 2 rounds apart
     ->add(new SeedProtectionConstraint(2, 0.4))  // Protect top 2 seeds for 40% of tournament
-    ->add(ConsecutiveRoleConstraint::homeAway(3))  // Max 3 consecutive home/away games
+    ->add(ConsecutiveRoleConstraint::byPosition(3))  // Max 3 consecutive events in the same position
     ->add(MetadataConstraint::requireSameValue('division'))  // Only pair within same division
     ->build();
 ```
@@ -519,7 +520,7 @@ assume it where assuming it would change what a constraint that breaks the
 rule gets back. Three shortcuts are taken only for a `ConstraintSet` made of
 `NoRepeatPairings`, `MinimumRestPeriodsConstraint`, `RoleBalanceConstraint`
 and `SeedProtectionConstraint` objects, and of `ConsecutiveRoleConstraint`
-objects built by `homeAway()` or `position()`, which run no code of yours: a
+objects built by `byPosition()` or `position()`, which run no code of yours: a
 round robin that cannot be completed is analysed once and not once per
 order tried, the analysis asks each constraint once about each role order of
 a missing pairing (once in all where the constraint reads no position) and
@@ -537,7 +538,7 @@ role extractor of your own, or a class of your own.
 use MissionGaming\Tactician\Constraints\RoleBalanceConstraint;
 
 // At most 2 events in a row in the same role (first-named or second-named)
-$homeAwayConstraint = ConsecutiveRoleConstraint::homeAway(2);
+$positionStreakConstraint = ConsecutiveRoleConstraint::byPosition(2);
 
 // The same rule under its neutral name: both read the role as the
 // participant's index in the event
@@ -545,11 +546,11 @@ $positionConstraint = ConsecutiveRoleConstraint::position(3);
 
 // Keep the two role totals of every participant within 3 of each other
 // while the schedule is built
-$balanceConstraint = RoleBalanceConstraint::homeAway(3);
+$balanceConstraint = RoleBalanceConstraint::byPosition(3);
 
 // Use in scheduler
 $constraints = ConstraintSet::create()
-    ->add($homeAwayConstraint)
+    ->add($positionStreakConstraint)
     ->add($positionConstraint)
     ->add($balanceConstraint)
     ->build();
@@ -594,7 +595,7 @@ whatever the roles.
 
 ## Multi-Leg Tournaments
 
-Multi-leg tournaments allow the same participants to play multiple times with different arrangements, perfect for home/away leagues or repeated encounters.
+Multi-leg tournaments allow the same participants to play multiple times with different arrangements, perfect for leagues that meet twice with the roles reversed (home and away) or for repeated encounters.
 
 ### Available Leg Strategies
 
@@ -729,7 +730,7 @@ foreach (['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as $letter) {
 
 // Nobody plays more than two events in a row in the same role
 $twoInARow = new RoundRobinScheduler(
-    ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(2))->build()
+    ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(2))->build()
 );
 
 // Shuffled legs: the draws that break the limit are changed
@@ -2484,7 +2485,7 @@ bye in a round when no event of that round names it. `getByesByRound()`
 lists them by round number, as participants, and `getByeCounts()` adds them
 up, for a schedule a generator returned (the whole-schedule Swiss preset
 included), one read back from storage and one put together by hand alike.
-A schedule with kickoff times (`ScheduledSchedule`, from
+A schedule with start times (`ScheduledSchedule`, from
 `TimelineAssigner::assign()`) has the same two methods and gives the same
 byes, because the assigner hands it the entrant list of the schedule.
 `RoundPairing::getByes()` has the byes of a round an engine paired, and
@@ -5982,7 +5983,7 @@ The mechanism is Tactician's; the policy is yours — you translate your
 competition config into a declarative **slot model**, and the assigner
 produces timestamped events deterministically. Round-aligned scheduling
 ("everyone plays round N at time T") is the one-slot case; staggered
-kickoffs are the same model with more slots:
+start times are the same model with more slots:
 
 ```php
 use MissionGaming\Tactician\DTO\Participant;
@@ -5999,7 +6000,7 @@ $participants = [
 ];
 $schedule = (new RoundRobinScheduler())->schedule($participants);
 
-// Weekly match days with three staggered kickoffs, an hour apart
+// Weekly match days with three staggered start times, an hour apart
 $timeline = new TimelineDefinition(
     start: new DateTimeImmutable('2026-08-01 18:00', new DateTimeZone('Europe/London')),
     roundInterval: new DateInterval('P7D'),
@@ -6011,8 +6012,8 @@ $scheduled = (new TimelineAssigner())->assign($schedule, $timeline);
 
 foreach ($scheduled->getEventsByRound() as $round => $scheduledEvents) {
     foreach ($scheduledEvents as $scheduledEvent) {
-        // ScheduledEvent wraps the untouched Event with its UTC kickoff
-        $when = $scheduledEvent->getKickoff();   // DateTimeImmutable, UTC
+        // ScheduledEvent wraps the untouched Event with its UTC start time
+        $when = $scheduledEvent->getStartsAt();   // DateTimeImmutable, UTC
         $event = $scheduledEvent->getEvent();
     }
 }
@@ -6022,7 +6023,7 @@ The rules of the mechanism:
 
 - **Timezone-explicit in, UTC out.** The definition's start carries the
   stage's timezone, intervals are added in that zone, and assigned
-  kickoffs are emitted in UTC. Display-timezone policy stays app-side.
+  start times are emitted in UTC. Display-timezone policy stays app-side.
 - **Every slot is computed from the start.** Round N is the start plus
   N−1 round intervals, taken as one step; a later slot of the round is the
   round's first slot plus one slot interval for each slot before it, taken
@@ -6034,7 +6035,7 @@ The rules of the mechanism:
   One written in hours, minutes or seconds is elapsed time: `PT168H` is
   19:00 until the clocks change and an hour off from then on, and `PT24H`
   likewise. Write a round interval of whole days as `P1D` or `P7D` (see
-  the example below this list). One case keeps neither: a kickoff that
+  the example below this list). One case keeps neither: a start time that
   falls in the hour the clocks skip (01:30 in London on the night they go
   forward) is moved an hour later by PHP, for that round alone: the round
   a week later is at 01:30 again. A local time that occurs twice (01:30 on
@@ -6063,7 +6064,7 @@ The rules of the mechanism:
   rising times, and the last of them must be before the first slot of the
   next round. Hourly rounds of two slots an hour apart are refused
   (`OverlappingTime`): the second slot of one round and the first slot of
-  the next would be the same kickoff on the same resources. The definition
+  the next would be the same start time on the same resources. The definition
   checks its first two rounds when it is built; the assigner checks the
   rounds it assigns, because a short month or a clock change can make a
   later round shorter than the first. The assigner checks the slots the
@@ -6114,12 +6115,12 @@ The rules of the mechanism:
   limit is there because the check that the slots of a round rise visits
   every slot the round declares, when the definition is built and again
   for each round assigned: no arithmetic says where a timezone's clocks
-  put two local times at one instant. 10,000 slots are a kickoff every
+  put two local times at one instant. 10,000 slots are a start time every
   minute, day and night, for a week; `docs/design/timeline-assignment.md`
   says why the limit has that value.
 - **Deterministic filling.** A round's events fill its slots in schedule
   order against slot time order — the same schedule and timeline always
-  produce the same kickoffs.
+  produce the same start times.
 - **Loud validation.** A round with more events than the timeline can
   hold (slots × resources) fails with diagnostics, and a schedule
   carrying round-less events is refused rather than silently dropping
@@ -6131,7 +6132,7 @@ The rules of the mechanism:
   wrap events without touching them; re-assignment against a different
   timeline is cheap, and the decorated view serializes
   (`toArray()`/`fromArray()`/JSON) so platforms persist assigned
-  kickoffs.
+  start times.
 
 The two ways to write a week, across the end of British Summer Time on
 25 October 2026:
@@ -6146,11 +6147,11 @@ foreach (['P7D', 'PT168H'] as $roundInterval) {
         resources: ['Pitch 1', 'Pitch 2'],
     ));
 
-    $kickoffs = [];
+    $startTimes = [];
     foreach ($weekly->getEventsByRound() as $roundEvents) {
-        $kickoffs[] = $roundEvents[0]->getKickoff()->setTimezone($londonTime)->format('j M H:i');
+        $startTimes[] = $roundEvents[0]->getStartsAt()->setTimezone($londonTime)->format('j M H:i');
     }
-    echo "{$roundInterval}: " . implode(', ', $kickoffs) . "\n";
+    echo "{$roundInterval}: " . implode(', ', $startTimes) . "\n";
 }
 ```
 
@@ -6212,13 +6213,13 @@ court, board, station; the name is generic because the concept is.
 Declaring them lifts the one-event-per-slot default: each slot hosts one
 event per resource, filled slot by slot, resource by resource in
 declared order, and every `ScheduledEvent` carries its assigned resource
-(`getResource()`, serialized alongside the kickoff):
+(`getResource()`, serialized alongside the start time):
 
 ```php
 $timeline = new TimelineDefinition(
     start: new DateTimeImmutable('2026-08-01 15:00', new DateTimeZone('Europe/London')),
     roundInterval: new DateInterval('P7D'),
-    resources: ['Pitch 1', 'Pitch 2'],   // two concurrent kickoffs per slot
+    resources: ['Pitch 1', 'Pitch 2'],   // two concurrent start times per slot
 );
 ```
 
@@ -6264,7 +6265,7 @@ $monthly = new TimelineDefinition(
 $roundThree = new RoundPairing(3, null, [new Event([$participants[0], $participants[1]], new Round(3))]);
 
 $afterRoundOne = (new TimelineAssigner())->assignRound($roundThree, $monthly, previousRound: 1);
-echo $afterRoundOne[0]->getKickoff()->format('Y-m-d H:i') . "\n";
+echo $afterRoundOne[0]->getStartsAt()->format('Y-m-d H:i') . "\n";
 
 try {
     (new TimelineAssigner())->assignRound($roundThree, $monthly);
@@ -6318,12 +6319,12 @@ refused are:
 Build the interval as `new DateInterval('PT25M')` where the configuration
 has to be stored. A start with a fraction of a second is written with it
 (`2026-08-01 18:00:00.250000`), and so are a session start of a grid and
-a bound of a blackout window. So are the kickoffs assigned from such a
+a bound of a blackout window. So are the start times assigned from such a
 start: `ScheduledEvent::toArray()` (and with it
 `ScheduledSchedule::toArray()`) and `SlotAssignment::toArray()` write a
-kickoff to the second (`2026-08-01T17:00:00Z`), and with its fraction
+start time to the second (`2026-08-01T17:00:00Z`), and with its fraction
 after the seconds when it has one (`2026-08-01T17:00:00.250000Z`), so a
-kickoff read back is the slot time the definition gives:
+start time read back is the slot time the definition gives:
 
 ```php
 use MissionGaming\Tactician\Timeline\ScheduledSchedule;
@@ -6335,9 +6336,9 @@ $quarterPast = new TimelineDefinition(
     slotInterval: new DateInterval('PT1H'),
 );
 $stored = (new TimelineAssigner())->assign($schedule, $quarterPast)->toArray();
-echo $stored['events'][0]['kickoff'], "\n"; // 2026-08-01T17:00:00.250000Z
+echo $stored['events'][0]['starts_at'], "\n"; // 2026-08-01T17:00:00.250000Z
 
-$readBack = ScheduledSchedule::fromArray($stored)->getScheduledEvents()[0]->getKickoff();
+$readBack = ScheduledSchedule::fromArray($stored)->getScheduledEvents()[0]->getStartsAt();
 var_dump($readBack == $quarterPast->getSlotTime(1, 0)); // bool(true)
 ```
 
@@ -6357,7 +6358,7 @@ compared as a name, not as an offset, so `+01:00` or `BST` is refused under
 `Europe/London` even in summer, and `Z` or a Unix timestamp under `UTC`
 (the reason is `TimezoneMismatch`). This holds wherever a datetime is read
 from plain data: the `start` of a timeline, the `from` and `to` of a
-blackout window and the `sessions` of a session grid. The `kickoff` of a
+blackout window and the `sessions` of a session grid. The `starts_at` of a
 serialized scheduled event declares no zone: it is UTC unless the string
 carries one, and any zone the string carries is accepted.
 
@@ -6367,7 +6368,7 @@ a region identifier of the timezone database (`Europe/London`,
 abbreviation is refused with the reason `TimezoneAbbreviation`, before the
 datetime is read: PHP reads one as a fixed offset all year, so `BST` is
 `+01:00` in January as well, and a caller who meant London would get
-kickoffs an hour out for half the year. Every abbreviation PHP knows is
+start times an hour out for half the year. Every abbreviation PHP knows is
 refused, `GMT` included (it is London's winter time, an hour out all
 summer), except the names of UTC itself: `Z`, `UTC` and `UCT`, in any
 case. Write the offset itself (`+01:00`) where a fixed one is meant. The context of the error has that offset under `fixed_offset`
@@ -6375,7 +6376,7 @@ case. Write the offset itself (`+01:00`) where a fixed one is meant. The context
 
 <!-- snippet: throws="MissionGaming\Tactician\Exceptions\InvalidConfigurationException" -->
 ```php
-// BST is +01:00 all year: London's winter kickoffs would be an hour out
+// BST is +01:00 all year: London's winter start times would be an hour out
 TimelineDefinition::fromArray([
     'start' => '2026-08-01 18:00',
     'timezone' => 'BST',
@@ -6391,7 +6392,7 @@ offset where the configuration has to be stored. A blackout rule writes its
 bounds in UTC and is not affected.
 
 Two kinds of string are rejected, with the reason `UnparseableTime` (the
-kickoff with an `InvalidInputException`):
+start time of a scheduled event with an `InvalidInputException`):
 
 - A string whose answer would come from the clock. It is relative to the
   current time (`now`, `tomorrow`, `+1 week`, `next monday 20:00`, the
@@ -6426,7 +6427,7 @@ Every other string PHP reads is accepted, and read as PHP reads it: a month
 name (`1 August 2026 19:00`), an RFC 2822 date with the right weekday (its
 offset falls under the rule on zones above), an ISO 8601
 week date (`2026-W31-6T19:00`) or ordinal date (`2026-213T19:00`), and,
-where the rule on zones above allows the zone they carry (a kickoff, or a
+where the rule on zones above allows the zone they carry (a start time, or a
 `timezone` field of `+00:00`), a Unix timestamp (`@1785610800`) and a
 timezone written twice (`+0000 (UTC)`). That
 includes an offset from a date the string states, which is counted from that
@@ -6442,7 +6443,7 @@ forward by the hour that was skipped.
 
 Assignment is deterministic slot arithmetic, so a violated time rule
 cannot be routed around — it can only be reported, loudly. **Timeline
-rules** (`TimelineRule`) judge the assigned kickoffs; they are
+rules** (`TimelineRule`) judge the assigned start times; they are
 deliberately not generation constraints, which filter pairings during a
 search before any time exists:
 
@@ -6487,11 +6488,11 @@ custom rules implement the two-method `TimelineRule` interface.
 A `MinimumRestRule` refuses a rest longer than
 `MinimumRestRule::MAX_REST_DAYS` days (some 270 billion years, each part of
 the rest counted as positive and a month as 31 days) when it is built, with
-the reason `ValueOutOfRange`: PHP adds a longer rest to a kickoff without
+the reason `ValueOutOfRange`: PHP adds a longer rest to a start time without
 complaint and returns a time that has wrapped round to before it, and the
-rule would find no kickoff too close. A rest it accepts that still passes
-the end of the times PHP holds, from a kickoff billions of years out, covers
-every later kickoff of that participant.
+rule would find no start time too close. A rest it accepts that still passes
+the end of the times PHP holds, from a start time billions of years out, covers
+every later start time of that participant.
 
 ## Schedule Repacking
 
@@ -6604,7 +6605,7 @@ $outcome = (new ScheduleRepacker())->repack($request);
 
 foreach ($outcome->getAssignments() as $assignment) {
     // $assignment->getEventId(), ->getSession(), ->getSlot(),
-    // ->getKickoff() — the position's UTC kickoff from the grid
+    // ->getStartsAt() — the position's UTC start time from the grid
 }
 ```
 
@@ -6762,7 +6763,7 @@ detection.
 ### Grids Without Instants
 
 `SessionGrid` as built above is **instant-based**: it knows when every
-position is, and each assignment carries a UTC kickoff. An application
+position is, and each assignment carries a UTC start time. An application
 that keeps its times in another form (local wall-clock times, a list of
 its own slot records) has no instants to give and no use for the ones it
 would get back. For that, `SessionGrid::shapeOnly()` builds a
@@ -6805,13 +6806,13 @@ same shape. What differs is what the library can say about time:
   `getSlotTime()` and `positionOf()` given an instant throw an
   `UnavailableValueException`. A shape-only grid never invents an
   instant.
-- An assignment has no kickoff: `SlotAssignment::hasKickoff()` is false,
-  `getKickoff()` throws the same exception, and `toArray()` carries
-  `'kickoff' => null`.
+- An assignment has no start time: `SlotAssignment::hasStartsAt()` is false,
+  `getStartsAt()` throws the same exception, and `toArray()` carries
+  `'starts_at' => null`.
 - The exception reports a mistake in the calling code, not in its data,
   and is not one to catch: code that may be given either form of grid
-  asks `hasInstants()` or `hasKickoff()` first. It extends
-  `\LogicException`, so code that reads `getKickoff()` from the
+  asks `hasInstants()` or `hasStartsAt()` first. It extends
+  `\LogicException`, so code that reads `getStartsAt()` from the
   assignments of an instant-based grid has nothing new to handle. See
   [Exception Hierarchy](#exception-hierarchy).
 - As plain data the grid has `session_count` in place of `sessions`,
@@ -7779,7 +7780,7 @@ echo $outcome->fingerprint(), "\n";
 $recomputed = (new ScheduleRepacker())->repack($request);
 var_dump($recomputed->fingerprint() === $outcome->fingerprint());   // bool(true)
 
-// The same positions with no kickoffs are not the same plan
+// The same positions with no start times are not the same plan
 var_dump($shaped->fingerprint() === $outcome->fingerprint());       // bool(false)
 ```
 
@@ -7822,11 +7823,15 @@ these keys:
 Each key holds what `toArray()` of the record holds under it: an event ID
 as a string, a session, a slot and a count as integers, a participant as
 its ID or null, a kind and a reason as their backing strings, the lists
-as lists, and a kickoff as the string `2026-08-12T19:00:00Z`, or
+as lists, and a start time as the string `2026-08-12T19:00:00Z`, or
 `2026-08-12T19:00:00.250000Z` when it has a fraction of a second, or null.
 The keys are named because they are the scheme: a key that a `toArray()`
 gains in a later version is not part of scheme `v1` and does not change a
-`v1` fingerprint.
+`v1` fingerprint, and a key it renames keeps its name in the scheme. The
+start time is the one such key: the scheme names it `kickoff`, which
+`SlotAssignment::toArray()` wrote before 0.6.0, and holds the value that
+`toArray()` writes under `starts_at` today, so a fingerprint taken before
+0.6.0 is the fingerprint of the same plan now.
 
 `COUNT`, `LENGTH-IN-BYTES` and `DECIMAL` are ASCII decimal digits with no
 leading zeros, `DECIMAL` with a leading `-` when negative. A list is an
@@ -7837,7 +7842,7 @@ of the key `slot` (`s4:slot;...`) comes before that of `kickoff`
 (`s7:kickoff;...`). Byte order compares unsigned bytes, a shorter string
 before a longer one that begins with it. An outcome with nothing in it
 has the document `"tactician.repack.outcome.v1\nl0:;l0:;l0:;"`, and one
-assignment of the event `e1` to session 0, slot 2 with no kickoff is the
+assignment of the event `e1` to session 0, slot 2 with no start time is the
 record `m4:s4:slot;i2;s7:kickoff;n;s7:session;i0;s8:event_id;s2:e1;;`.
 
 What follows from that:
@@ -7848,8 +7853,8 @@ What follows from that:
   `ParticipantDoubleBooked`); the repacker always writes those ascending.
 - Every field the records have today is covered. A participant is covered
   by its ID and by nothing else of it, so a changed label or changed
-  metadata leaves the fingerprint as it was. A kickoff is covered to the
-  microsecond (a kickoff on a whole second is written to the second, as
+  metadata leaves the fingerprint as it was. A start time is covered to the
+  microsecond (a start time on a whole second is written to the second, as
   it always was) and is null for a shape-only grid.
 - `isBudgetExhausted()` is not covered: two outcomes holding the same
   plan are the same plan, however each search ended.
@@ -8018,7 +8023,7 @@ The constant `RepackOutcome::FINGERPRINT_SCHEME` is the scheme
 | `isClean()` | Whether nothing is unplaced and there is no violation |
 | `isBudgetExhausted()` | Whether the step budget stopped a search |
 | `fingerprint()` | The outcome's fingerprint |
-| `toArray()` | `['format_version' => 2, 'assignments' => ..., 'unplaced' => ..., 'violations' => ..., 'metrics' => ...]`, each list holding the `toArray()` of its records without their own `format_version` (see [Format Versions](#format-versions)), and `metrics` the six figures: `unplaced`, `gap_slots`, `lone_event_sessions`, `lone_participant_sessions`, `idle_sessions`, `moved` |
+| `toArray()` | `['format_version' => 3, 'assignments' => ..., 'unplaced' => ..., 'violations' => ..., 'metrics' => ...]`, each list holding the `toArray()` of its records without their own `format_version` (see [Format Versions](#format-versions)), and `metrics` the six figures: `unplaced`, `gap_slots`, `lone_event_sessions`, `lone_participant_sessions`, `idle_sessions`, `moved` |
 
 Building one by hand takes the three lists and, optionally, the budget
 flag and the four figures an outcome cannot work out from its lists:
@@ -8033,16 +8038,20 @@ session, no moved event.
 
 `new SlotAssignment(string $eventId, int $session, int $slot, ?DateTimeImmutable $kickoff)`.
 The repacker builds these; the constructor is for an outcome built by
-hand, in a test for example.
+hand, in a test for example. The last parameter is the start time; it keeps
+the name it had before 0.6.0, so that a call with named arguments still
+works (the constructor of `ScheduledEvent` likewise).
 
 | Method | Returns |
 |---|---|
 | `getEventId()` | The movable event's ID |
 | `getSession()` | The 0-based session |
 | `getSlot()` | The 0-based slot within the session |
-| `hasKickoff()` | False when the grid is shape-only |
-| `getKickoff()` | The position's time, in UTC on an assignment the repacker made (an assignment built by hand keeps the time it was given, in the timezone it was given in); throws an `UnavailableValueException` when there is none |
-| `toArray()` | `format_version`, `event_id`, `session`, `slot`, and `kickoff` as `2026-08-12T19:30:00Z` or null. The kickoff is converted to UTC, whatever timezone it is held in, and written with its fraction of a second when it has one (`2026-08-12T19:30:00.250000Z`) |
+| `hasStartsAt()` | False when the grid is shape-only |
+| `getStartsAt()` | The position's time, in UTC on an assignment the repacker made (an assignment built by hand keeps the time it was given, in the timezone it was given in); throws an `UnavailableValueException` when there is none |
+| `hasKickoff()` | Deprecated since 0.6.0, removed in 1.0.0: what `hasStartsAt()` answers |
+| `getKickoff()` | Deprecated since 0.6.0, removed in 1.0.0: what `getStartsAt()` returns, and throws where it throws |
+| `toArray()` | `format_version` (2), `event_id`, `session`, `slot`, and `starts_at` as `2026-08-12T19:30:00Z` or null (`kickoff` in version 1, which the releases before 0.6.0 wrote). The start time is converted to UTC, whatever timezone it is held in, and written with its fraction of a second when it has one (`2026-08-12T19:30:00.250000Z`) |
 
 #### `UnplacedEvent`
 
@@ -8402,7 +8411,13 @@ records with its reasons:
   form takes the next number, the changelog says what differs, and
   `fromArray()` keeps reading the earlier versions. A patch release never
   changes a form. 0.4.0 gives one form version 2: the repack outcome,
-  whose `metrics` hold `lone_participant_sessions`. Every other form is
+  whose `metrics` hold `lone_participant_sessions`. 0.6.0 writes the start
+  time of an event under `starts_at` where it was `kickoff`
+  ([The names of 0.6.0](#the-names-of-060)): a scheduled event, a
+  scheduled schedule and a slot assignment are version 2, and the repack
+  outcome version 3. A scheduled event and a scheduled schedule of version
+  1 are still read, with `kickoff`, and an event inside a scheduled
+  schedule is read in the schedule's version. Every other form is
   still version 1. A new identifier among the values of an existing key
   is not a change of the form: repack options that name the objectives
   0.4.0 added, `fewest_gap_slots` and `fewest_lone_participant_sessions`,
@@ -8417,7 +8432,8 @@ records with its reasons:
   does not see: it reads an awarded result as one that was played, a
   stage state without its adjustments, and a level tie settled by a decider
   as one that nobody settled. 0.3.x does check it, and refuses the
-  version 2 repack outcome 0.4.0 writes, which has no `fromArray()`.
+  version 2 repack outcome 0.4.0 writes, which has no `fromArray()`, and
+  0.5.x refuses a scheduled event or a scheduled schedule of version 2.
 
 `format_version` is not the `v1` or `v2` inside an engine fingerprint
 ([Recording Which Engine Pairs a State](#recording-which-engine-pairs-a-state))
@@ -8606,7 +8622,7 @@ $participants = [
 
 // Configure restrictive constraints that might prevent complete scheduling
 $constraints = ConstraintSet::create()
-    ->add(ConsecutiveRoleConstraint::homeAway(1))  // Very restrictive
+    ->add(ConsecutiveRoleConstraint::byPosition(1))  // Very restrictive
     ->build();
 
 try {
@@ -8799,7 +8815,7 @@ parent type matches too.
 | `RejectedDecisionException` | `\InvalidArgumentException` | A decision given to a standings table or a rank selector does not order one whole set of level entries. `getReason()` is a `RejectedDecisionReason` (`UnknownParticipant`, `SetAlreadyDecided`, `ParticipantsNotLevel`, `PartOfLevelSet`, `Stale`), and it carries the decision (`getDecider()`), the IDs at fault (`getParticipantIds()`) and, from a selector, the pool or the rank: see [Settling a tied set by a decision](#settling-a-tied-set-by-a-decision). It is rejected input, not a configuration error: `catch (InvalidConfigurationException)` does not match it. |
 | `JsonConversionException` | `\JsonException` | A `fromJson()` method is given text that is not valid JSON, or a `toJson()` method meets a value JSON cannot represent. The message and code are PHP's; the PHP exception is the previous one. |
 | `InvariantViolationException` | `\LogicException` | The library reached a state its own logic rules out. It reports a defect in the library, not a mistake in the input. |
-| `UnavailableValueException` | `\LogicException` | An object was asked for a value it does not hold: a time from a shape-only `SessionGrid`, the kickoff of an assignment made on one, the capacity of an unbounded grid as a number. It reports a mistake in the calling code, which the object's `has...()` method (named in the message) would have prevented. It is not a configuration error and not a library defect. |
+| `UnavailableValueException` | `\LogicException` | An object was asked for a value it does not hold: a time from a shape-only `SessionGrid`, the start time of an assignment made on one, the capacity of an unbounded grid as a number. It reports a mistake in the calling code, which the object's `has...()` method (named in the message) would have prevented. It is not a configuration error and not a library defect. |
 
 `SchedulingException` is the base of the scheduling failures only. A rejected
 argument of a value object or malformed serialized data is an
@@ -9467,7 +9483,7 @@ $teams = [
 // pair: it only matters when there is more than one leg
 $constraints = ConstraintSet::create()
     ->add(new MinimumRestPeriodsConstraint(4))  // A pair's return fixture is at least 4 rounds later
-    ->add(ConsecutiveRoleConstraint::homeAway(2))  // Max 2 consecutive home/away
+    ->add(ConsecutiveRoleConstraint::byPosition(2))  // Max 2 consecutive in the same position
     ->build();
 
 try {
@@ -9552,7 +9568,7 @@ use MissionGaming\Tactician\Constraints\MinimumRestPeriodsConstraint;
 // later ones are evaluated less often
 $optimizedConstraints = ConstraintSet::create()
     ->add(new MinimumRestPeriodsConstraint(3))  // The one you expect to reject most often
-    ->add(ConsecutiveRoleConstraint::homeAway(2))
+    ->add(ConsecutiveRoleConstraint::byPosition(2))
     ->add(MetadataConstraint::requireSameValue('division'))
     ->noRepeatPairings()  // The one you expect to reject least often
     ->build();
@@ -9572,10 +9588,13 @@ An application that turns every notice into an exception will therefore see a
 call to one of these methods fail. Nothing in the library calls a deprecated
 method.
 
-The methods are all deprecated since `0.2.2`. Namespaces are relative to
-`MissionGaming\Tactician`. One constant and the metadata key it names are
-deprecated since `0.3.0`: see
-[The `tie_winner` metadata key](#the-tie_winner-metadata-key) below.
+The methods in the first eight rows are deprecated since `0.2.2`.
+Namespaces are relative to `MissionGaming\Tactician`. One constant and the
+metadata key it names are deprecated since `0.3.0`: see
+[The `tie_winner` metadata key](#the-tie_winner-metadata-key) below. The
+last five rows are deprecated since `0.6.0`, which gave the names that
+carried one sport's words neutral ones: see
+[The names of 0.6.0](#the-names-of-060) below.
 
 | Deprecated | Use instead |
 |------------|-------------|
@@ -9587,6 +9606,11 @@ deprecated since `0.3.0`: see
 | `Validation\ScheduleValidator::generateConstraintSuggestions()` | No replacement. The suggestions for a generation that failed are in the `DiagnosticReport` that `IncompleteScheduleException::getAnalysis()` returns. |
 | `Diagnostics\SchedulingDiagnostics::identifyConstraintConflicts()` | No replacement. |
 | `Diagnostics\SchedulingDiagnostics::suggestConstraintAdjustments()` | No replacement. The suggestions of an analysis are `DiagnosticReport::getSuggestions()`. |
+| `Timeline\ScheduledEvent::getKickoff()` | `getStartsAt()`, which returns the same instant. |
+| `Repack\SlotAssignment::getKickoff()` | `getStartsAt()`, which returns the same instant and throws in the same case. |
+| `Repack\SlotAssignment::hasKickoff()` | `hasStartsAt()`, which answers the same. |
+| `Constraints\ConsecutiveRoleConstraint::homeAway()` | `byPosition()`, which limits the same streaks under the name `First/second consecutive limit (N)`. |
+| `Constraints\RoleBalanceConstraint::homeAway()` | `byPosition()`, which builds the same limit under the name `First/second balance limit (N)`. |
 
 `getTotalLegs()` goes because of what it answers. The others are helpers
 that nothing in the library called. `ScheduleValidator` and
@@ -9648,6 +9672,35 @@ only:
   `['constraint' => $constraint]`, the reason `ConstraintViolation`.
 - `invalidSchedule($reason)`: the sentence `"Invalid schedule: {$reason}"`,
   the context `['reason' => $reason]`, the reason `InvalidSchedule`.
+
+### The names of 0.6.0
+
+Three names carried the words of one sport for something every format has.
+0.6.0 gave them neutral names and keeps the old ones working until `1.0.0`:
+
+- **The start time of an event.** `ScheduledEvent::getStartsAt()` and
+  `SlotAssignment::getStartsAt()` and `hasStartsAt()` replace the kickoff
+  getters. The plain-data forms write the time under `starts_at`: a
+  scheduled event, a scheduled schedule and a slot assignment are written
+  in format version 2, and a repack outcome in version 3. `fromArray()`
+  still reads the earlier versions, whose key is `kickoff`, so stored rows
+  load unchanged; what an application reads from a `toArray()` it stores
+  is the one change to make (`$data['starts_at']` for
+  `$data['kickoff']`). The fingerprint of a repack outcome is unchanged:
+  its scheme names the time `kickoff`, as it always did. The constructors
+  keep their parameter `$kickoff`, so that a call with named arguments
+  still works.
+- **The two positions of an event.** `byPosition()` on
+  `ConsecutiveRoleConstraint` and `RoleBalanceConstraint` builds the
+  limit `homeAway()` built, under the name `First/second consecutive
+  limit (N)` or `First/second balance limit (N)`, which is what a failure
+  report shows. The deprecated `homeAway()` keeps its name (`Home/Away
+  consecutive limit (N)`, `Home/Away balance limit (N)`) and the roles it
+  always gave, so a report that names it reads as before.
+- **A level result** keeps its name: `Result::isDraw()`, the draws of a
+  table and `WinDrawLossRanking` are the established words where results
+  can be level. The [glossary](#terminology) states the two senses of
+  "draw".
 
 ### The `tie_winner` metadata key
 

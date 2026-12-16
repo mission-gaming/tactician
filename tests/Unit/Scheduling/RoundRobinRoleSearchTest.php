@@ -240,14 +240,14 @@ describe('what a leg strategy says about its roles', function (): void {
     // nothing about what it reads, so nothing is advised.
     it('names the option that searches the first leg when a role constraint rejects a leg that follows a rule', function (LegStrategyInterface $strategy): void {
         $field = roleSearchSchedulerField(8);
-        $scheduler = new RoundRobinScheduler(ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(2))->build());
+        $scheduler = new RoundRobinScheduler(ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(2))->build());
 
         $failure = roleSearchFailure($scheduler, $field, new RoundRobinOptions(2, $strategy, false, new RoundParityRoleAssignment()));
 
         expect($failure)->toBeInstanceOf(IncompleteScheduleException::class)
             ->and($failure?->getMessage())->toStartWith('Failed to generate complete schedule for leg 2. Generated ')
             ->toEndWith(sprintf(
-                ' Constraints may be preventing complete schedule generation. A constraint on roles (Home/Away consecutive limit (2)) rejected an event of leg 2 in the roles %s gives it, which follow from the roles of leg 1 by a rule. The roles of leg 1 were not searched: RoundRobinOptions(backtracking: true) searches them.',
+                ' Constraints may be preventing complete schedule generation. A constraint on roles (First/second consecutive limit (2)) rejected an event of leg 2 in the roles %s gives it, which follow from the roles of leg 1 by a rule. The roles of leg 1 were not searched: RoundRobinOptions(backtracking: true) searches them.',
                 $strategy::class
             ));
     })->with([
@@ -333,7 +333,7 @@ describe('where no constraint rejects a role', function (): void {
     it('gives the shuffled legs their draws, with any constraint set and from a seed or a randomizer', function (): void {
         $accepting = [
             'a closure' => ConstraintSet::create()->custom(static fn(): bool => true, 'Accepts everything')->build(),
-            'a streak nobody reaches' => ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(100))->build(),
+            'a streak nobody reaches' => ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(100))->build(),
         ];
 
         foreach ([3, 4, 5, 8, 9] as $size) {
@@ -427,7 +427,7 @@ describe('what the scheduler says when it finds no roles', function (): void {
     // false.
     it('does not say the constraints reject every role of a first leg whose role search a bound stopped', function (): void {
         $field = roleSearchSchedulerField(12);
-        $constraints = ConstraintSet::create()->add(RoleBalanceConstraint::homeAway(3))->build();
+        $constraints = ConstraintSet::create()->add(RoleBalanceConstraint::byPosition(3))->build();
 
         $circle = new RoundRobinScheduler()->schedule($field, new RoundRobinOptions(3, new RepeatedLegStrategy()));
         $balanced = new RoundRobinScheduler($constraints)
@@ -562,7 +562,7 @@ describe('a first leg whose roles the scheduler searches within the rule of the 
     // seating is fixed by such a rule, so the roles are searched.
     it('searches the roles within the rule where a limit on the roles before an event rejects them', function (): void {
         $field = roleSearchSchedulerField(6);
-        $limit = ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(2))->build();
+        $limit = ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(2))->build();
         $hosting = new HostingRoleAssignment('p2');
 
         // Nobody plays three events in a row in one role: the host is

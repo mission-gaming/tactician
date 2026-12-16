@@ -107,7 +107,7 @@ describe('constraint sets that no schedule satisfies', function (): void {
             ->add(new MinimumRestPeriodsConstraint(2))
             ->add($seedProtection)
             ->add(MetadataConstraint::maxUniqueValues('region', 2))
-            ->add(ConsecutiveRoleConstraint::homeAway(2))
+            ->add(ConsecutiveRoleConstraint::byPosition(2))
             ->build();
         $options = new RoundRobinOptions(legs: 3, strategy: new MirroredLegStrategy());
         $scheduler = new RoundRobinScheduler($constraints);
@@ -275,7 +275,7 @@ describe('a limit of two same-role events in a row over two shuffled legs of eig
             ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
         )));
         $this->constraints = ConstraintSet::create()
-            ->add(ConsecutiveRoleConstraint::homeAway(2))
+            ->add(ConsecutiveRoleConstraint::byPosition(2))
             ->add(new MinimumRestPeriodsConstraint(1))
             ->build();
     });
@@ -342,7 +342,7 @@ describe('a limit of two same-role events in a row over two shuffled legs of eig
     // Every seed of the issue's forty, held to the limit and to its seed:
     // the same seed gives the same schedule from a new strategy.
     it('schedules them for every seed, and the same schedule for the same seed', function (): void {
-        $limit = ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(2))->build();
+        $limit = ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(2))->build();
         $schedules = [];
 
         for ($seed = 1; $seed <= 40; ++$seed) {
@@ -373,7 +373,7 @@ describe('a limit of two same-role events in a row over two repeated legs of eig
             static fn(string $suffix): array => [$suffix, null, []],
             ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
         )));
-        $this->constraints = ConstraintSet::create()->add(ConsecutiveRoleConstraint::homeAway(2))->build();
+        $this->constraints = ConstraintSet::create()->add(ConsecutiveRoleConstraint::byPosition(2))->build();
     });
 
     // The count: the first leg of the round-parity roles keeps the limit by
@@ -468,7 +468,7 @@ describe('a pairing with no round open to it in the second of two shuffled legs 
             return !($ids === ['team-a', 'team-b'] && ($event->getRound()?->getNumber() ?? 0) >= 8);
         };
         $this->constraints = ConstraintSet::create()
-            ->add(ConsecutiveRoleConstraint::homeAway(2))
+            ->add(ConsecutiveRoleConstraint::byPosition(2))
             ->custom($this->closed, 'Closed rounds')
             ->build();
     });

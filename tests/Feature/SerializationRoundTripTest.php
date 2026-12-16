@@ -237,8 +237,9 @@ describe('the format version of an array that is written', function (): void {
 
         for ($i = 0; $i < ROUND_TRIP_INSTANCES; ++$i) {
             $written = plainDataOf($form['generate']($random, $field));
-            $unversioned = $written;
-            unset($unversioned['format_version']);
+            // As version 1 writes the same value: a key renamed since is
+            // under its version 1 name
+            $unversioned = PlainDataForms::asVersionOne($name, $written);
 
             expect(plainDataOf($form['read']($unversioned, $registry)))->toBe($written, "{$name}, instance {$i}");
         }

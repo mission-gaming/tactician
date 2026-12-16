@@ -147,13 +147,13 @@ function swissSearchConstraints(): array
     return [
         'none' => null,
         'an empty set' => new ConstraintSet([]),
-        'role streak of 1' => new ConstraintSet([ConsecutiveRoleConstraint::homeAway(1)]),
+        'role streak of 1' => new ConstraintSet([ConsecutiveRoleConstraint::byPosition(1)]),
         'role streak of 1 under an extractor of the caller\'s' => new ConstraintSet([new ConsecutiveRoleConstraint(
             1,
             static fn(Event $event, Participant $participant): bool => $event->getParticipants()[0]->getId() === $participant->getId()
         )]),
         'role balance of 1 and no neighbours' => new ConstraintSet([
-            RoleBalanceConstraint::homeAway(1),
+            RoleBalanceConstraint::byPosition(1),
             new CallableConstraint(
                 static fn(Event $event): bool => abs(($event->getParticipants()[0]->getSeed() ?? 0) - ($event->getParticipants()[1]->getSeed() ?? 0)) !== 1,
                 'No neighbours'
@@ -174,9 +174,9 @@ function swissSearchConstraints(): array
             new MinimumRestPeriodsConstraint(2),
             new NoRepeatPairings(),
         ]),
-        'role balance of 1' => new ConstraintSet([RoleBalanceConstraint::homeAway(1)]),
+        'role balance of 1' => new ConstraintSet([RoleBalanceConstraint::byPosition(1)]),
         'role balance of 1 and seed protection' => new ConstraintSet([
-            RoleBalanceConstraint::homeAway(1),
+            RoleBalanceConstraint::byPosition(1),
             new SeedProtectionConstraint(3, 1.0),
         ]),
     ];
@@ -404,7 +404,7 @@ describe('SwissRoundSearch under constraints that could tell how they are asked'
         // context it was shown it with.
         $log = [];
         $constraints = new ConstraintSet([
-            RoleBalanceConstraint::homeAway(1),
+            RoleBalanceConstraint::byPosition(1),
             new CallableConstraint(
                 static function (Event $event, SchedulingContext $context) use (&$log): bool {
                     $inRound = $context->getEventsInRound($event->getRound()?->getNumber() ?? 0);
@@ -589,13 +589,13 @@ describe('The constraints the Swiss round search may take its shortcut for', fun
         $instances = [
             NoRepeatPairings::class => [new NoRepeatPairings(), new NoRepeatPairings(acrossLegs: true)],
             MinimumRestPeriodsConstraint::class => [new MinimumRestPeriodsConstraint(1), new MinimumRestPeriodsConstraint(3)],
-            RoleBalanceConstraint::class => [RoleBalanceConstraint::homeAway(1), RoleBalanceConstraint::homeAway(2)],
+            RoleBalanceConstraint::class => [RoleBalanceConstraint::byPosition(1), RoleBalanceConstraint::byPosition(2)],
             SeedProtectionConstraint::class => [new SeedProtectionConstraint(2, 0.5), new SeedProtectionConstraint(4, 1.0)],
         ];
         expect(array_keys($instances))->toEqualCanonicalizing(ConstraintPurity::KNOWN);
         // And the limits on streaks of one role that the factories build,
         // which ConstraintPurity knows besides the listed classes
-        $instances[ConsecutiveRoleConstraint::class] = [ConsecutiveRoleConstraint::homeAway(1), ConsecutiveRoleConstraint::position(2)];
+        $instances[ConsecutiveRoleConstraint::class] = [ConsecutiveRoleConstraint::byPosition(1), ConsecutiveRoleConstraint::position(2)];
         foreach ($instances as $constraintsOfClass) {
             foreach ($constraintsOfClass as $constraint) {
                 expect(ConstraintPurity::constraintIsKnown($constraint))->toBeTrue($constraint->getName());
@@ -712,7 +712,7 @@ describe('Swiss pairing where dead ends are common', function (): void {
         // The limit rules out many pairings of the later rounds, so this is
         // a round the search has to back out of dead ends to pair.
         $field = swissSearchField(24);
-        $schedule = new SwissScheduler(new ConstraintSet([ConsecutiveRoleConstraint::homeAway(2)]))
+        $schedule = new SwissScheduler(new ConstraintSet([ConsecutiveRoleConstraint::byPosition(2)]))
             ->schedule($field, new SwissOptions(5));
 
         expect(count($schedule))->toBe(60);

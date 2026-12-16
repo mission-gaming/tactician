@@ -165,7 +165,7 @@ describe('everything src/ throws', function () use ($root, $sourceFiles, $source
         $subjects = array_count_values(array_column($sites, 'subject'));
         expect($subjects[InvalidInputException::class] ?? 0)->toBeGreaterThanOrEqual(60);
         expect($subjects[InvariantViolationException::class] ?? 0)->toBeGreaterThanOrEqual(3);
-        // SlotAssignment::getKickoff(), and the instants and the capacity of a SessionGrid.
+        // SlotAssignment::getStartsAt(), and the instants and the capacity of a SessionGrid.
         expect($subjects[UnavailableValueException::class] ?? 0)->toBeGreaterThanOrEqual(3);
         expect($subjects[InvalidConfigurationException::class] ?? 0)->toBeGreaterThan(100);
         expect($subjects[IncompleteScheduleException::class] ?? 0)->toBeGreaterThanOrEqual(1);

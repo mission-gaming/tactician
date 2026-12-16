@@ -31,7 +31,7 @@ use MissionGaming\Tactician\RoleAssignment\LegBalanceRule;
  *
  * A set is known when it holds only objects of the classes in KNOWN, and
  * ConsecutiveRoleConstraint objects built by one of its factories
- * (homeAway(), position()), whose role extractor is the library's own
+ * (byPosition(), position() and the deprecated homeAway()), whose role extractor is the library's own
  * (ConsecutiveRoleConstraint::extractsRolesByPosition()). Each of those:
  *
  * - runs no code of the caller's. That is what keeps out

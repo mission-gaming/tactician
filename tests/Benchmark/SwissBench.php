@@ -44,7 +44,7 @@ final class SwissBench
     public function benchSchedule24UnderARoleStreakLimit(): void
     {
         for ($repeat = 0; $repeat < 5; ++$repeat) {
-            $schedule = new SwissScheduler(new ConstraintSet([ConsecutiveRoleConstraint::homeAway(2)]))
+            $schedule = new SwissScheduler(new ConstraintSet([ConsecutiveRoleConstraint::byPosition(2)]))
                 ->schedule($this->field, new SwissOptions(5));
 
             if (count($schedule) !== 60) {

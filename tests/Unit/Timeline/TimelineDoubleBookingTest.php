@@ -201,7 +201,7 @@ describe('a participant in two events of one round at different times', function
         $scheduled = new TimelineAssigner()->assign($schedule, twoPitchTimeline(2));
 
         expect(array_map(
-            fn($scheduledEvent): string => $scheduledEvent->getKickoff()->format('H:i'),
+            fn($scheduledEvent): string => $scheduledEvent->getStartsAt()->format('H:i'),
             $scheduled->getScheduledEvents()
         ))->toBe(['18:00', '18:00', '20:00']);
     });

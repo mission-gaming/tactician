@@ -48,16 +48,16 @@ describe('A kickoff with a fraction of a second', function (): void {
         $kickoff = new DateTimeImmutable("2026-08-01 18:00:00{$fraction}", new DateTimeZone('Europe/London'));
 
         $data = new ScheduledEvent($event, $kickoff)->toArray();
-        $readBack = ScheduledEvent::fromArray($data, $participants)->getKickoff();
+        $readBack = ScheduledEvent::fromArray($data, $participants)->getStartsAt();
 
-        expect($data['kickoff'])->toBe("2026-08-01T17:00:00{$written}Z")
+        expect($data['starts_at'])->toBe("2026-08-01T17:00:00{$written}Z")
             ->and($readBack->format('U.u'))->toBe($kickoff->format('U.u'));
     })->with(kickoffFractions());
 
     it('is written with it by a slot assignment', function (string $fraction, string $written): void {
         $kickoff = new DateTimeImmutable("2026-08-12 20:15:00{$fraction}", new DateTimeZone('Europe/London'));
 
-        expect(new SlotAssignment('e1', 0, 0, $kickoff)->toArray()['kickoff'])->toBe("2026-08-12T19:15:00{$written}Z");
+        expect(new SlotAssignment('e1', 0, 0, $kickoff)->toArray()['starts_at'])->toBe("2026-08-12T19:15:00{$written}Z");
     })->with(kickoffFractions());
 
     // PHP holds a time before 1970 as a negative count of seconds and a
@@ -68,19 +68,19 @@ describe('A kickoff with a fraction of a second', function (): void {
         $kickoff = new DateTimeImmutable('1969-12-31 23:59:59.75', new DateTimeZone('UTC'));
 
         $data = new ScheduledEvent($event, $kickoff)->toArray();
-        $readBack = ScheduledEvent::fromArray($data, $participants)->getKickoff();
+        $readBack = ScheduledEvent::fromArray($data, $participants)->getStartsAt();
 
-        expect($data['kickoff'])->toBe('1969-12-31T23:59:59.750000Z')
+        expect($data['starts_at'])->toBe('1969-12-31T23:59:59.750000Z')
             ->and($readBack->format('Y-m-d H:i:s.u'))->toBe('1969-12-31 23:59:59.750000')
-            ->and(new SlotAssignment('e1', 0, 0, $kickoff)->toArray()['kickoff'])->toBe('1969-12-31T23:59:59.750000Z');
+            ->and(new SlotAssignment('e1', 0, 0, $kickoff)->toArray()['starts_at'])->toBe('1969-12-31T23:59:59.750000Z');
     });
 
     it('is written to the second when it is on a whole second', function (): void {
         $event = new Event([new Participant('a', 'A'), new Participant('b', 'B')], new Round(1));
         $kickoff = new DateTimeImmutable('2026-08-01 18:00:00', new DateTimeZone('Europe/London'));
 
-        expect(new ScheduledEvent($event, $kickoff)->toArray()['kickoff'])->toBe('2026-08-01T17:00:00Z')
-            ->and(new SlotAssignment('e1', 0, 0, $kickoff)->toArray()['kickoff'])->toBe('2026-08-01T17:00:00Z');
+        expect(new ScheduledEvent($event, $kickoff)->toArray()['starts_at'])->toBe('2026-08-01T17:00:00Z')
+            ->and(new SlotAssignment('e1', 0, 0, $kickoff)->toArray()['starts_at'])->toBe('2026-08-01T17:00:00Z');
     });
 });
 
@@ -114,7 +114,7 @@ describe('Kickoffs assigned from a start with a fraction of a second', function 
                     $slot = $slotsSeen[$round] ?? 0;
                     $slotsSeen[$round] = $slot + 1;
 
-                    expect($readBack[$index]->getKickoff()->format('Y-m-d H:i:s.u'))
+                    expect($readBack[$index]->getStartsAt()->format('Y-m-d H:i:s.u'))
                         ->toBe($timeline->getSlotTime($round, $slot)->format('Y-m-d H:i:s.u'), "{$zone}, {$roundInterval}/{$slotInterval}, round {$round}, slot {$slot}");
                 }
             }
@@ -139,7 +139,7 @@ describe('A repack on a grid whose session starts with a fraction of a second', 
     it('writes each kickoff as the slot time of the grid', function () use ($repackOn): void {
         $outcome = $repackOn('2026-08-12 20:15:00.25');
 
-        $kickoffs = array_column($outcome->toArray()['assignments'], 'kickoff');
+        $kickoffs = array_column($outcome->toArray()['assignments'], 'starts_at');
         sort($kickoffs);
 
         expect($kickoffs)->toBe(['2026-08-12T19:15:00.250000Z', '2026-08-12T19:40:00.250000Z']);
