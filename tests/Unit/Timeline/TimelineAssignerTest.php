@@ -320,6 +320,47 @@ describe('ScheduledSchedule', function (): void {
         ]))->toThrow(InvalidArgumentException::class, 'non-empty');
     });
 
+    // A scheduled schedule nests scheduled events, which are written without
+    // a version of their own: each is read in the schedule's version, and
+    // an event that states a version is read in that one (ADR 0005)
+    it('reads each event in the version of the schedule unless the event states its own', function (): void {
+        $participants = [
+            ['id' => 'p1', 'label' => 'Alice', 'seed' => null, 'metadata' => []],
+            ['id' => 'p2', 'label' => 'Bob', 'seed' => null, 'metadata' => []],
+        ];
+        $event = ['participants' => ['p1', 'p2'], 'round' => ['number' => 1, 'metadata' => []], 'metadata' => []];
+        $startOf = static fn(array $data): string => ScheduledSchedule::fromArray($data)
+            ->getScheduledEvents()[0]->getStartsAt()->format(DATE_ATOM);
+        $schedule = static fn(?int $version, array $scheduledEvent): array => [
+            ...($version === null ? [] : ['format_version' => $version]),
+            'participants' => $participants,
+            'events' => [['event' => $event, 'resource' => null, ...$scheduledEvent]],
+        ];
+        $asKickoff = ['kickoff' => '2026-08-01T19:00:00Z'];
+        $asStartsAt = ['starts_at' => '2026-08-01T19:00:00Z'];
+
+        // In the schedule's version: unstated and 1 are kickoff, 2 starts_at
+        expect($startOf($schedule(null, $asKickoff)))->toBe('2026-08-01T19:00:00+00:00')
+            ->and($startOf($schedule(1, $asKickoff)))->toBe('2026-08-01T19:00:00+00:00')
+            ->and($startOf($schedule(2, $asStartsAt)))->toBe('2026-08-01T19:00:00+00:00')
+            // In a version the event states, whatever the schedule's
+            ->and($startOf($schedule(2, ['format_version' => 1, ...$asKickoff])))->toBe('2026-08-01T19:00:00+00:00')
+            ->and($startOf($schedule(null, ['format_version' => 2, ...$asStartsAt])))->toBe('2026-08-01T19:00:00+00:00');
+
+        // Each version refuses the key of the other, and an event refuses a
+        // version this release does not read
+        expect(fn() => ScheduledSchedule::fromArray($schedule(null, $asStartsAt)))
+            ->toThrow(InvalidArgumentException::class, "Unknown key in scheduled event data: 'starts_at'")
+            ->and(fn() => ScheduledSchedule::fromArray($schedule(2, $asKickoff)))
+            ->toThrow(InvalidArgumentException::class, "Unknown key in scheduled event data: 'kickoff'")
+            ->and(fn() => ScheduledSchedule::fromArray($schedule(2, ['format_version' => 1, ...$asStartsAt])))
+            ->toThrow(InvalidArgumentException::class, "Unknown key in scheduled event data: 'starts_at'")
+            ->and(fn() => ScheduledSchedule::fromArray($schedule(2, ['format_version' => 3, ...$asStartsAt])))
+            ->toThrow(InvalidArgumentException::class, 'scheduled event data')
+            ->and(fn() => ScheduledSchedule::fromArray($schedule(3, $asStartsAt)))
+            ->toThrow(InvalidArgumentException::class, 'scheduled schedule data');
+    });
+
     // The UTC invariant is enforced, not assumed: a zoned kickoff is
     // normalized on construction, so serialization's literal 'Z' suffix
     // is always truthful
