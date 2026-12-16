@@ -8,6 +8,7 @@ use MissionGaming\Tactician\Constraints\ConstraintSet;
 use MissionGaming\Tactician\DTO\Event;
 use MissionGaming\Tactician\DTO\Round;
 use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
+use MissionGaming\Tactician\Exceptions\InvalidInputException;
 use MissionGaming\Tactician\Scheduling\SchedulingContext;
 use MissionGaming\Tactician\Stage\PairwiseEvents;
 use Override;
@@ -67,6 +68,8 @@ final readonly class RepeatedLegStrategy implements LegStrategyInterface
      *
      * @throws InvalidConfigurationException When given more than two participants (reason
      *                                       `NonPairwiseEvent`)
+     * @throws InvalidInputException When given fewer than two participants, of whom no event
+     *                               can be made
      */
     #[Override]
     public function generateEventForLeg(
@@ -77,6 +80,10 @@ final readonly class RepeatedLegStrategy implements LegStrategyInterface
     ): Event {
         if (count($participants) > 2) {
             throw PairwiseEvents::refusalOf($participants, $round, 'The repeated leg strategy');
+        }
+
+        if (count($participants) < 2) {
+            throw new InvalidInputException('The repeated leg strategy makes an event of a pairing of two participants, and was given ' . count($participants));
         }
 
         // For repeated strategy, always use the same order regardless of leg

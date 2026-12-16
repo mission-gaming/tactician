@@ -6,6 +6,7 @@ use MissionGaming\Tactician\Constraints\ConstraintSet;
 use MissionGaming\Tactician\DTO\Participant;
 use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
 use MissionGaming\Tactician\Exceptions\InvalidConfigurationReason;
+use MissionGaming\Tactician\Exceptions\InvalidInputException;
 use MissionGaming\Tactician\LegStrategies\LegPlanContribution;
 use MissionGaming\Tactician\LegStrategies\LegStrategyInterface;
 use MissionGaming\Tactician\LegStrategies\MirroredLegStrategy;
@@ -115,5 +116,20 @@ describe('LegStrategy event generation edges', function (): void {
         $pair = [$participants[0], $participants[1]];
         $shuffled = new ShuffledLegStrategy(seed: 1);
         expect($shuffled->generateEventForLeg($pair, 1, 1, $context)->getParticipants())->toBe($pair);
+    });
+
+    // Of one participant no event can be made. Each strategy says so
+    // itself, in every leg, rather than read a second participant that is
+    // not there (a warning and an error in a reversed leg)
+    it('refuses fewer than two participants in every leg', function (): void {
+        $participants = contributionParticipants(2);
+        $context = roundRobinContext($participants, [], legs: 2);
+
+        foreach (allLegStrategies() as $strategy) {
+            foreach ([1, 2] as $leg) {
+                expect(fn() => $strategy->generateEventForLeg([$participants[0]], $leg, $leg, $context))
+                    ->toThrow(InvalidInputException::class, 'two participants, and was given 1');
+            }
+        }
     });
 });

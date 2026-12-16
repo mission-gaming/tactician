@@ -72,9 +72,11 @@ heading **Output change (fix)**.
     `RoundRobinPlan::findUnplayedPairings()`, which ignored such a result;
   - the leg strategies' `generateEventForLeg()`, which returned no event
     for more than two participants (its return type is now `Event`, not
-    `?Event`), and the round-robin scheduler, which now refuses such an
-    event from a leg strategy of the caller's where its integrity check
-    failed the schedule as incomplete;
+    `?Event`; given fewer than two, of whom no event can be made, it
+    throws an `InvalidInputException` where it returned no event), and the
+    round-robin scheduler, which now refuses such an event from a leg
+    strategy of the caller's where its integrity check failed the
+    schedule as incomplete;
   - `RoleBalanceConstraint`, `ConsecutiveRoleConstraint::byPosition()`
     (and the deprecated `homeAway()`) and the constraint that
     `BalancedRoleAssignment::rule()` and
