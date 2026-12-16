@@ -300,7 +300,7 @@ final readonly class PotDrawPlan implements StagePlan
         $roleBalanceByPot = [];
 
         foreach ($schedule->getEvents() as $index => $event) {
-            $eventParticipants = array_values($event->getParticipants());
+            $eventParticipants = $event->getParticipants();
             if (count($eventParticipants) !== 2) {
                 $violations[] = sprintf(
                     'Event %d has %d participants; pot draw events must have exactly 2 participants.',

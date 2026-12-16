@@ -28,6 +28,43 @@ heading **Output change (fix)**.
 
 ### Changed
 
+- **Breaking: an event holds its participants as a list** (#147).
+  `new Event()` drops the keys of the participant array and keeps its
+  values in the order given, so `getParticipants()` returns keys 0, 1, ...
+  for every event; before, it returned the array as given. The library
+  reads roles by index, and an event built from an array that was not a
+  list was read two ways: the components that index the array (among them
+  the role metrics, `RoleBalanceConstraint`, `SwissPlan` and the
+  elimination engines) met no index 0 for string keys, and for integer keys out
+  of order (`[1 => $a, 0 => $b]`) took `$b` for first-named where the
+  components that read the order took `$a`. Every component now reads the
+  order. The components that compensated for keys (`RoundRobinPlan`,
+  `PotDrawPlan`, `MatchOutcomeSelector`, the engines, the stage state) do
+  not any more, and give the same answers. Nothing the library generates
+  changes: its events were always built from lists. `Event::toArray()`
+  writes `participants` as a list too, where it wrote the keys given (a
+  JSON object where the keys were strings); `fromArray()` read the IDs in
+  their order whatever the keys, before and now, so the form keeps format
+  version 1 and stored data reads back as it did. Who is affected: code
+  that builds an event from an array with string or sparse keys and reads
+  `getParticipants()` or `toArray()['participants']` by those keys. To
+  migrate, read by position (`getParticipants()[0]` is first-named), or
+  keep the keys beside the event, for example in its metadata.
+- The table of a stage is assembled in one internal type (#266).
+  `Stage\StageTable` holds the list a table covers (the entrant list with
+  a withdrawn entrant in its place for a bracket and a league, the active
+  participants then the withdrawn for a Swiss stage, and everyone else the
+  state has seen after it in the order of their IDs), what a bye is
+  credited with, and the table itself: `StandingsCalculator::calculateWith()`
+  followed by `Standings::withTiedSetsOrderedBy()` with the same list. The
+  round-robin, Swiss and elimination engines and `StageOutcome` call it in
+  place of copies of their own; ADRs 0004, 0009, 0014, 0017 and 0019 are
+  still the rules. The Swiss list no longer relies on the order of
+  `StageState::getAllSeenParticipants()`, and that order is now documented
+  on the method: the active participants first, then the others where the
+  recorded rounds, results, adjustments and entrant list first name them.
+  Internal restructuring only. No output and no public signature changes.
+
 - **The start time is written under `starts_at`** (#102). Each form that
   wrote `kickoff` takes its next format version and writes `starts_at` in
   its place: a scheduled event (`ScheduledEvent::toArray()`) and a scheduled

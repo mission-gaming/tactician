@@ -24,6 +24,7 @@ use MissionGaming\Tactician\Stage\RoundPairing;
 use MissionGaming\Tactician\Stage\StageEngineInterface;
 use MissionGaming\Tactician\Stage\StageOutcome;
 use MissionGaming\Tactician\Stage\StageState;
+use MissionGaming\Tactician\Stage\StageTable;
 use MissionGaming\Tactician\Stage\SwissPlan;
 use MissionGaming\Tactician\Stage\Withdrawal;
 use MissionGaming\Tactician\Standings\Adjustment;
@@ -607,7 +608,7 @@ final readonly class SwissPairingEngine implements StageEngineInterface, Fingerp
             foreach ($pairing->getEvents() as $event) {
                 $pairs[] = 'event ' . PairKey::of(...array_map(
                     static fn(Participant $participant): string => $participant->getId(),
-                    array_values($event->getParticipants())
+                    $event->getParticipants()
                 ));
             }
             foreach ($pairing->getByes() as $bye) {
@@ -792,17 +793,14 @@ final readonly class SwissPairingEngine implements StageEngineInterface, Fingerp
      */
     private function table(StageState $state): Standings
     {
-        $entrants = $this->entrants($state);
-
-        return $this->standingsCalculator
-            ->calculateWith(
-                $entrants,
-                $state->getResults(),
-                $state->getByeCounts(),
-                $state->getAdjustments(),
-                $this->creditsPerBye()
-            )
-            ->withTiedSetsOrderedBy($entrants);
+        return StageTable::calculate(
+            $this->standingsCalculator,
+            $this->entrants($state),
+            $state->getResults(),
+            $state->getByeCounts(),
+            $state->getAdjustments(),
+            $this->creditsPerBye()
+        );
     }
 
     /**
@@ -817,7 +815,7 @@ final readonly class SwissPairingEngine implements StageEngineInterface, Fingerp
      */
     private function creditsPerBye(): int
     {
-        return $this->standingsCalculator->getRankingStrategy() instanceof RankingStrategyWithByeValue ? 1 : 0;
+        return StageTable::creditsPerBye($this->standingsCalculator);
     }
 
     /**
@@ -828,20 +826,14 @@ final readonly class SwissPairingEngine implements StageEngineInterface, Fingerp
      * only in the rounds and results that name it. The withdrawn are
      * therefore listed in the order of their IDs (the total order the
      * standings calculator falls back on), so that the list is the same
-     * whatever order the recorded events and results are in.
+     * whatever order the recorded events and results are in. The rule is
+     * held by StageTable::activeThenWithdrawn().
      *
      * @return list<Participant>
      */
     private function entrants(StageState $state): array
     {
-        $active = array_values($state->getParticipants());
-        $withdrawn = array_slice(array_values($state->getAllSeenParticipants()), count($active));
-        usort(
-            $withdrawn,
-            static fn(Participant $first, Participant $second): int => EntryOrder::compareIds($first->getId(), $second->getId())
-        );
-
-        return [...$active, ...$withdrawn];
+        return StageTable::activeThenWithdrawn($state);
     }
 
     /**

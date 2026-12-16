@@ -188,6 +188,9 @@ describe('every type in src/', function () use ($policy, $sourceFiles, $sourceTy
             'Stage\EventKey',
             'Stage\PairKey',
             'Stage\SelectionTies',
+            // New in 0.6.0 and never public: the table of a stage, which
+            // the engines and StageOutcome assemble through it (#266)
+            'Stage\StageTable',
             'Stage\TieResolution',
             'Standings\DecidedOrder',
             'Standings\EntryOrder',

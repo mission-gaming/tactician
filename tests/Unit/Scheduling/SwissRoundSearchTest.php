@@ -508,65 +508,77 @@ describe('SwissRoundSearch under constraints that could tell how they are asked'
         expect($paired)->toBeGreaterThan(100);
     });
 
-    it('gives up the shortcut when a constraint it knows fails on a malformed history', function (): void {
-        // RoleBalanceConstraint reads the two participants of a recorded
-        // event by position, and fails on an event whose participants are
-        // not a list. The shortcut puts every open pair to the constraints
-        // before it starts; when one of those questions fails it must run
-        // the plain search instead, so that the failure comes from the
-        // question the plain search asks, or not at all when the plain
-        // search never asks it.
-        $constraints = new ConstraintSet([RoleBalanceConstraint::byPosition(1)]);
-        $randomizer = new Randomizer(new Mt19937(7));
-
-        // The warning PHP raises for the missing position becomes an
-        // exception, as it is in an application that converts errors.
-        set_error_handler(static function (int $severity, string $message): never {
-            throw new ErrorException($message, 0, $severity);
-        });
+    it('gives up the shortcut when a constraint it knows fails on a malformed history, wherever the plain search would meet the failure', function (): void {
+        // The history holds one meeting of one pair whose round cannot be
+        // read: an event no constructor makes, built here without one. Its
+        // participants are a list, so the event index files it as every
+        // event is filed, and only MinimumRestPeriodsConstraint, which reads
+        // the round of each meeting of the pair it is asked about, fails,
+        // and only when it is asked about that pair. The shortcut asks about
+        // every open pair before it starts, the plain search only about the
+        // pairs it reaches: when the plain search pairs the round without
+        // reaching that pair, the shortcut must pair it the same, and when
+        // the plain search reaches it after other questions, the failure
+        // must be the same failure. (Before #147 the malformed event was one
+        // with keyed participants; an event holds a list now, and an event
+        // made without the constructor with keyed participants fails every
+        // question through the event index, so the failure would always
+        // come at the first question and the guard would be tested at that
+        // question only.)
+        $constraints = new ConstraintSet([new MinimumRestPeriodsConstraint(1)]);
+        $randomizer = new Randomizer(new Mt19937(11));
 
         $outcomes = ['threw' => 0, 'paired' => 0, 'nothing' => 0];
-        try {
-            for ($case = 0; $case < 300; ++$case) {
-                $size = 2 * $randomizer->getInt(3, 5);
-                $field = swissSearchField($size);
-                $played = [];
-                for ($a = 0; $a < $size; ++$a) {
-                    for ($b = $a + 1; $b < $size; ++$b) {
-                        if ($randomizer->getInt(0, 99) < 55) {
-                            $played[] = [$a, $b];
-                        }
-                    }
-                }
-                $history = swissHistory($field, $played);
-                // One recorded event, of one participant, keyed by role.
-                $victim = $randomizer->getInt(0, $size - 1);
-                $other = ($victim + 1 + $randomizer->getInt(0, $size - 2)) % $size;
-                $events = [...$history['events'], new Event(['home' => $field[$victim], 'away' => $field[$other]], new Round(3))];
-                $context = new SchedulingContext($field, new SwissPlan($field, 6), $events);
-
-                $expected = swissSearchOutcome(fn(): ?array => pairRoundWithoutPruning($field, $history['played'], $history['homeCounts'], $constraints, $context, 4));
-                ++$outcomes[str_starts_with($expected, 'threw') ? 'threw' : ($expected === 'paired: nothing' ? 'nothing' : 'paired')];
-
-                foreach ([null, 0, 2] as $allowance) {
-                    $search = new SwissRoundSearch($constraints, $history['played'], $history['homeCounts'], $context, 4, $allowance);
-                    $outcome = swissSearchOutcome(fn(): ?array => $search->pair($field));
-                    if ($outcome !== $expected) {
-                        expect([$case, $allowance, $outcome])->toBe([$case, $allowance, $expected]);
+        for ($case = 0; $case < 300; ++$case) {
+            $size = 2 * $randomizer->getInt(3, 5);
+            $field = swissSearchField($size);
+            $played = [];
+            for ($a = 0; $a < $size; ++$a) {
+                for ($b = $a + 1; $b < $size; ++$b) {
+                    if ($randomizer->getInt(0, 99) < 45) {
+                        $played[] = [$a, $b];
                     }
                 }
             }
-        } finally {
-            restore_error_handler();
+            $history = swissHistory($field, $played);
+            // A pair the history has not played: its meeting is the
+            // malformed event, and the searches still take it for open.
+            $open = [];
+            for ($a = 0; $a < $size; ++$a) {
+                for ($b = $a + 1; $b < $size; ++$b) {
+                    if (!isset($history['played'][PairKey::of($field[$a]->getId(), $field[$b]->getId())])) {
+                        $open[] = [$a, $b];
+                    }
+                }
+            }
+            if ($open === []) {
+                continue;
+            }
+            [$first, $second] = $open[$randomizer->getInt(0, count($open) - 1)];
+            $meeting = new ReflectionClass(Event::class)->newInstanceWithoutConstructor();
+            new ReflectionProperty(Event::class, 'participants')->setValue($meeting, [$field[$first], $field[$second]]);
+            new ReflectionProperty(Event::class, 'metadata')->setValue($meeting, []);
+            $context = new SchedulingContext($field, new SwissPlan($field, 6), [...$history['events'], $meeting]);
+
+            $expected = swissSearchOutcome(fn(): ?array => pairRoundWithoutPruning($field, $history['played'], $history['homeCounts'], $constraints, $context, 4));
+            ++$outcomes[str_starts_with($expected, 'threw') ? 'threw' : ($expected === 'paired: nothing' ? 'nothing' : 'paired')];
+
+            foreach ([null, 0, 2] as $allowance) {
+                $search = new SwissRoundSearch($constraints, $history['played'], $history['homeCounts'], $context, 4, $allowance);
+                $outcome = swissSearchOutcome(fn(): ?array => $search->pair($field));
+                if ($outcome !== $expected) {
+                    expect([$case, $allowance, $outcome])->toBe([$case, $allowance, $expected]);
+                }
+            }
         }
 
-        // Every pairing needs the participant whose history is malformed, so
-        // the plain search either fails on it or finds no pairing without
-        // asking about it. A shortcut that went on without the pairs whose
-        // question failed would report "nothing" for all of them.
-        expect($outcomes['threw'])->toBeGreaterThan(100);
-        expect($outcomes['nothing'])->toBeGreaterThan(10);
-        expect($outcomes['paired'])->toBe(0);
+        fwrite(STDERR, json_encode($outcomes) . "\n");
+        // Both kinds of round, often: one the plain search pairs without
+        // reaching the pair, which a shortcut that let the failure out would
+        // throw on, and one in which it reaches it, which a shortcut that
+        // went on without the pair would pair or find nothing for.
+        expect($outcomes['threw'])->toBeGreaterThan(30);
+        expect($outcomes['paired'])->toBeGreaterThan(30);
     });
 });
 

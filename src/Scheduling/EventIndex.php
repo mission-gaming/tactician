@@ -215,7 +215,7 @@ final class EventIndex
     private function distinctIds(Event $event): array
     {
         $participants = $event->getParticipants();
-        if (count($participants) === 2 && isset($participants[0], $participants[1])) {
+        if (count($participants) === 2) {
             $first = $participants[0]->getId();
             $second = $participants[1]->getId();
 

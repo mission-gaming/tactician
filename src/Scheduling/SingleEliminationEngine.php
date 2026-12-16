@@ -25,6 +25,7 @@ use MissionGaming\Tactician\Stage\RoundPairing;
 use MissionGaming\Tactician\Stage\StageEngineInterface;
 use MissionGaming\Tactician\Stage\StageOutcome;
 use MissionGaming\Tactician\Stage\StageState;
+use MissionGaming\Tactician\Stage\StageTable;
 use MissionGaming\Tactician\Standings\Adjustment;
 use MissionGaming\Tactician\Standings\Standings;
 use MissionGaming\Tactician\Standings\StandingsCalculator;
@@ -1020,7 +1021,7 @@ final readonly class SingleEliminationEngine implements StageEngineInterface, Fi
                         'round' => $round,
                         'participants' => array_map(
                             static fn(Participant $participant): string => $participant->getId(),
-                            array_values($event->getParticipants())
+                            $event->getParticipants()
                         ),
                     ],
                     reason: InvalidConfigurationReason::RecordedRoundMismatch
@@ -1159,16 +1160,14 @@ final readonly class SingleEliminationEngine implements StageEngineInterface, Fi
             fn($result) => ($result->getEvent()->getRound()?->getNumber() ?? 0) < $beforeRound
         ));
 
-        $entrants = $this->entrantsOf($state);
-        $standings = $this->standingsCalculator
-            ->calculateWith(
-                $entrants,
-                $this->resultsForStandings($priorResults, $levelAdvancers),
-                $byes,
-                $adjustments,
-                $byes === [] ? $this->options->legsPerTie : $this->creditsPerBye($this->standingsCalculator, $this->options->legsPerTie)
-            )
-            ->withTiedSetsOrderedBy($entrants);
+        $standings = StageTable::calculate(
+            $this->standingsCalculator,
+            $this->entrantsOf($state),
+            $this->resultsForStandings($priorResults, $levelAdvancers),
+            $byes,
+            $adjustments,
+            $byes === [] ? $this->options->legsPerTie : $this->creditsPerBye($this->standingsCalculator, $this->options->legsPerTie)
+        );
 
         $survivorIds = [];
         foreach ($survivors as $survivor) {

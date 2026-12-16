@@ -36,7 +36,7 @@ final class EventKey
 
         return ($event->getRound()?->getNumber() ?? 0) . ':' . PairKey::of(...array_map(
             static fn(Participant $participant): string => $participant->getId(),
-            array_values($event->getParticipants())
+            $event->getParticipants()
         )) . ':' . (is_int($leg) ? $leg : 1);
     }
 }

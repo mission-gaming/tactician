@@ -262,9 +262,10 @@ describe('RoundRobinPlan', function (): void {
         expect($violations)->toContain('Event 2 contains participant p2 twice.');
     });
 
-    // An event keeps the participant array it is given, keys included. The
-    // plan read the two sides by the keys 0 and 1, so other keys were a raw
-    // PHP warning and a call on null.
+    // An event built from an array with other keys than 0 and 1 holds its
+    // participants in the order given (#147). The plan read the two sides
+    // by the keys 0 and 1, so before that other keys were a raw PHP warning
+    // and a call on null.
     it('reads the two sides of an event by their order, whatever the array keys are', function (array $keys): void {
         [$participant1, $participant2, $participant3] = roundRobinPlanParticipants(3);
         $plan = new RoundRobinPlan([$participant1, $participant2, $participant3], 1);
