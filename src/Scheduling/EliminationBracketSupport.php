@@ -18,9 +18,9 @@ use MissionGaming\Tactician\Stage\PairKey;
 use MissionGaming\Tactician\Stage\RoundPairing;
 use MissionGaming\Tactician\Stage\SettledTie;
 use MissionGaming\Tactician\Stage\StageState;
+use MissionGaming\Tactician\Stage\StageTable;
 use MissionGaming\Tactician\Stage\TieResolution;
 use MissionGaming\Tactician\Standings\Adjustment;
-use MissionGaming\Tactician\Standings\EntryOrder;
 use MissionGaming\Tactician\Standings\RankingStrategyWithByeValue;
 use MissionGaming\Tactician\Standings\Standings;
 use MissionGaming\Tactician\Standings\StandingsCalculator;
@@ -295,7 +295,7 @@ trait EliminationBracketSupport
      */
     private function creditsPerBye(StandingsCalculator $calculator, int $legsPerTie): int
     {
-        return $calculator->getRankingStrategy() instanceof RankingStrategyWithByeValue ? $legsPerTie : 0;
+        return StageTable::creditsPerBye($calculator, $legsPerTie);
     }
 
     /**
@@ -377,16 +377,15 @@ trait EliminationBracketSupport
             $tiers[$entrant->getId()] = $placement[$entrant->getId()] ?? $unplaced;
         }
 
-        return $calculator
-            ->calculateWith(
-                $entrants,
-                $results,
-                $reading->byes,
-                $adjustments,
-                $reading->byes === [] ? $legsPerTie : $this->creditsPerBye($calculator, $legsPerTie),
-                $tiers
-            )
-            ->withTiedSetsOrderedBy($entrants);
+        return StageTable::calculate(
+            $calculator,
+            $entrants,
+            $results,
+            $reading->byes,
+            $adjustments,
+            $reading->byes === [] ? $legsPerTie : $this->creditsPerBye($calculator, $legsPerTie),
+            $tiers
+        );
     }
 
     /**
@@ -585,28 +584,14 @@ trait EliminationBracketSupport
      * withdrawn from the live bracket keeps its place, then every other
      * participant the state has seen, in the order of their IDs (the
      * total order the standings calculator falls back on), so that the
-     * list is the same whatever order the recorded events are in.
+     * list is the same whatever order the recorded events are in
+     * (StageTable::entrantsThenOthers()).
      *
      * @return list<Participant>
      */
     private function entrantsOf(StageState $state): array
     {
-        $entrants = $state->getEntrants();
-        $listed = [];
-        foreach ($entrants as $entrant) {
-            $listed[$entrant->getId()] = true;
-        }
-
-        $others = array_values(array_filter(
-            $state->getAllSeenParticipants(),
-            static fn(Participant $participant): bool => !isset($listed[$participant->getId()])
-        ));
-        usort(
-            $others,
-            static fn(Participant $first, Participant $second): int => EntryOrder::compareIds($first->getId(), $second->getId())
-        );
-
-        return [...$entrants, ...$others];
+        return StageTable::entrantsThenOthers($state);
     }
 
     /**
