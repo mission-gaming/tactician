@@ -5,11 +5,13 @@ declare(strict_types=1);
 use MissionGaming\Tactician\Constraints\ConstraintSet;
 use MissionGaming\Tactician\DTO\Participant;
 use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationReason;
 use MissionGaming\Tactician\LegStrategies\LegPlanContribution;
 use MissionGaming\Tactician\LegStrategies\LegStrategyInterface;
 use MissionGaming\Tactician\LegStrategies\MirroredLegStrategy;
 use MissionGaming\Tactician\LegStrategies\RepeatedLegStrategy;
 use MissionGaming\Tactician\LegStrategies\ShuffledLegStrategy;
+use PHPUnit\Framework\Assert;
 
 /**
  * @return array<Participant>
@@ -91,19 +93,27 @@ describe('LegStrategy plan contributions', function (): void {
 });
 
 describe('LegStrategy event generation edges', function (): void {
-    it('returns no event for a non-pairwise group and keeps first-leg order', function (): void {
+    // A leg strategy decides the roles of a pairing. Given three
+    // participants it refuses them (ADR 0003): before, it returned no
+    // event, and the leg was short without saying why.
+    it('refuses a non-pairwise group and keeps first-leg order', function (): void {
         $participants = contributionParticipants(3);
         $context = roundRobinContext($participants, [], legs: 2);
 
         foreach (allLegStrategies() as $name => $strategy) {
-            expect($strategy->generateEventForLeg($participants, 2, 4, $context))
-                ->toBeNull("{$name}: three participants per event");
+            try {
+                $strategy->generateEventForLeg($participants, 2, 4, $context);
+                Assert::fail("{$name}: three participants per event were not refused");
+            } catch (InvalidConfigurationException $refusal) {
+                expect($refusal->getReason())->toBe(InvalidConfigurationReason::NonPairwiseEvent, $name)
+                    ->and($refusal->getContext())->toBe(['participants' => ['p1', 'p2', 'p3'], 'round' => 4], $name);
+            }
         }
 
         // Shuffled keeps the original order in leg 1 - randomization only
         // varies later legs
         $pair = [$participants[0], $participants[1]];
         $shuffled = new ShuffledLegStrategy(seed: 1);
-        expect($shuffled->generateEventForLeg($pair, 1, 1, $context)?->getParticipants())->toBe($pair);
+        expect($shuffled->generateEventForLeg($pair, 1, 1, $context)->getParticipants())->toBe($pair);
     });
 });

@@ -70,8 +70,9 @@ final readonly class RoleSweepShuffledLegsOfTheCallers implements LegStrategyInt
         return $this->shuffled->planLegs($participants, $legs, $constraints);
     }
 
+    /** @throws InvalidConfigurationException */
     #[Override]
-    public function generateEventForLeg(array $participants, int $leg, int $round, SchedulingContext $context): ?Event
+    public function generateEventForLeg(array $participants, int $leg, int $round, SchedulingContext $context): Event
     {
         return $this->shuffled->generateEventForLeg($participants, $leg, $round, $context);
     }

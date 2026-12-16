@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MissionGaming\Tactician\Quality;
 
 use MissionGaming\Tactician\DTO\Schedule;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 use Override;
 
 /**
@@ -12,13 +14,17 @@ use Override;
  * split between the first role (home, white, server...) and the second.
  *
  * The measure is the mean over appearing participants of
- * |first-role count − second-role count|. Non-pairwise events carry no
- * role reading and are skipped.
+ * |first-role count − second-role count|. Two roles are a reading of an
+ * event between two: an event of more participants is refused, not left
+ * out (through 1.x events are pairwise).
  *
  * @experimental
  */
 final readonly class RoleBalanceMetric implements QualityMetric
 {
+    /** What refuses an event of more than two participants, in the message of the refusal. */
+    private const string COMPONENT = 'The role balance metric';
+
     /**
      * Always 'Role Balance': the key of this metric's measurement in a
      * scorer's report.
@@ -30,14 +36,17 @@ final readonly class RoleBalanceMetric implements QualityMetric
     }
 
     /**
-     * The mean, over every participant in an event of two, of the absolute
+     * The mean, over every participant in an event, of the absolute
      * difference between its first-named and second-named appearances, in
      * events. Events without a round are counted too. 0.0 for a schedule
-     * with no event of two.
+     * with no event.
      *
      * This iterates the schedule itself, which moves its iteration
      * position: do not call it from inside a `foreach` over the same
      * Schedule object.
+     *
+     * @throws InvalidConfigurationException When an event of the schedule has more than two
+     *                                       participants (reason `NonPairwiseEvent`)
      */
     #[Override]
     public function measure(Schedule $schedule): float
@@ -47,7 +56,7 @@ final readonly class RoleBalanceMetric implements QualityMetric
         foreach ($schedule as $event) {
             $participants = $event->getParticipants();
             if (count($participants) !== 2) {
-                continue;
+                throw PairwiseEvents::refusal($event, self::COMPONENT);
             }
 
             $counts[$participants[0]->getId()][0] = ($counts[$participants[0]->getId()][0] ?? 0) + 1;

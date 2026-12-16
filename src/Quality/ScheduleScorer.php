@@ -124,7 +124,9 @@ final readonly class ScheduleScorer
      * with another, so it is refused here and not handed on.
      *
      * @throws InvalidConfigurationException When a metric measures NAN or INF, or the
-     *                                       weighted sum overflows
+     *                                       weighted sum overflows; and when a metric that reads
+     *                                       pairs or roles is given an event of more than two
+     *                                       participants (reason `NonPairwiseEvent`)
      */
     public function score(Schedule $schedule): float
     {
@@ -150,7 +152,9 @@ final readonly class ScheduleScorer
      *
      * @return array<string, float>
      *
-     * @throws InvalidConfigurationException When a metric measures NAN or INF
+     * @throws InvalidConfigurationException When a metric measures NAN or INF, or a metric
+     *                                       that reads pairs or roles is given an event of more
+     *                                       than two participants (reason `NonPairwiseEvent`)
      */
     public function report(Schedule $schedule): array
     {
@@ -163,7 +167,8 @@ final readonly class ScheduleScorer
     }
 
     /**
-     * @throws InvalidConfigurationException When the metric measures NAN or INF
+     * @throws InvalidConfigurationException When the metric measures NAN or INF, or refuses the
+     *                                       schedule
      */
     private function measure(QualityMetric $metric, Schedule $schedule): float
     {

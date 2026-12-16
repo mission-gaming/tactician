@@ -7,6 +7,7 @@ namespace MissionGaming\Tactician\LegStrategies;
 use MissionGaming\Tactician\Constraints\ConstraintSet;
 use MissionGaming\Tactician\DTO\Event;
 use MissionGaming\Tactician\DTO\Participant;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
 use MissionGaming\Tactician\Scheduling\SchedulingContext;
 
 /**
@@ -83,6 +84,12 @@ interface LegStrategyInterface
      * generation fails with an `IncompleteScheduleException`, without a
      * search for a first leg the strategy would return one for.
      *
+     * Through 1.x events are pairwise, and the scheduler asks about
+     * pairings of two participants only. A strategy given more refuses
+     * them, as the library's three do, rather than make an event of them;
+     * and the scheduler refuses an event of more than two participants
+     * that a strategy returns (reason `NonPairwiseEvent` for both).
+     *
      * @param array<Participant> $participants The two participants of the pairing, the first-named
      *                                         at index 0, in the roles the leg has before the
      *                                         strategy acts: those the role assignment decided for
@@ -93,6 +100,9 @@ interface LegStrategyInterface
      * @param SchedulingContext $context The events of the earlier rounds, of every leg so far, with this
      *                                   leg as its current leg. After a backtracking search it also
      *                                   holds the events of this round that were made before this one
+     *
+     * @throws InvalidConfigurationException When given more than two participants (reason
+     *                                       `NonPairwiseEvent`)
      */
     public function generateEventForLeg(
         array $participants,

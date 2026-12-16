@@ -6,8 +6,10 @@ namespace MissionGaming\Tactician\Constraints;
 
 use MissionGaming\Tactician\DTO\Event;
 use MissionGaming\Tactician\DTO\Participant;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
 use MissionGaming\Tactician\Exceptions\InvalidInputException;
 use MissionGaming\Tactician\Scheduling\SchedulingContext;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 
 /**
  * Prevents participants from having too many consecutive events in the same role.
@@ -51,6 +53,19 @@ final readonly class ConsecutiveRoleConstraint implements ConstraintInterface
      * The whole history of each participant is read, not only the events
      * next to the candidate: a participant whose events in the context
      * already hold a longer streak has every further event rejected.
+     *
+     * The two roles of homeAway() are a reading of an event between two:
+     * built by that factory, the constraint refuses a candidate of more
+     * participants, or such an event among its participants' events in the
+     * context, rather than read everyone but the first-named as away
+     * (through 1.x events are pairwise). position() has a role for every
+     * position and reads an event of any size; an extractor of yours reads
+     * what it reads.
+     *
+     * @throws InvalidConfigurationException When the constraint was built by homeAway() and the
+     *                                       candidate, or an event of one of its participants in
+     *                                       the context, has more than two participants (reason
+     *                                       `NonPairwiseEvent`)
      */
     #[\Override]
     public function isSatisfied(Event $event, SchedulingContext $context): bool
@@ -82,6 +97,9 @@ final readonly class ConsecutiveRoleConstraint implements ConstraintInterface
 
     /**
      * Validate that adding this event won't create too many consecutive roles for the participant.
+     *
+     * @throws InvalidConfigurationException When the roles are home and away and an event read
+     *                                       has more than two participants
      */
     private function validateParticipantRoleHistory(Participant $participant, Event $newEvent, SchedulingContext $context): bool
     {
@@ -93,6 +111,12 @@ final readonly class ConsecutiveRoleConstraint implements ConstraintInterface
         // the sort renumbers it when it runs.
         $allEvents = array_values($participantEvents);
         $allEvents[] = $newEvent;
+
+        if ($this->roleExtractor instanceof PositionRole && $this->roleExtractor->readsTwoRoles()) {
+            foreach ($allEvents as $event) {
+                PairwiseEvents::require($event, 'A home and away consecutive role constraint');
+            }
+        }
 
         // Sort by round number, stably. The events nearly always come in
         // round order already, the candidate last, and a stable sort leaves

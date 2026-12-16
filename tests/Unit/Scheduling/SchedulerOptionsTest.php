@@ -170,8 +170,9 @@ describe('RoundRobinOptions', function (): void {
                 return new MirroredLegStrategy()->planLegs($participants, $legs, $constraints);
             }
 
+            /** @throws InvalidConfigurationException */
             #[Override]
-            public function generateEventForLeg(array $participants, int $leg, int $round, SchedulingContext $context): ?Event
+            public function generateEventForLeg(array $participants, int $leg, int $round, SchedulingContext $context): Event
             {
                 return new MirroredLegStrategy()->generateEventForLeg($participants, $leg, $round, $context);
             }

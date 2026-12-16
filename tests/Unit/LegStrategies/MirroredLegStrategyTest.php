@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use MissionGaming\Tactician\DTO\Participant;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
 use MissionGaming\Tactician\LegStrategies\MirroredLegStrategy;
 use MissionGaming\Tactician\Scheduling\SchedulingContext;
 use MissionGaming\Tactician\Stage\RoundRobinPlan;
@@ -19,8 +20,6 @@ describe('MirroredLegStrategy', function (): void {
 
         $event = $strategy->generateEventForLeg($participants, 1, 1, $context);
 
-        expect($event)->not->toBeNull();
-        assert($event !== null);
         expect($event->getParticipants())->toBe([$participant1, $participant2]);
         expect($event->getRound()?->getNumber())->toBe(1);
     });
@@ -36,8 +35,6 @@ describe('MirroredLegStrategy', function (): void {
 
         $event = $strategy->generateEventForLeg($participants, 2, 4, $context);
 
-        expect($event)->not->toBeNull();
-        assert($event !== null);
         expect($event->getParticipants())->toBe([$participant2, $participant1]); // Should be reversed
         expect($event->getRound()?->getNumber())->toBe(4);
     });
@@ -57,7 +54,6 @@ describe('MirroredLegStrategy', function (): void {
 
             $event = $strategy->generateEventForLeg([$participant1, $participant2], $leg, $leg, $context);
 
-            assert($event !== null);
             expect($event->getRound()?->getNumber())->toBe($leg);
             $orders[$leg] = array_map(static fn(Participant $participant): string => $participant->getId(), $event->getParticipants());
         }
@@ -72,7 +68,7 @@ describe('MirroredLegStrategy', function (): void {
         ]);
     });
 
-    it('returns null for non-2-participant events', function (): void {
+    it('refuses more than two participants', function (): void {
         $strategy = new MirroredLegStrategy();
 
         $participant1 = new Participant('team-a', 'Team A');
@@ -88,8 +84,7 @@ describe('MirroredLegStrategy', function (): void {
             3
         );
 
-        $event = $strategy->generateEventForLeg($participants, 1, 1, $context);
-
-        expect($event)->toBeNull();
+        expect(fn() => $strategy->generateEventForLeg($participants, 1, 1, $context))
+            ->toThrow(InvalidConfigurationException::class, 'The mirrored leg strategy reads events of two participants');
     });
 });

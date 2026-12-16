@@ -6,8 +6,10 @@ namespace MissionGaming\Tactician\Constraints;
 
 use MissionGaming\Tactician\DTO\Event;
 use MissionGaming\Tactician\DTO\Participant;
+use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
 use MissionGaming\Tactician\Exceptions\InvalidInputException;
 use MissionGaming\Tactician\Scheduling\SchedulingContext;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 
 /**
  * Limits how far a participant's home and away totals may drift apart.
@@ -54,6 +56,9 @@ use MissionGaming\Tactician\Scheduling\SchedulingContext;
  */
 final readonly class RoleBalanceConstraint implements ConstraintInterface
 {
+    /** What refuses an event of more than two participants, in the message of the refusal. */
+    private const string COMPONENT = 'A role balance constraint';
+
     /**
      * @param int $maxImbalance The largest difference allowed between a participant's number of
      *                          events as first-named and as second-named
@@ -77,15 +82,20 @@ final readonly class RoleBalanceConstraint implements ConstraintInterface
      * The totals are taken over all the context's events of the
      * participant, in every leg, with participants matched by ID. Only
      * events of exactly two participants have these roles: a candidate of
-     * any other size is accepted, and such events in the context are not
-     * counted.
+     * more, or such an event among the participants' events in the
+     * context, is refused, not accepted or left uncounted (through 1.x
+     * events are pairwise).
+     *
+     * @throws InvalidConfigurationException When the candidate, or an event of one of its
+     *                                       participants in the context, has more than two
+     *                                       participants (reason `NonPairwiseEvent`)
      */
     #[\Override]
     public function isSatisfied(Event $event, SchedulingContext $context): bool
     {
         $participants = $event->getParticipants();
         if (count($participants) !== 2) {
-            return true; // Home/away roles only apply to two-participant events
+            throw PairwiseEvents::refusal($event, self::COMPONENT);
         }
 
         return $this->imbalanceAfterEvent($participants[0], true, $context) <= $this->maxImbalance
@@ -114,6 +124,9 @@ final readonly class RoleBalanceConstraint implements ConstraintInterface
 
     /**
      * Calculate the participant's home/away imbalance including the new event.
+     *
+     * @throws InvalidConfigurationException When an event of the participant in the context has
+     *                                       more than two participants
      */
     private function imbalanceAfterEvent(Participant $participant, bool $asHome, SchedulingContext $context): int
     {
@@ -123,7 +136,7 @@ final readonly class RoleBalanceConstraint implements ConstraintInterface
         foreach ($context->getEventsForParticipant($participant) as $existingEvent) {
             $existingParticipants = $existingEvent->getParticipants();
             if (count($existingParticipants) !== 2) {
-                continue;
+                throw PairwiseEvents::refusal($existingEvent, self::COMPONENT);
             }
 
             if ($existingParticipants[0]->getId() === $participant->getId()) {
