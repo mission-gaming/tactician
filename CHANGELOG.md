@@ -13,6 +13,8 @@ heading **Output change (fix)**.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-16
+
 ### Added
 
 - **Neutral names for the start time of an event and for the two-position
@@ -103,7 +105,9 @@ heading **Output change (fix)**.
   participants out of the library's pairwise components and rank them
   with your own code until 2.0; catch `NonPairwiseEvent` where you caught
   `RecordedRoundMismatch`, `InvalidResult` or `IncompatibleOutcome` for
-  one. The schedule quality design note recorded the skipping as settled,
+  one. The refusal of `MatchOutcomeSelector` carries the event's
+  `participants` and `round` in its context, where its earlier refusal
+  carried `mode`. The schedule quality design note recorded the skipping as settled,
   and is corrected.
 - **Breaking: a plan's integrity violations are typed** (#63).
   `StagePlan::validateIntegrity()` returns one `Stage\PlanViolation` per
@@ -167,6 +171,10 @@ heading **Output change (fix)**.
   2026-08-01 18:00 UTC and another at 2026-08-02 18:00 UTC; the minimum
   rest is PT48H.`, where each said "kicks off" before. Code that matches
   the text of a violation matches the new wording.
+
+- The development tools are updated: `rector/rector` 2.9.4 (#298).
+  Development dependencies only; no output and no public signature
+  changes.
 
 ### Deprecated
 
@@ -7008,7 +7016,8 @@ PHP 8.3+.
 - **Immutable DTOs**: readonly value objects with `toArray()`/`fromArray()`;
   `Schedule` round-trips JSON.
 
-[Unreleased]: https://github.com/mission-gaming/tactician/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/mission-gaming/tactician/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/mission-gaming/tactician/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/mission-gaming/tactician/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/mission-gaming/tactician/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/mission-gaming/tactician/compare/v0.2.3...v0.3.0
