@@ -732,7 +732,7 @@ final readonly class RoundRobinEngine implements StageEngineInterface, Fingerpri
                         'round' => $event->getRound()?->getNumber(),
                         'participants' => array_map(
                             static fn(Participant $participant): string => $participant->getId(),
-                            array_values($event->getParticipants())
+                            $event->getParticipants()
                         ),
                     ],
                     reason: InvalidConfigurationReason::RecordedRoundMismatch

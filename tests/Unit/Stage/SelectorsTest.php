@@ -211,9 +211,10 @@ describe('MatchOutcomeSelector', function (): void {
             ->toThrow(InvalidConfigurationException::class, 'mode');
     });
 
-    // An event keeps the participant array it is given, keys included. The
-    // selector read the two sides by the keys 0 and 1 and spread the IDs
-    // into a call, so other keys were a raw PHP warning or error.
+    // An event built from an array with other keys than 0 and 1 holds its
+    // participants in the order given (#147). The selector read the two
+    // sides by the keys 0 and 1 and spread the IDs into a call, so before
+    // that other keys were a raw PHP warning or error.
     it('reads the two sides of an event by their order, whatever the array keys are', function (array $keys): void {
         $event1 = new Event([$keys[0] => $this->alice, $keys[1] => $this->bob], new Round(1));
         $event2 = new Event([$keys[0] => $this->carol, $keys[1] => $this->dave], new Round(1));

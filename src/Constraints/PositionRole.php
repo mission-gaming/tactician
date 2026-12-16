@@ -31,7 +31,7 @@ final readonly class PositionRole
     public function __invoke(Event $event, Participant $participant): int|string|false
     {
         $position = false;
-        foreach (array_values($event->getParticipants()) as $index => $eventParticipant) {
+        foreach ($event->getParticipants() as $index => $eventParticipant) {
             if ($eventParticipant->getId() === $participant->getId()) {
                 $position = $index;
 

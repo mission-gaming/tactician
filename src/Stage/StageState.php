@@ -303,7 +303,7 @@ final readonly class StageState
                         'round' => $event->getRound()?->getNumber(),
                         'participants' => array_map(
                             static fn(Participant $participant): string => $participant->getId(),
-                            array_values($event->getParticipants())
+                            $event->getParticipants()
                         ),
                     ],
                     reason: InvalidConfigurationReason::DuplicateResult
@@ -443,7 +443,7 @@ final readonly class StageState
         foreach (array_values($pairing->getEvents()) as $place => $event) {
             $ids = array_map(
                 static fn(Participant $participant): string => $participant->getId(),
-                array_values($event->getParticipants())
+                $event->getParticipants()
             );
             $tie = PairKey::of(...$ids);
             $key = EventKey::of($event);
@@ -779,7 +779,7 @@ final readonly class StageState
                         'event_round' => $event->getRound()?->getNumber(),
                         'participants' => array_map(
                             static fn(Participant $participant): string => $participant->getId(),
-                            array_values($event->getParticipants())
+                            $event->getParticipants()
                         ),
                     ],
                     reason: $event->getRound() === null

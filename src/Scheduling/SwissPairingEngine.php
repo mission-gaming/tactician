@@ -608,7 +608,7 @@ final readonly class SwissPairingEngine implements StageEngineInterface, Fingerp
             foreach ($pairing->getEvents() as $event) {
                 $pairs[] = 'event ' . PairKey::of(...array_map(
                     static fn(Participant $participant): string => $participant->getId(),
-                    array_values($event->getParticipants())
+                    $event->getParticipants()
                 ));
             }
             foreach ($pairing->getByes() as $bye) {

@@ -610,7 +610,7 @@ trait EliminationBracketSupport
         $ties = [];
         $namedByLeg = [];
         foreach ($recorded?->getEvents() ?? [] as $event) {
-            $participants = array_values($event->getParticipants());
+            $participants = $event->getParticipants();
             if (count($participants) !== 2) {
                 continue;
             }

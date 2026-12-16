@@ -55,7 +55,7 @@ final class UnresolvedRoundException extends InvalidConfigurationException
                 'unresolved' => array_map(
                     static fn(Event $event): array => array_map(
                         static fn(Participant $participant): string => $participant->getId(),
-                        array_values($event->getParticipants())
+                        $event->getParticipants()
                     ),
                     $this->unresolvedEvents
                 ),

@@ -224,8 +224,7 @@ final readonly class MatchOutcomeSelector implements ProgressionSelector
                 continue;
             }
 
-            // An event keeps the keys it was given; the sides are its order
-            [$first, $second] = array_values($tieEvents[0]->getParticipants());
+            [$first, $second] = $tieEvents[0]->getParticipants();
 
             $legResults = [];
             foreach ($tieEvents as $event) {
@@ -366,13 +365,13 @@ final readonly class MatchOutcomeSelector implements ProgressionSelector
 
     /**
      * The IDs of the event's participants in the order it holds them, as a
-     * list: an event keeps the array keys it was given, and a string key
-     * would be spread into a call as a named argument.
+     * list (an event holds its participants as one), so that spreading them
+     * into a call never passes a named argument.
      *
      * @return list<string>
      */
     private function participantIds(Event $event): array
     {
-        return array_values(array_map(fn(Participant $p) => $p->getId(), $event->getParticipants()));
+        return array_map(fn(Participant $p) => $p->getId(), $event->getParticipants());
     }
 }

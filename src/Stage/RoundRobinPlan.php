@@ -223,8 +223,7 @@ final readonly class RoundRobinPlan implements PairwisePlan
     {
         $playedPairings = [];
         foreach ($results as $result) {
-            // An event keeps the keys it was given; the sides are its order
-            $eventParticipants = array_values($result->getEvent()->getParticipants());
+            $eventParticipants = $result->getEvent()->getParticipants();
             if (count($eventParticipants) === 2) {
                 $playedPairings[$this->pairingKey(
                     $eventParticipants[0]->getId(),
@@ -278,8 +277,7 @@ final readonly class RoundRobinPlan implements PairwisePlan
         $actualPairings = [];
 
         foreach ($schedule->getEvents() as $index => $event) {
-            // An event keeps the keys it was given; the sides are its order
-            $eventParticipants = array_values($event->getParticipants());
+            $eventParticipants = $event->getParticipants();
             if (count($eventParticipants) !== 2) {
                 $violations[] = sprintf(
                     'Event %d has %d participants; round robin events must have exactly 2 participants.',
