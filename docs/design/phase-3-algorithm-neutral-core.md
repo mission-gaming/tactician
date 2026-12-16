@@ -209,7 +209,8 @@ Concretely:
 - **Roles are positional; "home/away" is a label.** The core concept is the
   participant's position within an event (position 0, position 1). Football
   reads them as home/away, combat sports as red/blue corner, shooters as
-  sides. Factory names like `homeAway()` remain as conveniences, but no
+  sides. Factory names like `homeAway()` remained as conveniences (0.6.0
+  renamed them `byPosition()` and deprecated the old name), but no
   core behavior may depend on the home/away *interpretation*.
 - **Nothing forecloses N-participant events.** Racing heats, lobbies, and
   golf foursomes have many participants per event. Phase 3 does not

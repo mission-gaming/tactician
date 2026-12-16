@@ -205,7 +205,7 @@ Storing the library's JSON is right in three cases:
 - **A preview.** A generated schedule shown to an operator who has not
   confirmed it yet can be kept as `Schedule::toJson()` and read back with
   `Schedule::fromJson()`, then copied into entities on confirmation.
-- **Assigned kickoffs you have not copied yet.**
+- **Assigned start times you have not copied yet.**
   `ScheduledSchedule::toJson()` serves the same way.
 
 ### In Symfony
@@ -756,7 +756,7 @@ A `SessionGrid` is a list of sessions, each with a number of slots, and
 a capacity for one slot. There are two forms.
 
 **Instant-based.** The grid knows when every position is, and every
-assignment comes back with a UTC kickoff:
+assignment comes back with a UTC start time:
 
 *From `examples/19-repacking-a-season.php`:*
 
@@ -777,8 +777,8 @@ slot counts and nothing about time. It is for an application that keeps
 its times in another form, such as a local wall-clock time on each
 fixture, and needs only positions back. The adapter above builds one
 from its own night rows and turns each position back into its own time.
-An assignment made on a shape-only grid has no kickoff: ask
-`hasKickoff()` before `getKickoff()`. The repacker gives every event the
+An assignment made on a shape-only grid has no start time: ask
+`hasStartsAt()` before `getStartsAt()`. The repacker gives every event the
 same position on both forms of a grid of the same shape.
 
 `ordinalOf($session, $slot)` numbers the positions of either form from 0
@@ -859,7 +859,7 @@ On a shape-only grid, keep one more thing: what the positions stood for.
 Such a grid is a number of sessions and slots and nothing else, so the
 fingerprint covers which fixture is at which session and slot, and not
 which night that session is or when that slot kicks off. A night that is
-swapped for another, or a kickoff that is moved, leaves the shape and so
+swapped for another, or a start time that is moved, leaves the shape and so
 the fingerprint as they were.
 
 *From `examples/23-application-adapter-and-repack.php`:*
@@ -921,7 +921,7 @@ same outcome on every machine, whatever the order of the two lists.
 unplaced events and violations, and different when any of them differs.
 
 - It covers the movable events: the position of each one that was
-  placed (with its UTC kickoff on an instant-based grid), each one that
+  placed (with its UTC start time on an instant-based grid), each one that
   was not, and the violations. A pinned event is not in the outcome, so
   a pin is covered only through what it does to the others.
 - It covers a participant by its ID only. A renamed club does not change
@@ -1007,7 +1007,7 @@ What the adapter does with an exception depends on who can fix it:
 | `RepackViolationsException` | Yours, by choice: only thrown when `throwOnViolations` is set. | Read `getOutcome()`. |
 | `JsonConversionException` | The data's: a stored state or schedule is not valid JSON. | Report it; do not retry. |
 | `InvalidInputException` | A programmer's, or the data's: an argument out of range, or stored data with a missing field or an unknown participant ID. | Report it. |
-| `UnavailableValueException` | A programmer's: a kickoff was asked of a shape-only grid, for example. | Fix the calling code. Do not catch it. |
+| `UnavailableValueException` | A programmer's: a start time was asked of a shape-only grid, for example. | Fix the calling code. Do not catch it. |
 | `InvariantViolationException` | The library's: it reached a state its own logic rules out. | Report it to the library. |
 
 Let the last two reach your error handler as the bugs they are, and do
@@ -1097,10 +1097,10 @@ converts at its own boundary, in the adapter.
 
 **Instants.** A timeline or an instant-based grid is declared in a
 timezone. An interval in days or weeks is wall-clock time in that zone:
-a weekly 19:00 kickoff (`P7D`) stays 19:00 local when the clocks change.
+a weekly 19:00 start time (`P7D`) stays 19:00 local when the clocks change.
 An interval in hours is elapsed time: `PT168H` is 18:00 local the week
 after the clocks go back. What comes back
-(`ScheduledEvent::getKickoff()`, `SlotAssignment::getKickoff()`) is a
+(`ScheduledEvent::getStartsAt()`, `SlotAssignment::getStartsAt()`) is a
 `DateTimeImmutable` in UTC.
 
 *From `examples/15-timeline-assignment.php`:*
@@ -1120,7 +1120,7 @@ $timeline = TimelineDefinition::fromArray([
 ```
 
 Store the UTC instant, or convert it with
-`$kickoff->setTimezone(new DateTimeZone('Europe/London'))` and store the
+`$startsAt->setTimezone(new DateTimeZone('Europe/London'))` and store the
 local time, whichever your schema holds. Do the conversion in one place.
 
 `TimelineAssigner` fills slots and checks the rules it was given. With

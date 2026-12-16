@@ -135,9 +135,9 @@ the last one, which is about the library as a whole.
   [Correcting a recorded result](docs/USAGE.md#correcting-a-recorded-result),
   [stages resolved from your own rows](docs/USAGE.md#stages-resolved-from-your-own-rows),
   [recording which engine pairs a state](docs/USAGE.md#recording-which-engine-pairs-a-state)
-- **Timeline assignment**: kickoff times and named resources for every event
+- **Timeline assignment**: start times and named resources for every event
   from a declarative slot pattern, with minimum-rest and blackout rules.
-  Kickoffs are emitted in UTC, and the slot times of any round can be read
+  Start times are emitted in UTC, and the slot times of any round can be read
   from the pattern. A declared timezone is a region or an offset, never an
   abbreviation.
   [Timeline assignment](docs/USAGE.md#timeline-assignment)

@@ -297,7 +297,7 @@ behaviour of options that name nothing.
   the event that matters. A closure, a class of the caller's, a subclass of
   the library's constraint, or a subclass of `ConstraintSet` does not say,
   so the search goes back one event at a time. Two mirrored legs under a
-  closure that does what `ConsecutiveRoleConstraint::homeAway(2)` does:
+  closure that does what `ConsecutiveRoleConstraint::byPosition(2)` does:
   0.2.x completed every field of even size from 6 to 40 in milliseconds,
   because round parity keeps that limit where the legs meet; the strict
   default completed 6, 8 and 10 participants and failed for 12, 16, 20, 24,
@@ -652,7 +652,7 @@ instead of being generated to its end.
   own bound, as `BalancedRoleAssignment` does in its first layout. The
   same limit with strategy seed 1: 107,129 questions before the change,
   66,290 after, where round parity asks 25,451 (4.6 seconds, then 2.8,
-  for 0.9). The library's `ConsecutiveRoleConstraint::homeAway(2)` in a
+  for 0.9). The library's `ConsecutiveRoleConstraint::byPosition(2)` in a
   `ConstraintSet` subclass, four shuffled legs of 32 (seed 7): 12.0
   seconds, then 7.3, for 2.6. Of 17,290 configurations compared before and
   after (fields of 3 to 24, one to four legs, mirrored, repeated and
