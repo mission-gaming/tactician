@@ -36,7 +36,7 @@ use Random\Randomizer;
  *
  * @param list<Participant> $ordered
  * @param array<string, bool> $played
- * @param array<string, int> $homeCounts
+ * @param array<string, int> $firstRoleCounts
  * @param list<Event> $roundEvents
  * @return list<Event>|null
  *
@@ -45,7 +45,7 @@ use Random\Randomizer;
 function pairRoundWithoutPruning(
     array $ordered,
     array $played,
-    array $homeCounts,
+    array $firstRoleCounts,
     ?ConstraintSet $constraints,
     SchedulingContext $context,
     int $roundNumber,
@@ -61,7 +61,7 @@ function pairRoundWithoutPruning(
             continue;
         }
 
-        $home = ($homeCounts[$participant->getId()] ?? 0) < ($homeCounts[$opponent->getId()] ?? 0)
+        $home = ($firstRoleCounts[$participant->getId()] ?? 0) < ($firstRoleCounts[$opponent->getId()] ?? 0)
             ? [$participant, $opponent]
             : [$opponent, $participant];
         $event = new Event($home, new Round($roundNumber));
@@ -71,7 +71,7 @@ function pairRoundWithoutPruning(
 
         $rest = $ordered;
         unset($rest[$index]);
-        $pairings = pairRoundWithoutPruning(array_values($rest), $played, $homeCounts, $constraints, $context, $roundNumber, [...$roundEvents, $event]);
+        $pairings = pairRoundWithoutPruning(array_values($rest), $played, $firstRoleCounts, $constraints, $context, $roundNumber, [...$roundEvents, $event]);
         if ($pairings !== null) {
             return $pairings;
         }
@@ -116,21 +116,21 @@ function swissSearchField(int $size): array
  *
  * @param list<Participant> $field
  * @param list<array{int, int}> $pairs
- * @return array{events: list<Event>, played: array<string, bool>, homeCounts: array<string, int>}
+ * @return array{events: list<Event>, played: array<string, bool>, firstRoleCounts: array<string, int>}
  */
 function swissHistory(array $field, array $pairs): array
 {
     $events = [];
     $played = [];
-    $homeCounts = [];
+    $firstRoleCounts = [];
     foreach ($pairs as $number => [$a, $b]) {
         [$home, $away] = $number % 2 === 0 ? [$field[$a], $field[$b]] : [$field[$b], $field[$a]];
         $events[] = new Event([$home, $away], new Round($number % 3 + 1));
         $played[PairKey::of($home->getId(), $away->getId())] = true;
-        $homeCounts[$home->getId()] = ($homeCounts[$home->getId()] ?? 0) + 1;
+        $firstRoleCounts[$home->getId()] = ($firstRoleCounts[$home->getId()] ?? 0) + 1;
     }
 
-    return ['events' => $events, 'played' => $played, 'homeCounts' => $homeCounts];
+    return ['events' => $events, 'played' => $played, 'firstRoleCounts' => $firstRoleCounts];
 }
 
 /**
@@ -200,11 +200,11 @@ function expectTheSearchesToAgree(array $field, array $playedPairs, ?ConstraintS
 {
     $history = swissHistory($field, $playedPairs);
     $context = new SchedulingContext($field, new SwissPlan($field, 6), $history['events']);
-    $expected = describePairing(pairRoundWithoutPruning($field, $history['played'], $history['homeCounts'], $constraints, $context, 4));
+    $expected = describePairing(pairRoundWithoutPruning($field, $history['played'], $history['firstRoleCounts'], $constraints, $context, 4));
 
     $known = ConstraintPurity::isKnown($constraints);
     foreach ([null, 0, 3] as $allowance) {
-        $search = new SwissRoundSearch($constraints, $history['played'], $history['homeCounts'], $context, 4, $allowance);
+        $search = new SwissRoundSearch($constraints, $history['played'], $history['firstRoleCounts'], $context, 4, $allowance);
         $found = describePairing($search->pair($field));
         $shortcuts = $search->getPrunedSearchCount();
         if ($found !== $expected || $shortcuts > 1 || (!$known && $shortcuts !== 0) || ($known && $allowance === 0 && $shortcuts !== 1)) {
@@ -323,14 +323,14 @@ describe('SwissRoundSearch, against the search without pruning', function (): vo
             $history = swissHistory($field, $played);
             $context = new SchedulingContext($field, new SwissPlan($field, 6), $history['events']);
             $constraints = $constraintSets[$case % count($constraintSets)];
-            $search = new SwissRoundSearch($constraints, $history['played'], $history['homeCounts'], $context, 4);
+            $search = new SwissRoundSearch($constraints, $history['played'], $history['firstRoleCounts'], $context, 4);
 
             foreach (array_keys($field) as $sitsOut) {
                 $remaining = $field;
                 unset($remaining[$sitsOut]);
                 $remaining = array_values($remaining);
 
-                $expected = describePairing(pairRoundWithoutPruning($remaining, $history['played'], $history['homeCounts'], $constraints, $context, 4));
+                $expected = describePairing(pairRoundWithoutPruning($remaining, $history['played'], $history['firstRoleCounts'], $constraints, $context, 4));
                 expect(describePairing($search->pair($remaining)))->toBe($expected, "case {$case}, without {$sitsOut}");
                 if ($expected !== null) {
                     ++$paired;
@@ -363,7 +363,7 @@ describe('SwissRoundSearch, against the search without pruning', function (): vo
             $alternating[] = $field[11 + $i];
         }
 
-        $search = new SwissRoundSearch($constraints, $history['played'], $history['homeCounts'], $context, 12);
+        $search = new SwissRoundSearch($constraints, $history['played'], $history['firstRoleCounts'], $context, 12);
 
         expect($search->pair($alternating))->toBeNull();
         expect($search->getPrunedSearchCount())->toBe(1);
@@ -434,7 +434,7 @@ describe('SwissRoundSearch under constraints that could tell how they are asked'
             $context = new SchedulingContext($field, new SwissPlan($field, 6), $history['events']);
 
             $log = [];
-            $expected = swissSearchOutcome(fn(): ?array => pairRoundWithoutPruning($field, $history['played'], $history['homeCounts'], $constraints, $context, 4));
+            $expected = swissSearchOutcome(fn(): ?array => pairRoundWithoutPruning($field, $history['played'], $history['firstRoleCounts'], $constraints, $context, 4));
             $expectedLog = $log;
             $questions += count($expectedLog);
             $outcomes[$expected === 'paired: nothing' ? 'nothing' : 'paired'] = true;
@@ -443,7 +443,7 @@ describe('SwissRoundSearch under constraints that could tell how they are asked'
             // at once; this set must be searched plainly whatever it is.
             foreach ([null, 0, 5] as $allowance) {
                 $log = [];
-                $search = new SwissRoundSearch($constraints, $history['played'], $history['homeCounts'], $context, 4, $allowance);
+                $search = new SwissRoundSearch($constraints, $history['played'], $history['firstRoleCounts'], $context, 4, $allowance);
 
                 expect(swissSearchOutcome(fn(): ?array => $search->pair($field)))->toBe($expected);
                 expect($log)->toBe($expectedLog);
@@ -492,11 +492,11 @@ describe('SwissRoundSearch under constraints that could tell how they are asked'
             $history = swissHistory($field, $played);
             $context = new SchedulingContext($field, new SwissPlan($field, 6), $history['events']);
 
-            $expected = swissSearchOutcome(fn(): ?array => pairRoundWithoutPruning($field, $history['played'], $history['homeCounts'], $throwing, $context, 4));
+            $expected = swissSearchOutcome(fn(): ?array => pairRoundWithoutPruning($field, $history['played'], $history['firstRoleCounts'], $throwing, $context, 4));
             str_starts_with($expected, 'threw') ? ++$threw : ++$paired;
 
             foreach ([null, 0] as $allowance) {
-                $search = new SwissRoundSearch($throwing, $history['played'], $history['homeCounts'], $context, 4, $allowance);
+                $search = new SwissRoundSearch($throwing, $history['played'], $history['firstRoleCounts'], $context, 4, $allowance);
                 $outcome = swissSearchOutcome(fn(): ?array => $search->pair($field));
                 if ($outcome !== $expected) {
                     expect([$bits, $allowance, $outcome])->toBe([$bits, $allowance, $expected]);
@@ -560,11 +560,11 @@ describe('SwissRoundSearch under constraints that could tell how they are asked'
             new ReflectionProperty(Event::class, 'metadata')->setValue($meeting, []);
             $context = new SchedulingContext($field, new SwissPlan($field, 6), [...$history['events'], $meeting]);
 
-            $expected = swissSearchOutcome(fn(): ?array => pairRoundWithoutPruning($field, $history['played'], $history['homeCounts'], $constraints, $context, 4));
+            $expected = swissSearchOutcome(fn(): ?array => pairRoundWithoutPruning($field, $history['played'], $history['firstRoleCounts'], $constraints, $context, 4));
             ++$outcomes[str_starts_with($expected, 'threw') ? 'threw' : ($expected === 'paired: nothing' ? 'nothing' : 'paired')];
 
             foreach ([null, 0, 2] as $allowance) {
-                $search = new SwissRoundSearch($constraints, $history['played'], $history['homeCounts'], $context, 4, $allowance);
+                $search = new SwissRoundSearch($constraints, $history['played'], $history['firstRoleCounts'], $context, 4, $allowance);
                 $outcome = swissSearchOutcome(fn(): ?array => $search->pair($field));
                 if ($outcome !== $expected) {
                     expect([$case, $allowance, $outcome])->toBe([$case, $allowance, $expected]);
