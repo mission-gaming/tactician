@@ -160,7 +160,7 @@ describe('RepackOutcome construction', function (): void {
 
     it('keeps the budget flag out of the plain data', function (): void {
         expect(new RepackOutcome([], [], [], true)->toArray())->toBe([
-            'format_version' => 2,
+            'format_version' => 3,
             'assignments' => [],
             'unplaced' => [],
             'violations' => [],

@@ -47,10 +47,12 @@ return RectorConfig::configure()
     // can see. Each entry says what the change would be.
     ->withSkip([
         // Promotion renames the constructor parameter to the property name,
-        // which breaks a caller that passes the argument by name. This is
-        // the one class where the two names differ.
+        // which breaks a caller that passes the argument by name. These are
+        // the classes where the two names differ: SlotAssignment keeps its
+        // parameter `kickoff` until 1.0.0 and holds the time as `startsAt`.
         ClassPropertyAssignToConstructorPromotionRector::class => [
             __DIR__ . '/src/Repack/Internal/StepBudget.php',
+            __DIR__ . '/src/Repack/SlotAssignment.php',
         ],
         // These hold public constants. A type on a public constant changes
         // its declaration, so it waits for a release that may change one.
