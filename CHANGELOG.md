@@ -78,9 +78,11 @@ under "Deprecations".
   `Home/Away balance limit (N)`) and its roles, so a failure report that
   names it reads as before; the limit `byPosition()` builds is the same
   rule under the name `First/second ...`.
-- The constructors of `ScheduledEvent` and `SlotAssignment` keep their
-  parameter `$kickoff`, so that a call with named arguments still works;
-  it is the start time.
+
+The constructors of `ScheduledEvent` and `SlotAssignment` keep their
+parameter `$kickoff`, which is the start time, so that a call with named
+arguments still works; it is not deprecated, and its name is not changed
+before `1.0.0`.
 
 ## [0.5.0] - 2026-12-15
 
