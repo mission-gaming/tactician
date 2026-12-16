@@ -20,6 +20,8 @@ use MissionGaming\Tactician\Standings\StandingsCalculator;
  * (each beat everyone below them).
  *
  * @param array<Participant> $ordered Best first
+ *
+ * @throws InvalidConfigurationException
  */
 function outcomeWithOrder(array $ordered): StageOutcome
 {
@@ -254,10 +256,11 @@ describe('MatchOutcomeSelector', function (): void {
         try {
             $selector->select($outcome);
         } catch (InvalidConfigurationException $exception) {
-            expect($exception->getReason())->toBe(InvalidConfigurationReason::IncompatibleOutcome)
+            expect($exception->getReason())->toBe(InvalidConfigurationReason::NonPairwiseEvent)
                 ->and($exception->getConfigurationIssue())
-                ->toBe('Match outcome selection reads events of two participants; the final round holds an event of 3')
-                ->and($exception->getContext())->toBe(['mode' => $selector->toArray()['mode'], 'participants' => ['p1', 'p2', 'p3']]);
+                ->toBe('Match outcome selection reads events of two participants, and an event of round 1 holds 3 (p1, p2, p3).'
+                    . ' Through 1.x events are pairwise; events of more participants are a goal for 2.0')
+                ->and($exception->getContext())->toBe(['participants' => ['p1', 'p2', 'p3'], 'round' => 1]);
 
             return;
         }
@@ -281,6 +284,6 @@ describe('MatchOutcomeSelector', function (): void {
         );
 
         expect(fn() => MatchOutcomeSelector::winners()->select($outcome))
-            ->toThrow(InvalidConfigurationException::class, 'the final round holds an event of 3');
+            ->toThrow(InvalidConfigurationException::class, 'an event of round 1 holds 3');
     });
 });

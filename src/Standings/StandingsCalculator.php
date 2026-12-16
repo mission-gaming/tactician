@@ -15,6 +15,7 @@ use MissionGaming\Tactician\Exceptions\RejectedDecisionReason;
 use MissionGaming\Tactician\Serialization\PlainData;
 use MissionGaming\Tactician\Stage\FormatMetadataKey;
 use MissionGaming\Tactician\Stage\PairKey;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 
 /**
  * Calculates an ordered standings table from recorded results.
@@ -64,6 +65,9 @@ use MissionGaming\Tactician\Stage\PairKey;
  */
 final readonly class StandingsCalculator
 {
+    /** What refuses an event of more than two participants, in the message of the refusal. */
+    private const string COMPONENT = 'The standings calculator';
+
     /**
      * @param RankingStrategy $rankingStrategy Computes the primary ranking value
      *                                         (default: 3/1/0 win-draw-loss points)
@@ -225,10 +229,12 @@ final readonly class StandingsCalculator
      * The table has one entry per participant ID, in the order the class
      * describes. For each participant, over the results whose event it is
      * in: played counts them, a result that names it the winner is a win, a
-     * result with no winner is a draw and any other is a loss (in an event
-     * of three, both who did not win have a loss); scores-for adds its own
-     * recorded scores and scores-against those of every other participant
-     * of the event. A bye is not a result and is counted nowhere here:
+     * result with no winner is a draw and any other is a loss; scores-for
+     * adds its own recorded scores and scores-against those of the other
+     * participant of the event. A result whose event has more than two
+     * participants is refused, not read as a win for its winner and a loss
+     * for everyone else: a table of wins, draws and losses is a table of
+     * pairwise events, and through 1.x events are pairwise. A bye is not a result and is counted nowhere here:
      * calculateWith() takes the byes of a table.
      *
      * The tiebreakers are asked in the order they were given. Each is
@@ -285,11 +291,14 @@ final readonly class StandingsCalculator
      *                                         participants with the same ID the later is kept
      * @param array<Result> $results The recorded results, in any order
      *
+     * @throws InvalidConfigurationException When a result's event has more than two participants
+     *                                       (reason `NonPairwiseEvent`)
      * @throws InvalidInputException When a result's event has a participant who is not
      *                               among the given ones, or two results are of one event
      */
     public function calculate(array $participants, array $results): Standings
     {
+        PairwiseEvents::requireOfResults($results, self::COMPONENT);
         self::refuseRepeatedResults($results);
 
         [$participantsById, $entries] = $this->entriesOf($participants, $results);
@@ -368,10 +377,11 @@ final readonly class StandingsCalculator
      *                               adjustment names a participant that is not among the
      *                               given ones, or the amounts for one participant add up to
      *                               more than a float holds
-     * @throws InvalidConfigurationException When there is a bye to credit with a value
-     *                                       ($creditsPerBye above 0) and the ranking strategy does
-     *                                       not say what a bye is worth (it is no
-     *                                       RankingStrategyWithByeValue) (reason
+     * @throws InvalidConfigurationException When a result's event has more than two participants
+     *                                       (reason `NonPairwiseEvent`), and when there is a bye to
+     *                                       credit with a value ($creditsPerBye above 0) and the
+     *                                       ranking strategy does not say what a bye is worth (it
+     *                                       is no RankingStrategyWithByeValue) (reason
      *                                       `IncompatibleOptions`)
      */
     public function calculateWith(
@@ -382,6 +392,8 @@ final readonly class StandingsCalculator
         int $creditsPerBye = 1,
         array $tiers = []
     ): Standings {
+        PairwiseEvents::requireOfResults($results, self::COMPONENT);
+
         // Without a tiebreaker that depends on more than the results, the
         // table of the results is given its tiers, byes and adjustments
         if (!$this->isCalculatedInOneGo(true)) {

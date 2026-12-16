@@ -8,6 +8,7 @@ use MissionGaming\Tactician\DTO\Participant;
 use MissionGaming\Tactician\Exceptions\InvalidConfigurationException;
 use MissionGaming\Tactician\Exceptions\InvalidConfigurationReason;
 use MissionGaming\Tactician\Serialization\PlainData;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 use Override;
 
 /**
@@ -194,6 +195,14 @@ final readonly class WinDrawLossRanking implements RankingStrategyWithByeValue
      * the participant is in: the draw value for a result with no winner,
      * the win value for one that names the participant, the loss value for
      * any other. Results of other events are ignored; no result gives 0.0.
+     *
+     * A win, a draw and a loss are outcomes of an event between two: a
+     * result of the participant's whose event has more than two
+     * participants is refused, not read as a loss for everyone but its
+     * winner (through 1.x events are pairwise).
+     *
+     * @throws InvalidConfigurationException When a result whose event the participant is in has
+     *                                       more than two participants (reason `NonPairwiseEvent`)
      */
     #[Override]
     public function rank(Participant $participant, array $results): float
@@ -204,6 +213,8 @@ final readonly class WinDrawLossRanking implements RankingStrategyWithByeValue
             if (!$result->getEvent()->hasParticipant($participant)) {
                 continue;
             }
+
+            PairwiseEvents::require($result->getEvent(), 'A win, draw and loss ranking');
 
             if ($result->isDraw()) {
                 $value += $this->drawValue;

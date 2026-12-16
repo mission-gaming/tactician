@@ -440,6 +440,6 @@ describe('SingleEliminationEngine', function (): void {
         ]);
 
         expect(fn() => $engine->pairNextRound($state))
-            ->toThrow(InvalidConfigurationException::class, 'two-participant');
+            ->toThrow(InvalidConfigurationException::class, 'A single elimination engine reads events of two participants');
     });
 });

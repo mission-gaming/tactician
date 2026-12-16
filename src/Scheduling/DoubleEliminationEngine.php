@@ -18,6 +18,7 @@ use MissionGaming\Tactician\Stage\FingerprintedEngine;
 use MissionGaming\Tactician\Stage\FormatMetadataKey;
 use MissionGaming\Tactician\Stage\HistoryReadingEngine;
 use MissionGaming\Tactician\Stage\PairingReadiness;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 use MissionGaming\Tactician\Stage\RecordedRound;
 use MissionGaming\Tactician\Stage\RoundLabel;
 use MissionGaming\Tactician\Stage\RoundPairing;
@@ -69,6 +70,11 @@ use Override;
  * loses in round 1, wins the losers bracket and the first grand final, and
  * loses the reset has 5 wins and is rank 2; the participant who beat it
  * in the reset has 4 and is rank 1.
+ *
+ * Pairwise through 1.x: every method that reads a state refuses one that
+ * holds an event of more than two participants, in a recorded round or as
+ * the event of a result (`NonPairwiseEvent`), never read as if it were a
+ * pairing.
  *
  * @experimental
  */
@@ -142,6 +148,7 @@ final readonly class DoubleEliminationEngine implements StageEngineInterface, Fi
     public function getPlan(StageState $state): EliminationPlan
     {
         $state->requireEngineFingerprint($this->getFingerprint());
+        PairwiseEvents::requireOfState($state, 'A double elimination engine');
 
         return new EliminationPlan(
             $state->getAllSeenParticipants(),
@@ -450,6 +457,7 @@ final readonly class DoubleEliminationEngine implements StageEngineInterface, Fi
     private function resolveState(StageState $state, bool $capture = false): BracketReading
     {
         $state->requireEngineFingerprint($this->getFingerprint());
+        PairwiseEvents::requireOfState($state, 'A double elimination engine');
 
         $entrants = $state->getEntrants();
         $this->validateParticipants($entrants);

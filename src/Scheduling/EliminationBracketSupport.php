@@ -15,6 +15,7 @@ use MissionGaming\Tactician\Stage\BracketNodeStatus;
 use MissionGaming\Tactician\Stage\BracketTie;
 use MissionGaming\Tactician\Stage\FormatMetadataKey;
 use MissionGaming\Tactician\Stage\PairKey;
+use MissionGaming\Tactician\Stage\PairwiseEvents;
 use MissionGaming\Tactician\Stage\RoundPairing;
 use MissionGaming\Tactician\Stage\SettledTie;
 use MissionGaming\Tactician\Stage\StageState;
@@ -112,9 +113,10 @@ trait EliminationBracketSupport
      * @param array<Result> $results
      * @return array<string, Result>
      *
-     * @throws InvalidConfigurationException When a result lacks a round number, does not
-     *                                       reference a two-participant event, or duplicates
-     *                                       another result for the same leg
+     * @throws InvalidConfigurationException When a result lacks a round number, references an
+     *                                       event of more than two participants (which the engines
+     *                                       refuse before they read a state), or duplicates another
+     *                                       result for the same leg
      */
     private function indexResults(array $results): array
     {
@@ -133,11 +135,8 @@ trait EliminationBracketSupport
             }
 
             if (count($eventParticipants) !== 2) {
-                throw new InvalidConfigurationException(
-                    'Elimination results must reference two-participant events',
-                    ['round' => $round, 'participant_count' => count($eventParticipants)],
-                    reason: InvalidConfigurationReason::InvalidResult
-                );
+                // The engines refuse such a state before they read it
+                throw PairwiseEvents::refusal($event, 'An elimination engine');
             }
 
             $key = $this->legKey($round, $eventParticipants[0], $eventParticipants[1], $event->getMetadataValue(FormatMetadataKey::TIE_LEG));

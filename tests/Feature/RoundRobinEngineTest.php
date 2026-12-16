@@ -589,8 +589,8 @@ describe('a league paired round by round', function (): void {
             fn() => $engine->isComplete($state),
         ] as $call) {
             $refusal = leagueRefusal($call);
-            expect($refusal->getReason())->toBe(InvalidConfigurationReason::RecordedRoundMismatch)
-                ->and($refusal->getContext())->toBe(['round' => 1, 'participants' => ['p1', 'p2', 'p3']]);
+            expect($refusal->getReason())->toBe(InvalidConfigurationReason::NonPairwiseEvent)
+                ->and($refusal->getContext())->toBe(['participants' => ['p1', 'p2', 'p3'], 'round' => 1]);
         }
     });
 

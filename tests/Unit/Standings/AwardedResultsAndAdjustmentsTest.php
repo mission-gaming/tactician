@@ -512,16 +512,20 @@ describe('Adjustments in a standings table', function (): void {
             }
         };
         $calculator = new StandingsCalculator($strokes);
-        $round = new Result(new Event([$this->p1, $this->p2, $this->p3]), null, ['p1' => 68, 'p2' => 69, 'p3' => 71]);
-        $table = $calculator->calculate([$this->p1, $this->p2, $this->p3], [$round]);
-        expect(awardedTestOrder($table))->toBe(['p1', 'p2', 'p3']);
+        // Two rounds of match play, each between two (events are pairwise)
+        $rounds = [
+            new Result(new Event([$this->p1, $this->p2]), null, ['p1' => 68, 'p2' => 69]),
+            new Result(new Event([$this->p3, $this->p4]), null, ['p3' => 71, 'p4' => 72]),
+        ];
+        $table = $calculator->calculate([$this->p1, $this->p2, $this->p3, $this->p4], $rounds);
+        expect(awardedTestOrder($table))->toBe(['p1', 'p2', 'p3', 'p4']);
 
         // Two penalty strokes are two off the ranking value
         $adjusted = $calculator->withAdjustments($table, [new Adjustment('p1', -2.0, 'penalty')]);
         $p1 = awardedTestEntry($adjusted, $this->p1);
 
         expect([$p1->getEarnedRankingValue(), $p1->getAdjustment(), $p1->getRankingValue()])->toBe([-68.0, -2.0, -70.0])
-            ->and(awardedTestOrder($adjusted))->toBe(['p2', 'p1', 'p3']);
+            ->and(awardedTestOrder($adjusted))->toBe(['p2', 'p1', 'p3', 'p4']);
     });
 
     it('leaves the tiebreaker values as the results gave them: an opponent counts for what it earned', function (): void {
