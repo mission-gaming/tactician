@@ -25,7 +25,7 @@ use Override;
  * say how often two given entrants meet (it is zero or one), and it is
  * deliberately not a {@see PairwisePlan}. The format is pairwise all the
  * same: validateIntegrity() reports an event that does not have exactly two
- * participants as a violation.
+ * participants as a violation (PlanViolationKind::NonPairwiseEvent).
  *
  * A configuration is feasible only if all four hold, and the constructor
  * refuses anything else with a reason of its own:
@@ -285,9 +285,9 @@ final readonly class PotDrawPlan implements StagePlan
      * at most one, and with an even number of opponents per pot they are
      * equal against every pot.
      *
-     * @return array<string> Violations found event by event in schedule order (one about a single
-     *                       event numbers it from 1),
-     *                       then rounds, then entrants in seeding order
+     * @return list<PlanViolation> Violations found event by event in schedule order (one about
+     *                             a single event numbers it from 1), then rounds, then
+     *                             entrants in seeding order
      */
     #[Override]
     public function validateIntegrity(Schedule $schedule): array
@@ -302,17 +302,17 @@ final readonly class PotDrawPlan implements StagePlan
         foreach ($schedule->getEvents() as $index => $event) {
             $eventParticipants = $event->getParticipants();
             if (count($eventParticipants) !== 2) {
-                $violations[] = sprintf(
-                    'Event %d has %d participants; pot draw events must have exactly 2 participants.',
-                    $index + 1,
-                    count($eventParticipants)
-                );
+                $violations[] = PairwiseEvents::violation($index + 1, $event, 'pot draw');
                 continue;
             }
 
             $roundNumber = $event->getRound()?->getNumber();
             if ($roundNumber === null || $roundNumber < 1 || $roundNumber > $totalRounds) {
-                $violations[] = sprintf('Event %d has an invalid round number.', $index + 1);
+                $violations[] = new PlanViolation(
+                    PlanViolationKind::InvalidRoundNumber,
+                    sprintf('Event %d has an invalid round number.', $index + 1),
+                    ['event' => $index + 1, 'round' => $roundNumber]
+                );
                 continue;
             }
 
@@ -320,21 +320,29 @@ final readonly class PotDrawPlan implements StagePlan
             $secondId = $eventParticipants[1]->getId();
 
             if ($firstId === $secondId) {
-                $violations[] = sprintf('Event %d contains participant %s twice.', $index + 1, $firstId);
+                $violations[] = new PlanViolation(
+                    PlanViolationKind::ParticipantListedTwice,
+                    sprintf('Event %d contains participant %s twice.', $index + 1, $firstId),
+                    ['event' => $index + 1, 'participant' => $firstId]
+                );
                 continue;
             }
 
             if (!isset($this->potByParticipantId[$firstId]) || !isset($this->potByParticipantId[$secondId])) {
-                $violations[] = sprintf('Event %d contains a participant that is not in the stage.', $index + 1);
+                $violations[] = new PlanViolation(
+                    PlanViolationKind::ParticipantNotInStage,
+                    sprintf('Event %d contains a participant that is not in the stage.', $index + 1),
+                    ['event' => $index + 1]
+                );
                 continue;
             }
 
             foreach ([$firstId, $secondId] as $participantId) {
                 if (isset($roundParticipantIds[$roundNumber][$participantId])) {
-                    $violations[] = sprintf(
-                        'Participant %s appears more than once in round %d.',
-                        $participantId,
-                        $roundNumber
+                    $violations[] = new PlanViolation(
+                        PlanViolationKind::ParticipantTwiceInRound,
+                        sprintf('Participant %s appears more than once in round %d.', $participantId, $roundNumber),
+                        ['participant' => $participantId, 'round' => $roundNumber]
                     );
                 }
 
@@ -342,10 +350,14 @@ final readonly class PotDrawPlan implements StagePlan
             }
 
             if (isset($pairingSeen[$firstId][$secondId])) {
-                $violations[] = sprintf(
-                    'Pairing %s vs %s appears more than once; pot draw pairings may not repeat.',
-                    $firstId,
-                    $secondId
+                $violations[] = new PlanViolation(
+                    PlanViolationKind::RepeatedPairing,
+                    sprintf(
+                        'Pairing %s vs %s appears more than once; pot draw pairings may not repeat.',
+                        $firstId,
+                        $secondId
+                    ),
+                    ['participants' => PairKey::order([$firstId, $secondId])]
                 );
             }
             $pairingSeen[$firstId][$secondId] = true;
@@ -363,11 +375,10 @@ final readonly class PotDrawPlan implements StagePlan
         for ($round = 1; $round <= $totalRounds; ++$round) {
             $actualParticipants = count($roundParticipantIds[$round] ?? []);
             if ($actualParticipants !== $participantCount) {
-                $violations[] = sprintf(
-                    'Round %d has %d of the %d participants.',
-                    $round,
-                    $actualParticipants,
-                    $participantCount
+                $violations[] = new PlanViolation(
+                    PlanViolationKind::IncompleteRound,
+                    sprintf('Round %d has %d of the %d participants.', $round, $actualParticipants, $participantCount),
+                    ['round' => $round, 'actual' => $actualParticipants, 'expected' => $participantCount]
                 );
             }
         }
@@ -380,31 +391,39 @@ final readonly class PotDrawPlan implements StagePlan
             for ($pot = 1; $pot <= $this->pots; ++$pot) {
                 $opponents = $opponentsByPot[$participantId][$pot] ?? 0;
                 if ($opponents !== $this->opponentsPerPot) {
-                    $violations[] = sprintf(
-                        'Participant %s has %d opponent(s) from pot %d, expected %d.',
-                        $participantId,
-                        $opponents,
-                        $pot,
-                        $this->opponentsPerPot
+                    $violations[] = new PlanViolation(
+                        PlanViolationKind::OpponentsFromPotMismatch,
+                        sprintf(
+                            'Participant %s has %d opponent(s) from pot %d, expected %d.',
+                            $participantId,
+                            $opponents,
+                            $pot,
+                            $this->opponentsPerPot
+                        ),
+                        ['participant' => $participantId, 'pot' => $pot, 'actual' => $opponents, 'expected' => $this->opponentsPerPot]
                     );
                 }
 
                 $balance = $roleBalanceByPot[$participantId][$pot] ?? 0;
                 $overallBalance += $balance;
                 if ($perPotRolesMustBeEqual && $balance !== 0) {
-                    $violations[] = sprintf(
-                        'Participant %s is not in each role equally often against pot %d.',
-                        $participantId,
-                        $pot
+                    $violations[] = new PlanViolation(
+                        PlanViolationKind::UnequalRolesAgainstPot,
+                        sprintf('Participant %s is not in each role equally often against pot %d.', $participantId, $pot),
+                        ['participant' => $participantId, 'pot' => $pot]
                     );
                 }
             }
 
             if (abs($overallBalance) > 1) {
-                $violations[] = sprintf(
-                    'The two role counts of participant %s differ by %d; they may differ by at most 1.',
-                    $participantId,
-                    abs($overallBalance)
+                $violations[] = new PlanViolation(
+                    PlanViolationKind::RoleCountImbalance,
+                    sprintf(
+                        'The two role counts of participant %s differ by %d; they may differ by at most 1.',
+                        $participantId,
+                        abs($overallBalance)
+                    ),
+                    ['participant' => $participantId, 'difference' => abs($overallBalance)]
                 );
             }
         }

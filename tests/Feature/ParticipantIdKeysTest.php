@@ -98,7 +98,7 @@ describe('numerically equal participant ids', function (): void {
             new Event([$two, $one], new Round(3)),
         ]);
 
-        expect($plan->validateIntegrity($schedule))->toBe([]);
+        expect(planViolationMessages($plan->validateIntegrity($schedule)))->toBe([]);
         expect($plan->findUnplayedPairings([new Result($schedule->getEvents()[0], $one)]))
             ->toBe(['L01 vs L2', 'L1 vs L2']);
     });
@@ -106,10 +106,10 @@ describe('numerically equal participant ids', function (): void {
     it('counts a repeat in a Swiss schedule whichever of the two is named first', function (): void {
         [$zeroOne, $one] = $participants = keyedParticipants(['01', '1']);
 
-        $violations = new SwissPlan($participants, 2)->validateIntegrity(new Schedule([
+        $violations = planViolationMessages(new SwissPlan($participants, 2)->validateIntegrity(new Schedule([
             new Event([$zeroOne, $one], new Round(1)),
             new Event([$one, $zeroOne], new Round(2)),
-        ]));
+        ])));
 
         expect($violations)->toBe(['Pairing 01 vs 1 appears 2 time(s); Swiss pairings may not repeat.']);
     });
@@ -250,13 +250,13 @@ describe('participant ids that contain the key separator', function (): void {
     it('names both participants of a pairing a round robin is missing', function (): void {
         [$a, $bc, $ab, $c] = $participants = keyedParticipants(['a', 'b|c', 'a|b', 'c']);
 
-        $violations = new RoundRobinPlan($participants, 1)->validateIntegrity(new Schedule([
+        $violations = planViolationMessages(new RoundRobinPlan($participants, 1)->validateIntegrity(new Schedule([
             new Event([$a, $bc], new Round(1)),
             new Event([$a, $ab], new Round(2)),
             new Event([$a, $c], new Round(3)),
             new Event([$bc, $ab], new Round(3)),
             new Event([$bc, $c], new Round(2)),
-        ]));
+        ])));
 
         expect($violations)->toBe(['Pairing La|b vs Lc appears 0 time(s), expected 1.']);
     });
@@ -264,12 +264,12 @@ describe('participant ids that contain the key separator', function (): void {
     it('names both participants of a repeated Swiss pairing', function (): void {
         [$a, $bc] = $participants = keyedParticipants(['a', 'b|c', 'a|b', 'c']);
 
-        $violations = new SwissPlan($participants, 2)->validateIntegrity(new Schedule([
+        $violations = planViolationMessages(new SwissPlan($participants, 2)->validateIntegrity(new Schedule([
             new Event([$a, $bc], new Round(1)),
             new Event([$participants[2], $participants[3]], new Round(1)),
             new Event([$bc, $a], new Round(2)),
             new Event([$participants[3], $participants[2]], new Round(2)),
-        ]));
+        ])));
 
         expect($violations)->toBe([
             'Pairing a vs b|c appears 2 time(s); Swiss pairings may not repeat.',
@@ -426,9 +426,9 @@ describe('pair keys a caller can read', function (): void {
     });
 
     it('names a missing round-robin pairing in list order', function (): void {
-        $violations = new RoundRobinPlan([$this->ten, $this->nine, $this->pTen], 1)->validateIntegrity(new Schedule([
+        $violations = planViolationMessages(new RoundRobinPlan([$this->ten, $this->nine, $this->pTen], 1)->validateIntegrity(new Schedule([
             new Event([$this->ten, $this->pTen], new Round(1)),
-        ]));
+        ])));
 
         expect($violations)->toBe([
             'Pairing L9 vs L10 appears 0 time(s), expected 1.',
@@ -437,12 +437,12 @@ describe('pair keys a caller can read', function (): void {
     });
 
     it('names a repeated Swiss pairing with its ids in key order', function (): void {
-        $violations = new SwissPlan($this->participants, 2)->validateIntegrity(new Schedule([
+        $violations = planViolationMessages(new SwissPlan($this->participants, 2)->validateIntegrity(new Schedule([
             new Event([$this->ten, $this->nine], new Round(1)),
             new Event([$this->pNine, $this->pTen], new Round(1)),
             new Event([$this->nine, $this->ten], new Round(2)),
             new Event([$this->pTen, $this->pNine], new Round(2)),
-        ]));
+        ])));
 
         expect($violations)->toBe([
             'Pairing 9 vs 10 appears 2 time(s); Swiss pairings may not repeat.',

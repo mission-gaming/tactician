@@ -226,6 +226,7 @@ describe('the reason of a configuration error', function (): void {
         expect($values)->toBe([
             'TooFewParticipants' => 'too_few_participants',
             'DuplicateParticipantIds' => 'duplicate_participant_ids',
+            'NonPairwiseEvent' => 'non_pairwise_event',
             'InvalidLegCount' => 'invalid_leg_count',
             'InvalidRoundCount' => 'invalid_round_count',
             'UnsupportedOptions' => 'unsupported_options',

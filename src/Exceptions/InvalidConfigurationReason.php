@@ -30,6 +30,18 @@ enum InvalidConfigurationReason: string
     /** Two participants in one list share an ID. */
     case DuplicateParticipantIds = 'duplicate_participant_ids';
 
+    /**
+     * An event, or the event of a result, has more than two participants,
+     * and the component that was given it reads events of two. Through 1.x
+     * the library generates, records, ranks and repacks pairwise events
+     * only (events of more participants are a goal for 2.0), so a pairwise
+     * component refuses such an event and never reads it as a pairing of
+     * two of its participants. The context holds the IDs of the event's
+     * participants under `participants` and its round number, or null,
+     * under `round`.
+     */
+    case NonPairwiseEvent = 'non_pairwise_event';
+
     // Options and plain-data configuration
 
     /**
@@ -171,8 +183,9 @@ enum InvalidConfigurationReason: string
 
     /**
      * A recorded result cannot belong to the stage it was recorded in: it
-     * names a participant outside the tie or the pools, spans two pools, or
-     * its event does not have two participants.
+     * names a participant outside the tie or the pools, or spans two pools.
+     * A result whose event has more than two participants is
+     * {@see self::NonPairwiseEvent}.
      */
     case InvalidResult = 'invalid_result';
 
@@ -191,8 +204,9 @@ enum InvalidConfigurationReason: string
 
     /**
      * A progression selector was given an outcome of a shape it cannot read:
-     * one with no final round, one that is not pooled, or one whose final
-     * round holds an event of more than two participants.
+     * one with no final round, or one that is not pooled. A final round
+     * that holds an event of more than two participants is
+     * {@see self::NonPairwiseEvent}.
      */
     case IncompatibleOutcome = 'incompatible_outcome';
 
@@ -320,8 +334,8 @@ enum InvalidConfigurationReason: string
      * in a state that holds an adjustment which does not say after which
      * round it was made. A round-robin engine refuses a state that names a
      * participant outside its entrant list, from which it could not draw
-     * the league again, and one with an event of other than two
-     * participants; it refuses to pair a round of its schedule that would
+     * the league again (one with an event of more than two participants is
+     * {@see self::NonPairwiseEvent}); it refuses to pair a round of its schedule that would
      * pair two participants more often than the league has legs, where the
      * recorded rounds are not the schedule's (a round drawn by hand took a
      * meeting from it, or other constraints paired them); the recorded

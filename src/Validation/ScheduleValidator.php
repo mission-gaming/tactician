@@ -7,6 +7,7 @@ namespace MissionGaming\Tactician\Validation;
 use MissionGaming\Tactician\DTO\Participant;
 use MissionGaming\Tactician\DTO\Schedule;
 use MissionGaming\Tactician\Exceptions\IncompleteScheduleException;
+use MissionGaming\Tactician\Stage\PlanViolation;
 use MissionGaming\Tactician\Stage\StagePlan;
 
 /**
@@ -62,7 +63,10 @@ final class ScheduleValidator
                 sprintf(
                     'Generated schedule failed %s integrity validation: %s',
                     $plan->getAlgorithm(),
-                    implode(' ', array_slice($integrityViolations, 0, 3))
+                    implode(' ', array_map(
+                        static fn(PlanViolation|string $violation): string => (string) $violation,
+                        array_slice($integrityViolations, 0, 3)
+                    ))
                 )
             );
         }

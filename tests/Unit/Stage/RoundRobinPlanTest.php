@@ -139,7 +139,7 @@ describe('RoundRobinPlan', function (): void {
             new Event([$participant1, $participant3], new Round(3)),
         ]);
 
-        expect($plan->validateIntegrity($schedule))->toBe([]);
+        expect(planViolationMessages($plan->validateIntegrity($schedule)))->toBe([]);
     });
 
     it('reports duplicate and missing round-robin pairings', function (): void {
@@ -152,7 +152,7 @@ describe('RoundRobinPlan', function (): void {
             new Event([$participant1, $participant2], new Round(3)),
         ]);
 
-        $violations = $plan->validateIntegrity($schedule);
+        $violations = planViolationMessages($plan->validateIntegrity($schedule));
 
         expect($violations)->toContain('Pairing Player 1 vs Player 2 appears 3 time(s), expected 1.');
         expect($violations)->toContain('Pairing Player 1 vs Player 3 appears 0 time(s), expected 1.');
@@ -225,7 +225,7 @@ describe('RoundRobinPlan', function (): void {
                 }
             }
 
-            expect(new RoundRobinPlan($field, $legs)->validateIntegrity(new Schedule($events)))
+            expect(planViolationMessages(new RoundRobinPlan($field, $legs)->validateIntegrity(new Schedule($events))))
                 ->toBe($expected, "case {$case}");
         }
     });
@@ -241,9 +241,9 @@ describe('RoundRobinPlan', function (): void {
         [$participant1, $participant2, $participant3] = roundRobinPlanParticipants(3);
         $plan = new RoundRobinPlan([$participant1, $participant2, $participant3], 1);
 
-        $violations = $plan->validateIntegrity(new Schedule([
+        $violations = planViolationMessages($plan->validateIntegrity(new Schedule([
             new Event([$participant1, $participant2, $participant3], new Round(1)),
-        ]));
+        ])));
 
         expect($violations)->toContain('Event 1 has 3 participants; round robin events must have exactly 2 participants.');
     });
@@ -253,10 +253,10 @@ describe('RoundRobinPlan', function (): void {
         $plan = new RoundRobinPlan([$participant1, $participant2], 1);
         $outsider = new Participant('x1', 'Outsider');
 
-        $violations = $plan->validateIntegrity(new Schedule([
+        $violations = planViolationMessages($plan->validateIntegrity(new Schedule([
             new Event([$participant1, $outsider], new Round(1)),
             UncheckedEvent::of([$participant2, $participant2], new Round(1)),
-        ]));
+        ])));
 
         expect($violations)->toContain('Event 1 contains a participant that is not in the tournament.');
         expect($violations)->toContain('Event 2 contains participant p2 twice.');
@@ -280,8 +280,8 @@ describe('RoundRobinPlan', function (): void {
             UncheckedEvent::of([$keys[0] => $participant2, $keys[1] => $participant2], new Round(2)),
         ]);
 
-        expect($plan->validateIntegrity($complete))->toBe([])
-            ->and($plan->validateIntegrity($repeated))->toContain('Event 2 contains participant p2 twice.')
+        expect(planViolationMessages($plan->validateIntegrity($complete)))->toBe([])
+            ->and(planViolationMessages($plan->validateIntegrity($repeated)))->toContain('Event 2 contains participant p2 twice.')
             ->and($plan->findUnplayedPairings([new Result($complete->getEvents()[0], $participant1)]))
             ->toBe(['Player 1 vs Player 3', 'Player 2 vs Player 3']);
     })->with([

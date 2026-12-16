@@ -48,6 +48,7 @@ expect()->extend('toBeOne', fn() => $this->toBe(1));
 use MissionGaming\Tactician\DTO\Event;
 use MissionGaming\Tactician\DTO\Participant;
 use MissionGaming\Tactician\Scheduling\SchedulingContext;
+use MissionGaming\Tactician\Stage\PlanViolation;
 use MissionGaming\Tactician\Stage\RoundRobinPlan;
 use MissionGaming\Tactician\Stage\SwissPlan;
 
@@ -87,4 +88,18 @@ function swissContext(
         new SwissPlan($participants, $rounds),
         $events
     );
+}
+
+/**
+ * The messages of a plan's integrity violations, in order: what
+ * StagePlan::validateIntegrity() returned as strings before it returned
+ * PlanViolation objects. A test of the wording compares these; a test of
+ * what is wrong compares the kinds (PlanViolation::getKind()).
+ *
+ * @param array<PlanViolation|string> $violations
+ * @return list<string>
+ */
+function planViolationMessages(array $violations): array
+{
+    return array_values(array_map(static fn(PlanViolation|string $violation): string => (string) $violation, $violations));
 }

@@ -142,7 +142,7 @@ final readonly class SwissPlan implements StagePlan
      * how many rounds there should be, so a missing round is not
      * reported.
      *
-     * @return array<string>
+     * @return list<PlanViolation>
      */
     #[Override]
     public function validateIntegrity(Schedule $schedule): array
@@ -158,17 +158,17 @@ final readonly class SwissPlan implements StagePlan
         foreach ($schedule->getEvents() as $index => $event) {
             $eventParticipants = $event->getParticipants();
             if (count($eventParticipants) !== 2) {
-                $violations[] = sprintf(
-                    'Event %d has %d participants; Swiss events must have exactly 2 participants.',
-                    $index + 1,
-                    count($eventParticipants)
-                );
+                $violations[] = PairwiseEvents::violation($index + 1, $event, 'Swiss');
                 continue;
             }
 
             $roundNumber = $event->getRound()?->getNumber();
             if ($roundNumber === null || $roundNumber < 1 || ($this->rounds !== null && $roundNumber > $this->rounds)) {
-                $violations[] = sprintf('Event %d has an invalid round number.', $index + 1);
+                $violations[] = new PlanViolation(
+                    PlanViolationKind::InvalidRoundNumber,
+                    sprintf('Event %d has an invalid round number.', $index + 1),
+                    ['event' => $index + 1, 'round' => $roundNumber]
+                );
                 continue;
             }
 
@@ -176,21 +176,29 @@ final readonly class SwissPlan implements StagePlan
             $secondId = $eventParticipants[1]->getId();
 
             if ($firstId === $secondId) {
-                $violations[] = sprintf('Event %d contains participant %s twice.', $index + 1, $firstId);
+                $violations[] = new PlanViolation(
+                    PlanViolationKind::ParticipantListedTwice,
+                    sprintf('Event %d contains participant %s twice.', $index + 1, $firstId),
+                    ['event' => $index + 1, 'participant' => $firstId]
+                );
                 continue;
             }
 
             if (!isset($participantIds[$firstId]) || !isset($participantIds[$secondId])) {
-                $violations[] = sprintf('Event %d contains a participant that is not in the tournament.', $index + 1);
+                $violations[] = new PlanViolation(
+                    PlanViolationKind::ParticipantNotInStage,
+                    sprintf('Event %d contains a participant that is not in the tournament.', $index + 1),
+                    ['event' => $index + 1]
+                );
                 continue;
             }
 
             foreach ([$firstId, $secondId] as $participantId) {
                 if (isset($roundParticipantIds[$roundNumber][$participantId])) {
-                    $violations[] = sprintf(
-                        'Participant %s appears more than once in round %d.',
-                        $participantId,
-                        $roundNumber
+                    $violations[] = new PlanViolation(
+                        PlanViolationKind::ParticipantTwiceInRound,
+                        sprintf('Participant %s appears more than once in round %d.', $participantId, $roundNumber),
+                        ['participant' => $participantId, 'round' => $roundNumber]
                     );
                 }
 
@@ -200,10 +208,15 @@ final readonly class SwissPlan implements StagePlan
             $pairingKey = $this->pairingKey($firstId, $secondId);
             $pairingCounts[$pairingKey] = ($pairingCounts[$pairingKey] ?? 0) + 1;
             if ($pairingCounts[$pairingKey] > 1) {
-                $violations[] = sprintf(
-                    'Pairing %s appears %d time(s); Swiss pairings may not repeat.',
-                    implode(' vs ', PairKey::order([$firstId, $secondId])),
-                    $pairingCounts[$pairingKey]
+                $ordered = PairKey::order([$firstId, $secondId]);
+                $violations[] = new PlanViolation(
+                    PlanViolationKind::RepeatedPairing,
+                    sprintf(
+                        'Pairing %s appears %d time(s); Swiss pairings may not repeat.',
+                        implode(' vs ', $ordered),
+                        $pairingCounts[$pairingKey]
+                    ),
+                    ['participants' => $ordered, 'count' => $pairingCounts[$pairingKey]]
                 );
             }
         }
@@ -213,11 +226,15 @@ final readonly class SwissPlan implements StagePlan
             for ($round = 1; $round <= $this->rounds; ++$round) {
                 $actualParticipants = count($roundParticipantIds[$round] ?? []);
                 if ($actualParticipants !== $expectedSlots) {
-                    $violations[] = sprintf(
-                        'Round %d has %d scheduled participant slot(s), expected %d.',
-                        $round,
-                        $actualParticipants,
-                        $expectedSlots
+                    $violations[] = new PlanViolation(
+                        PlanViolationKind::IncompleteRound,
+                        sprintf(
+                            'Round %d has %d scheduled participant slot(s), expected %d.',
+                            $round,
+                            $actualParticipants,
+                            $expectedSlots
+                        ),
+                        ['round' => $round, 'actual' => $actualParticipants, 'expected' => $expectedSlots]
                     );
                 }
             }

@@ -127,14 +127,14 @@ describe('EliminationPlan', function (): void {
         $plan = new EliminationPlan([$s1, $s2], 'single-elimination');
         $outsider = new Participant('x1', 'Outsider');
 
-        expect($plan->validateIntegrity(new Schedule([
+        expect(planViolationMessages($plan->validateIntegrity(new Schedule([
             new Event([$s1, $s2], new Round(1)),
-        ])))->toBe([]);
+        ]))))->toBe([]);
 
-        $violations = $plan->validateIntegrity(new Schedule([
+        $violations = planViolationMessages($plan->validateIntegrity(new Schedule([
             new Event([$s1, $outsider], new Round(1)),
             new Event([$s1, $s2, $outsider], new Round(1)),
-        ]));
+        ])));
         expect($violations)->toHaveCount(2);
         expect($violations[0])->toContain('not in the tournament');
         expect($violations[1])->toContain('exactly 2 participants');

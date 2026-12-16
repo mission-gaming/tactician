@@ -71,13 +71,20 @@ interface StagePlan
     /**
      * Format-specific integrity validation of a complete schedule.
      *
-     * Returns human-readable violation descriptions; an empty array means
-     * the plan found nothing wrong. How much a plan can check depends on
-     * what its format knows up front, and each implementation says what
-     * it checks: an empty array is not a proof of a valid schedule where
-     * the format's shape depends on results.
+     * Returns one PlanViolation per finding: its kind, the values
+     * involved and a sentence for people (the violation's string); an
+     * empty array means the plan found nothing wrong. How much a plan can
+     * check depends on what its format knows up front, and each
+     * implementation says what it checks: an empty array is not a proof of
+     * a valid schedule where the format's shape depends on results.
      *
-     * @return array<string>
+     * Every plan of the library is of a pairwise format, and reports an
+     * event of more than two participants as a violation of the kind
+     * `NonPairwiseEvent` (through 1.x events are pairwise). An
+     * implementation of yours may return strings, as the method did before
+     * it returned violations; the schedulers read each entry as its string.
+     *
+     * @return array<PlanViolation|string>
      */
     public function validateIntegrity(Schedule $schedule): array;
 }

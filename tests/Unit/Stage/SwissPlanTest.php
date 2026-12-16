@@ -87,7 +87,7 @@ describe('SwissPlan', function (): void {
             new Event([$participant2, $participant4], new Round(2)),
         ]);
 
-        expect($plan->validateIntegrity($schedule))->toBe([]);
+        expect(planViolationMessages($plan->validateIntegrity($schedule)))->toBe([]);
     });
 
     it('detects repeat pairings and duplicate round appearances', function (): void {
@@ -101,7 +101,7 @@ describe('SwissPlan', function (): void {
             new Event([$participant3, $participant4], new Round(2)),
         ]);
 
-        $violations = $plan->validateIntegrity($schedule);
+        $violations = planViolationMessages($plan->validateIntegrity($schedule));
 
         expect($violations)->toContain('Participant p1 appears more than once in round 1.');
         expect($violations)->toContain('Pairing p1 vs p2 appears 2 time(s); Swiss pairings may not repeat.');
@@ -118,9 +118,9 @@ describe('SwissPlan', function (): void {
         [$participant1, $participant2, $participant3, $participant4] = swissPlanParticipants(4);
         $plan = new SwissPlan([$participant1, $participant2, $participant3, $participant4], 1);
 
-        $violations = $plan->validateIntegrity(new Schedule([
+        $violations = planViolationMessages($plan->validateIntegrity(new Schedule([
             new Event([$participant1, $participant2, $participant3], new Round(1)),
-        ]));
+        ])));
 
         expect($violations)->toContain('Event 1 has 3 participants; Swiss events must have exactly 2 participants.');
     });
@@ -130,10 +130,10 @@ describe('SwissPlan', function (): void {
         $plan = new SwissPlan([$participant1, $participant2], 1);
         $outsider = new Participant('x1', 'Outsider');
 
-        $violations = $plan->validateIntegrity(new Schedule([
+        $violations = planViolationMessages($plan->validateIntegrity(new Schedule([
             new Event([$participant1, $outsider], new Round(1)),
             UncheckedEvent::of([$participant2, $participant2], new Round(1)),
-        ]));
+        ])));
 
         expect($violations)->toContain('Event 1 contains a participant that is not in the tournament.');
         expect($violations)->toContain('Event 2 contains participant p2 twice.');
@@ -143,9 +143,9 @@ describe('SwissPlan', function (): void {
         [$participant1, $participant2] = swissPlanParticipants(2);
         $plan = new SwissPlan([$participant1, $participant2], 1);
 
-        $violations = $plan->validateIntegrity(new Schedule([
+        $violations = planViolationMessages($plan->validateIntegrity(new Schedule([
             new Event([$participant1, $participant2], new Round(2)),
-        ]));
+        ])));
 
         expect($violations)->toContain('Event 1 has an invalid round number.');
     });
@@ -156,9 +156,9 @@ describe('SwissPlan', function (): void {
 
         // Round 7 with a partial field would fail both checks under a fixed
         // length; with an open-ended stage neither applies.
-        $violations = $plan->validateIntegrity(new Schedule([
+        $violations = planViolationMessages($plan->validateIntegrity(new Schedule([
             new Event([$participant1, $participant2], new Round(7)),
-        ]));
+        ])));
 
         expect($violations)->toBe([]);
     });
